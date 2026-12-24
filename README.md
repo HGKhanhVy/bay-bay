@@ -58,4 +58,4 @@ Trang tải game nằm ở `Assets/WebGLTemplates/BayBay/index.html`.
 
 Font: Be Vietnam Pro (OFL, giấy phép ở `Assets/_Game/Fonts/OFL.txt`).
 
-Bản đang chạy: https://hgkhanhvy.github.io/bay-bay/ (repo `HGKhanhVy/bay-bay`, chỉ chứa nội dung `Builds/Web`).
+Chơi ngay: https://hgkhanhvy.github.io/bay-bay/ . Nhánh `main` là mã nguồn, nhánh `gh-pages` là nội dung `Builds/Web` đang chạy trên link đó.
