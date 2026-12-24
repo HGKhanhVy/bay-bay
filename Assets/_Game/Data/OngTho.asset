@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f31d3af0c6f45841920dfdd86f8b190, type: 3}
+  m_Name: OngTho
+  m_EditorClassIdentifier: Assembly-CSharp::BayBay.PlaneData
+  title: "Ong Th\u1EE3"
+  role: "H\u1ED7 tr\u1EE3"
+  description: "Hai qu\u1EA1t \u1ED1ng. H\u1ED3i m\xE1u cho c\u1EA3 \u0111\u1ED9i
+    v\xE0 kh\u1ED1ng ch\u1EBF \u0111\u1ECBch \u1EDF g\u1EA7n."
+  prefab: {fileID: 4060706376998530149, guid: 2fc30468aa87f4f4d89bf2c30f978c90, type: 3}
+  icon: {fileID: 21300000, guid: 37f70f7854c710140aa116727c62eb5e, type: 3}
+  maxHp: 1050
+  speed: 43
+  turn: 108
+  damage: 30
+  fireInterval: 0.13
+  bulletSpeed: 230
+  range: 210
+  alternateMuzzles: 1
+  wingFold: 0
+  wingTilt: 50
+  skill1:
+    id: 6
+    title: "H\u1ED3i m\xE1u"
+    description: "H\u1ED3i 28% m\xE1u cho m\xECnh v\xE0 \u0111\u1ED3ng \u0111\u1ED9i
+      \u1EDF g\u1EA7n."
+    cooldown: 10
+  skill2:
+    id: 7
+    title: Xung EMP
+    description: "G\xE2y s\xE1t th\u01B0\u01A1ng quanh m\xECnh v\xE0 l\xE0m ch\u1EADm
+      \u0111\u1ECBch 50% trong 2,5 gi\xE2y."
+    cooldown: 10

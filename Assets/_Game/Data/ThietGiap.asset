@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f31d3af0c6f45841920dfdd86f8b190, type: 3}
+  m_Name: ThietGiap
+  m_EditorClassIdentifier: Assembly-CSharp::BayBay.PlaneData
+  title: "Thi\u1EBFt Gi\xE1p"
+  role: "Ph\xE1o \u0111\xE0i bay"
+  description: "Tr\xE2u v\xE0 ch\u1EADm. \u0110i \u0111\u1EA7u \u0111\u1EE1 \u0111\u1EA1n,
+    d\u1ED9i bom m\u1EDF \u0111\u01B0\u1EDDng."
+  prefab: {fileID: 8406623962452994034, guid: b66f39004fe8e5847827e035d2e43549, type: 3}
+  icon: {fileID: 21300000, guid: fbe77143fe1d08542a69daed978cafcd, type: 3}
+  maxHp: 1350
+  speed: 38
+  turn: 74
+  damage: 40
+  fireInterval: 0.15
+  bulletSpeed: 220
+  range: 205
+  alternateMuzzles: 1
+  wingFold: 8
+  wingTilt: 0
+  skill1:
+    id: 2
+    title: "Khi\xEAn"
+    description: "Gi\u1EA3m 75% s\xE1t th\u01B0\u01A1ng nh\u1EADn v\xE0o trong 3,5
+      gi\xE2y."
+    cooldown: 11
+  skill2:
+    id: 3
+    title: "R\u1EA3i bom"
+    description: "Chu\u1ED7i 6 v\u1EE5 n\u1ED5 n\u1ED1i nhau theo h\u01B0\u1EDBng
+      ng\u1EAFm, xuy\xEAn qua v\xE1ch \u0111\xE1."
+    cooldown: 9

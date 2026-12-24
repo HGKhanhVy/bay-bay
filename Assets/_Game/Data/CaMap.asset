@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f31d3af0c6f45841920dfdd86f8b190, type: 3}
+  m_Name: CaMap
+  m_EditorClassIdentifier: Assembly-CSharp::BayBay.PlaneData
+  title: "C\xE1 M\u1EADp"
+  role: "S\u0103n m\u1ED3i"
+  description: "Th\xE2n d\xE0y, hai gi\xE0n t\xEAn l\u1EEDa. B\xE1m m\u1EE5c ti\xEAu
+    kh\xF4ng bu\xF4ng."
+  prefab: {fileID: 5151619750490714935, guid: 1a40826e32ee20a4d9a728f6e55863ce, type: 3}
+  icon: {fileID: 21300000, guid: 667af2f57c30adb4489ceedcca25d9ae, type: 3}
+  maxHp: 1120
+  speed: 43
+  turn: 86
+  damage: 36
+  fireInterval: 0.15
+  bulletSpeed: 240
+  range: 220
+  alternateMuzzles: 1
+  wingFold: 20
+  wingTilt: 0
+  skill1:
+    id: 1
+    title: "T\xEAn l\u1EEDa"
+    description: "Ph\xF3ng 3 t\xEAn l\u1EEDa b\xE1m theo m\u1EE5c ti\xEAu \u0111ang
+      kh\xF3a."
+    cooldown: 8
+  skill2:
+    id: 2
+    title: "Khi\xEAn"
+    description: "Gi\u1EA3m 75% s\xE1t th\u01B0\u01A1ng nh\u1EADn v\xE0o trong 3,5
+      gi\xE2y."
+    cooldown: 13

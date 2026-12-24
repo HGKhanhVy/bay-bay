@@ -1,0 +1,7 @@
+<linker>
+  <!-- CreatePrimitive tạo các collider này lúc chạy, không được lược bỏ khi build web -->
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.MeshCollider" preserve="all"/>
+    <type fullname="UnityEngine.SphereCollider" preserve="all"/>
+  </assembly>
+</linker>

@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f31d3af0c6f45841920dfdd86f8b190, type: 3}
+  m_Name: SaoBang
+  m_EditorClassIdentifier: Assembly-CSharp::BayBay.PlaneData
+  title: "Sao B\u0103ng"
+  role: "Ti\xEAm k\xEDch \u0111a d\u1EE5ng"
+  description: "C\xE1nh ng\u01B0\u1EE3c, m\u1ED9t \u0111\u1ED9ng c\u01A1 kh\u1ED5ng
+    l\u1ED3. C\xE2n b\u1EB1ng, d\u1EC5 l\xE0m quen."
+  prefab: {fileID: 6613056263872932735, guid: b605c5bd3c9df9a49b6b70ed1f9c0728, type: 3}
+  icon: {fileID: 21300000, guid: 95eb4d6a479830b4592d8083d6849194, type: 3}
+  maxHp: 950
+  speed: 47
+  turn: 104
+  damage: 62
+  fireInterval: 0.24
+  bulletSpeed: 250
+  range: 240
+  alternateMuzzles: 1
+  wingFold: 34
+  wingTilt: 0
+  skill1:
+    id: 8
+    title: "M\u01B0a r\u1ED1c-k\xE9t"
+    description: "B\u1EAFn li\xEAn ti\u1EBFp 10 qu\u1EA3 r\u1ED1c-k\xE9t v\u1EC1
+      ph\xEDa t\xE2m ng\u1EAFm."
+    cooldown: 10
+  skill2:
+    id: 0
+    title: "L\u1ED9n l\u01B0\u1EDBt"
+    description: "L\u1ED9n v\xF2ng lao t\u1EDBi, n\xE9 \u0111\u1EA1n trong ch\u1ED1c
+      l\xE1t v\xE0 g\u1EE1 l\xE0m ch\u1EADm."
+    cooldown: 6

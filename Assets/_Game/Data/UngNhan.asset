@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f31d3af0c6f45841920dfdd86f8b190, type: 3}
+  m_Name: UngNhan
+  m_EditorClassIdentifier: Assembly-CSharp::BayBay.PlaneData
+  title: "\u01AFng Nh\xE3n"
+  role: "B\u1EAFn t\u1EC9a t\u1EA7m xa"
+  description: "Ph\xE1o ray ch\u1EA1y d\u1ECDc th\xE2n. R\u1EA5t \u0111au t\u1EEB
+    xa nh\u01B0ng m\u1ECFng m\xE1u."
+  prefab: {fileID: 7919047233813986509, guid: 3d14c6ec60cd6ec48b43704bec8b5708, type: 3}
+  icon: {fileID: 21300000, guid: d6520b36fbb407942a052ab6db23e1ab, type: 3}
+  maxHp: 760
+  speed: 44
+  turn: 88
+  damage: 150
+  fireInterval: 0.8
+  bulletSpeed: 420
+  range: 340
+  alternateMuzzles: 0
+  wingFold: 14
+  wingTilt: 0
+  skill1:
+    id: 4
+    title: "Ph\xE1o ray"
+    description: "Tia xuy\xEAn m\u1ECDi \u0111\u1ECBch tr\xEAn \u0111\u01B0\u1EDDng
+      th\u1EB3ng, 330 s\xE1t th\u01B0\u01A1ng."
+    cooldown: 9
+  skill2:
+    id: 5
+    title: "T\xE0ng h\xECnh"
+    description: "\u1EA8n m\xECnh 5 gi\xE2y, bay nhanh h\u01A1n. B\u1EAFn s\u1EBD
+      l\u1ED9 di\u1EC7n."
+    cooldown: 12

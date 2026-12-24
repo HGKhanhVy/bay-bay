@@ -1,0 +1,12 @@
+/Library/
+/Temp/
+/Logs/
+/obj/
+/Builds/
+/UserSettings/
+*.csproj
+*.sln
+*.slnx
+*.blend1
+/Backup_2.5D/
+__pycache__/

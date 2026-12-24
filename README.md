@@ -1,0 +1,61 @@
+# Bay Bay
+
+Không chiến 3 đấu 3 trong hẻm núi, camera bám sau đuôi, thắng bằng cách phá căn cứ địch. Unity 6000.3.27f1, URP, Input System.
+Bản góc nhìn 2.5D cũ nằm trong `Backup_2.5D`.
+
+## Chơi
+Mở `Assets/_Game/Scenes/Arena.unity`, bấm Play.
+
+| Phím | Tác dụng |
+|---|---|
+| Chuột | lái và ngắm (lệch khỏi tâm càng xa, quay càng gắt) |
+| Chuột trái | bắn |
+| W / Shift | tăng tốc (tốn năng lượng) |
+| S | phanh, quay đầu gắt hơn |
+| A D | lướt ngang |
+| Q / chuột phải | kỹ năng 1 |
+| E / Space | kỹ năng 2 |
+| Esc | tạm dừng |
+
+Hết 5 phút thì so máu căn cứ, rồi so số lần hạ. Bắn vỡ thùng tiếp tế để hồi máu, bay vào mây để ẩn mình.
+
+## Chơi chung
+Một người bấm **TẠO PHÒNG** và gửi mã 4 số, người khác nhập mã rồi bấm **VÀO** (hoặc mở link web có đuôi `?phong=1234`). Tối đa 6 người, chỗ trống do bot bay. Chủ phòng thoát thì phòng đóng.
+
+- `Scripts/Net/RoomService.cs`: đổi mã 4 số thành kết nối (Unity Lobby + Relay). Project phải được liên kết Unity Cloud: Edit > Project Settings > Services.
+- `Scripts/Net/NetLink.cs`: gửi nhận gói tin (Unity Transport).
+- `Scripts/Net/NetGame.cs`: phòng chờ và đồng bộ trận. Đổi nội dung gói tin thì tăng `Version`.
+- Chủ phòng quyết định máu và thắng thua; mỗi khách tự tính đường bay của mình.
+- Kiểm thử trong một máy, không cần dịch vụ: `BayBay.exe -autotest <thư mục ảnh> -net host -humans 2` và `-net join -plane 2`; thêm `-lag 75 -loss 3` để giả lập mạng xấu.
+
+## Chỉnh ở đâu
+- `Assets/_Game/Data/*.asset`: chỉ số từng máy bay, luật trận (`GameConfig`).
+- `Assets/_Game/Prefabs`: máy bay, đá, thùng, mây, căn cứ.
+- Scene `Arena`: kéo thả vật cản tùy ý, lưới tìm đường của bot tự quét lại khi chạy.
+- Bản đồ: mảng `Map` trong `ProjectBuilder.cs`. Màu trời, nắng, sương: `Shaders/Canyon.hlsl`.
+- Cảm giác camera: component `CameraRig` trên Main Camera.
+- Model, lệnh chạy ghi ở đầu mỗi file trong `BlenderSource`:
+  - `build_fleet.py`: 8 máy bay và ảnh biểu tượng (file .blend từng chiếc ở `Fleet/`).
+  - `build_world.py`: vách đá, vòm đá, căn cứ.
+  - `build_models.py`: thùng, mây, tên lửa, bộ sửa chữa.
+  - `sky_kit.py`: bộ hàm dựng hình dùng chung.
+
+Menu **BayBay > Rebuild prefabs + scene** dựng lại từ đầu: chỉ số trong `Data` được giữ, còn chỉnh sửa tay trong prefab và scene sẽ mất.
+
+## Thêm máy bay mới
+1. Viết thêm một hàm trong `build_fleet.py` (mũi +Y) và thêm vào danh sách cuối file. Tên object có ý nghĩa: `Wing_Left/Right` cụp khi tăng tốc, `Barrels_*` quay khi bắn, `PropY_*` quay liên tục, các điểm `Muzzle_*`, `Engine_Exhaust_*`, `Wing_Trail_*`. Vật liệu `Team` và `Glow` đổi theo màu phe.
+2. Trong `ProjectBuilder.cs`: thêm màu sơn ở `Materials()` và một dòng `Plane(...)` ở `Data()`.
+3. Kỹ năng mới: thêm vào enum `SkillId` và `PlaneController.UseSkill`; thêm điều kiện dùng trong `BotBrain.Skills`.
+
+## Kiểm thử tự động
+Gọi `ProjectBuilder.BuildTest`, sau đó chạy `BayBay.exe -autotest <thư mục ảnh> -plane 0`.
+Bot tự chơi hết trận, chụp ảnh và ghi thống kê vào log. Thêm `-fast 1` để bỏ qua chụp ảnh.
+
+## Bản web
+Menu **BayBay > Build Web** xuất ra `Builds/Web` (khoảng 14 MB). Đây là web tĩnh, tải nguyên thư mục lên GitHub Pages, itch.io, Netlify... đều chạy, không cần cấu hình thêm.
+Không mở trực tiếp `index.html` bằng cách bấm đúp được, phải chạy qua máy chủ web, ví dụ `npx serve Builds/Web`.
+Trang tải game nằm ở `Assets/WebGLTemplates/BayBay/index.html`.
+
+Font: Be Vietnam Pro (OFL, giấy phép ở `Assets/_Game/Fonts/OFL.txt`).
+
+Bản đang chạy: https://hgkhanhvy.github.io/bay-bay/ (repo `HGKhanhVy/bay-bay`, chỉ chứa nội dung `Builds/Web`).

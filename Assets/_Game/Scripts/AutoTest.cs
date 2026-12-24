@@ -1,0 +1,121 @@
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+
+namespace BayBay
+{
+    /// Kiểm thử tự động (chỉ có trong development build):
+    /// BayBay.exe -autotest <thư mục ảnh> [-plane 0..7] [-fast 1]
+    public class AutoTest : MonoBehaviour
+    {
+        static string Arg(string n) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, n); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot() { if (Arg("-autotest") != null) DontDestroyOnLoad(new GameObject("AutoTest", typeof(AutoTest))); }
+
+        /// Chơi chung trên một máy: -net host|join -code 4321 -humans 3 [-swap 1] [-leave <giây>] [-rounds 2]
+        IEnumerator Net(string role, int plane, string dir)
+        {
+            System.Threading.Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+            NetLink.TestLag = int.Parse(Arg("-lag") ?? "0"); NetLink.TestLoss = int.Parse(Arg("-loss") ?? "0");
+            RoomService.Local = Arg("-cloud") == null; RoomService.LocalCode = Arg("-code") ?? "4321";
+            MatchManager mm; var net = NetGame.I; string who = role + plane; float Now() => (float)(DateTime.UtcNow - DateTime.UtcNow.Date).TotalSeconds;
+            void Shot(string n) => ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, $"net_{who}_{n}.png"));
+            NetGame.PlayerName = "Test " + plane; HUD.I.Pick(plane);
+            yield return new WaitForSeconds(role == "host" ? .5f : 2);
+            if (role == "host") net.Create(); else net.Join(Arg("-code") ?? "4321");
+            for (float t = 0; t < 25 && !net.Joined; t += Time.unscaledDeltaTime) yield return null;
+            Debug.Log($"NET joined={net.Joined} code={net.Code} seat={net.MySeat} status={net.Status}");
+            if (!net.Joined) { Application.Quit(); yield break; }
+            if (Arg("-swap") != null) { net.Swap(); yield return new WaitForSeconds(1); Debug.Log($"NET swapped seat={net.MySeat}"); }
+            float leave = float.Parse(Arg("-leave") ?? "9999");
+            for (int round = 1; round <= int.Parse(Arg("-rounds") ?? "1"); round++)
+            {
+                if (role == "host") { while (net.Humans < int.Parse(Arg("-humans") ?? "2")) yield return null; yield return new WaitForSeconds(2.5f); Shot("lobby"); yield return new WaitForSeconds(.5f); net.StartMatch(); }
+                while (!(MatchManager.I && MatchManager.I.State == MatchState.Playing)) yield return null;
+                yield return null;
+                mm = MatchManager.I; mm.Player.GetComponent<PlayerInput>().enabled = false; mm.Player.gameObject.AddComponent<BotBrain>().lane = new Vector3(0, ArenaGrid.MidY, 0);
+                float next = 0; int shots = 0;
+                while (mm && mm.State == MatchState.Playing)
+                {
+                    if (mm.Elapsed > leave) { Debug.Log("NET leaving"); net.Leave(); yield return new WaitForSeconds(1); Application.Quit(); yield break; }
+                    if (Time.time > next)
+                    {
+                        next = Time.time + .1f;
+                        Debug.Log($"NETPOS {Now():0.000} {string.Join(" ", mm.Slots.Select(p => $"{p.Pos.x:0.0},{p.Pos.y:0.0},{p.Pos.z:0.0},{p.Hp:0},{p.Deaths}"))} {mm.blueBase.Hp:0} {mm.redBase.Hp:0} {mm.Elapsed:0.0} {1 / Time.smoothDeltaTime:0}");
+                    }
+                    if (mm.Elapsed > 4 + shots * 5 && shots < 4) Shot($"r{round}_{shots++}");
+                    yield return null;
+                }
+                if (!mm) { yield return new WaitForSeconds(1); Debug.Log($"NET dropped state={MatchManager.I.State} status={net.Status}"); Shot("dropped"); yield return new WaitForSeconds(1); Application.Quit(); yield break; }
+                Debug.Log($"NET end round={round} winner={mm.Winner} reason={mm.EndReason} t={mm.Elapsed:0} kills={mm.kills[0]}-{mm.kills[1]} base={mm.blueBase.Hp:0}/{mm.redBase.Hp:0} " + string.Join(" ", mm.Slots.Select(p => $"{p.DisplayName}:{p.Kills}/{p.Deaths}/{p.DamageDealt:0}")));
+                yield return new WaitForSeconds(1.5f); Shot($"end{round}"); yield return new WaitForSeconds(role == "host" ? 1.5f : .5f);
+                net.BackToRoom(); yield return new WaitForSeconds(1);
+                Debug.Log($"NET room joined={net.Joined} humans={net.Humans}");
+            }
+            Application.Quit();
+        }
+
+        IEnumerator Start()
+        {
+            Application.runInBackground = true;
+            string dir = Arg("-autotest"); int plane = int.Parse(Arg("-plane") ?? "0"); bool fast = Arg("-fast") != null;
+            void Shot(string n) => ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, n + ".png"));
+            var mm = MatchManager.I;
+            if (Arg("-net") != null) { yield return Net(Arg("-net"), plane, dir); yield break; }
+            HUD.I.Pick(plane);
+            yield return new WaitForSeconds(1);
+            if (!fast) { Shot("0_menu"); yield return new WaitForSeconds(.5f); }
+            mm.StartMatch(plane);
+            mm.Player.GetComponent<PlayerInput>().enabled = false;
+            mm.Player.gameObject.AddComponent<BotBrain>().lane = new Vector3(0, ArenaGrid.MidY, 0);
+            if (!fast)
+                foreach (var t in new[] { 1.5f, 4, 7, 9, 12, 16, 22, 30 })
+                {
+                    while (mm.Elapsed < t) yield return null;
+                    Shot($"play_{t:00}"); yield return null;
+                }
+            int stuck = 0; var last = PlaneController.Planes.ToDictionary(p => p, p => p.Pos); float nextCheck = 0;
+            Time.timeScale = fast ? 4 : 5;
+            while (mm.State == MatchState.Playing)
+            {
+                if (Time.time > nextCheck)
+                {
+                    nextCheck = Time.time + 2;
+                    foreach (var p in PlaneController.Planes) { if (p.Alive && mm.Elapsed > 3 && Vector3.Distance(p.Pos, last[p]) < 12) { stuck++; Debug.Log($"STUCK {p.data.name} {p.Pos:0} v={p.Velocity.magnitude:0} fwd={p.Forward:0.0} brake={p.brake} slow={p.Slowed} hp={p.Hp / p.maxHp:0.0} steer={p.steer:0.0} blocked={ArenaGrid.I.blocked[ArenaGrid.Index(p.Pos)]} tgt={(p.lockTarget ? Vector3.Distance(p.lockTarget.Pos, p.Pos) : 0):0}"); } last[p] = p.Pos; }
+                }
+                yield return null;
+            }
+            Time.timeScale = 1;
+            Debug.Log($"AUTOTEST stuck={stuck}");
+            Debug.Log($"AUTOTEST winner={mm.Winner} reason={mm.EndReason} t={mm.Elapsed:0} kills={mm.kills[0]}-{mm.kills[1]} base={mm.blueBase.Hp:0}/{mm.redBase.Hp:0}");
+            foreach (var p in PlaneController.Planes)
+                Debug.Log($"AUTOTEST {p.team} {p.data.name} K{p.Kills} D{p.Deaths} dmg={p.DamageDealt:0}");
+            yield return new WaitForSeconds(1);
+            if (!fast) { Shot("9_end"); yield return new WaitForSeconds(1); }
+            // Chơi lại rồi giả lập phím/chuột thật để kiểm tra điều khiển của người chơi.
+            mm.Restart(true);
+            yield return new WaitForSeconds(1);
+            mm = MatchManager.I; var me = mm.Player; var from = me.Pos;
+            var kb = InputSystem.AddDevice<Keyboard>(); var mouse = InputSystem.AddDevice<Mouse>();
+            kb.MakeCurrent(); mouse.MakeCurrent();
+            var aim = new Vector2(Screen.width * .8f, Screen.height * .6f);
+            for (float t = 0; t < 2.2f; t += Time.deltaTime)
+            {
+                InputSystem.QueueStateEvent(kb, t > 1.8f ? new KeyboardState(Key.W, Key.E) : new KeyboardState(Key.W));
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = aim }.WithButton(MouseButton.Left));
+                kb.MakeCurrent(); mouse.MakeCurrent();
+                yield return null;
+            }
+            Debug.Log($"AUTOTEST input state={mm.State} moved={me.Pos - from} forward={me.Forward} boosting={me.Boosting} energy={me.Energy:0.00} fire={me.fire} skill2cd={me.CooldownLeft(1):0.0} bullets={FindObjectsByType<Projectile>(FindObjectsSortMode.None).Length}");
+            mm.TogglePause(); yield return null; bool paused = mm.State == MatchState.Paused && Time.timeScale == 0; mm.TogglePause();
+            Debug.Log($"AUTOTEST pause={paused} resumed={mm.State == MatchState.Playing}");
+            Application.Quit();
+        }
+    }
+}
+#endif
