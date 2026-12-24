@@ -27,7 +27,7 @@ namespace BayBay
             void Shot(string n) => ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, $"net_{who}_{n}.png"));
             NetGame.PlayerName = "Test " + plane; HUD.I.Pick(plane);
             yield return new WaitForSeconds(role == "host" ? .5f : 2);
-            if (role == "host") net.Create(); else net.Join(Arg("-code") ?? "4321");
+            if (role == "host") { net.SetMode((GameMode)int.Parse(Arg("-mode") ?? "0")); net.Create(); } else net.Join(Arg("-code") ?? "4321");
             for (float t = 0; t < 25 && !net.Joined; t += Time.unscaledDeltaTime) yield return null;
             Debug.Log($"NET joined={net.Joined} code={net.Code} seat={net.MySeat} status={net.Status}");
             if (!net.Joined) { Application.Quit(); yield break; }
@@ -38,7 +38,9 @@ namespace BayBay
                 if (role == "host") { while (net.Humans < int.Parse(Arg("-humans") ?? "2")) yield return null; yield return new WaitForSeconds(2.5f); Shot("lobby"); yield return new WaitForSeconds(.5f); net.StartMatch(); }
                 while (!(MatchManager.I && MatchManager.I.State == MatchState.Playing)) yield return null;
                 yield return null;
-                mm = MatchManager.I; mm.Player.GetComponent<PlayerInput>().enabled = false; mm.Player.gameObject.AddComponent<BotBrain>().lane = new Vector3(0, ArenaGrid.MidY, 0);
+                mm = MatchManager.I;
+                if (mm.Racing) { yield return RaceRun(dir, $"net_{who}_r{round}", float.Parse(Arg("-leave") ?? "9999")); if (!NetGame.Online) { Debug.Log($"NET dropped status={net.Status}"); yield return new WaitForSeconds(1); Application.Quit(); yield break; } yield return new WaitForSeconds(role == "host" ? 2.5f : 1.5f); net.BackToRoom(); yield return new WaitForSeconds(1); Debug.Log($"NET room joined={net.Joined} humans={net.Humans} mode={MatchManager.Mode}"); continue; }
+                mm.Player.GetComponent<PlayerInput>().enabled = false; mm.Player.gameObject.AddComponent<BotBrain>().lane = new Vector3(0, ArenaGrid.MidY, 0);
                 float next = 0; int shots = 0;
                 while (mm && mm.State == MatchState.Playing)
                 {
@@ -60,6 +62,24 @@ namespace BayBay
             Application.Quit();
         }
 
+        /// Bot lái thay người chơi, ghi số liệu và chụp ảnh.
+        IEnumerator RaceRun(string dir, string tag, float leave)
+        {
+            yield return null; var rm = RaceManager.I; rm.Me.bot = true; Time.timeScale = NetGame.Online ? 1 : float.Parse(Arg("-speed") ?? "1"); int n = 0; float next = 0, sec = 0; int frames = 0; float real = Time.realtimeSinceStartup;
+            foreach (var r in rm.Racers) Debug.Log($"RACE {r.slot} {r.plane.data.name} top={r.top:0.0} turn={r.turn:0.0} charge={r.charge:0.00} local={r.local} bot={r.bot}");
+            while (rm && MatchManager.I.State == MatchState.Playing)
+            {
+                frames++;
+                if (rm.Clock > leave) { NetGame.I.Leave(); yield return new WaitForSeconds(1); yield break; }
+                if (rm.Clock > next) { next += 7; ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, $"{tag}_{n++:00}.png")); }
+                if (rm.Clock > sec) { sec += .5f; Debug.Log($"RACEPOS {(DateTime.UtcNow - DateTime.UtcNow.Date).TotalSeconds:0.00} {rm.Clock:0.0} " + string.Join(" ", rm.Racers.Select(r => $"{r.total:0}/{r.lat:0}/{r.speed:0}{(r.Drifting ? "D" : "")}{(r.Nitro ? "N" : "")}{(r.Spinning ? "S" : "")}{(r.Ufo ? "U" : "")}"))); }
+                yield return null;
+            }
+            if (!rm) yield break;
+            Debug.Log($"RACE fps={frames / (Time.realtimeSinceStartup - real):0} end " + string.Join(" ", rm.Order.Select(r => $"{r.rank}:{r.plane.DisplayName}:{r.finish:0.00}")) + $" team={rm.TeamPoints()} win={rm.WinningTeam}");
+            yield return new WaitForSecondsRealtime(1); ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, tag + "_end.png"));
+        }
+
         IEnumerator Start()
         {
             Application.runInBackground = true;
@@ -67,8 +87,10 @@ namespace BayBay
             void Shot(string n) => ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, n + ".png"));
             var mm = MatchManager.I;
             if (Arg("-net") != null) { yield return Net(Arg("-net"), plane, dir); yield break; }
+            int mode = int.Parse(Arg("-mode") ?? "0"); NetGame.I.SetMode((GameMode)mode); yield return null;
             HUD.I.Pick(plane);
             yield return new WaitForSeconds(1);
+            if (mode > 0) { Shot($"race{mode}_menu"); yield return new WaitForSeconds(.5f); mm.StartMatch(plane); yield return RaceRun(dir, "race" + mode, 9999); yield return new WaitForSeconds(1); Application.Quit(); yield break; }
             if (!fast) { Shot("0_menu"); yield return new WaitForSeconds(.5f); }
             mm.StartMatch(plane);
             mm.Player.GetComponent<PlayerInput>().enabled = false;

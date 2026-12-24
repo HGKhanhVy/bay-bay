@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace BayBay
 {
     /// Toàn bộ giao diện, dựng bằng code: chọn máy bay, HUD trong trận, bản đồ nhỏ, kết quả.
-    public class HUD : MonoBehaviour
+    public partial class HUD : MonoBehaviour
     {
         public static HUD I;
         static readonly Color Panel = new(.16f, .13f, .36f, .88f), Edge = new(.55f, .52f, .95f), Lime = new(.35f, 1, .55f), Gold = new(1, .78f, .25f), Dim = new(.7f, .78f, .88f);
@@ -34,7 +34,7 @@ namespace BayBay
         Text lockText;
         RectTransform solo, lobby;
         InputField codeInput;
-        GameObject startBtn, statusBox;
+        GameObject startBtn, statusBox, dragHint, lockHint;
         Text lobbyCode, waitText, netStatus;
         readonly Image[] seatRows = new Image[6];
         readonly Text[] seatNames = new Text[6], seatPlanes = new Text[6];
@@ -152,7 +152,7 @@ namespace BayBay
         {
             menu = Full("Menu", canvas);
             Txt(menu, Top, new Vector2(0, -22), new Vector2(1200, 110), "BAY BAY", 92, Color.white, TextAnchor.MiddleCenter, true);
-            Txt(menu, Top, new Vector2(0, -126), new Vector2(1200, 40), "Không chiến hẻm núi 3 đấu 3  -  phá căn cứ địch để thắng", 27, Color.white);
+            modeNote = Txt(menu, Top, new Vector2(0, -126), new Vector2(1200, 40), "Không chiến hẻm núi 3 đấu 3  -  phá căn cứ địch để thắng", 27, Color.white);
 
             var info = Img(menu, new Vector2(1, .5f), new Vector2(-40, 75), new Vector2(500, 570), Panel).transform;
             title = Txt(info, Top, new Vector2(0, -20), new Vector2(440, 50), "", 42, Color.white, TextAnchor.MiddleLeft, true);
@@ -162,7 +162,7 @@ namespace BayBay
             skills = Txt(info, Top, new Vector2(0, -330), new Vector2(440, 230), "", 22, Color.white, TextAnchor.UpperLeft);
 
             var help = Img(solo = Full("Solo", menu), new Vector2(0, .5f), new Vector2(40, 75), new Vector2(430, 430), Panel).transform;
-            Txt(help, Top, new Vector2(0, -18), new Vector2(385, 400),
+            helpText = Txt(help, Top, new Vector2(0, -18), new Vector2(385, 400),
                 "<size=30><b>Điều khiển</b></size>\n\n<b>Chuột</b>   lái và ngắm\n<b>Chuột trái</b>   bắn\n<b>W</b> / Shift   tăng tốc\n<b>S</b>   phanh, quay đầu gắt\n<b>A D</b>   lướt ngang\n<b>Q</b> / chuột phải   kỹ năng 1\n<b>E</b> / Space   kỹ năng 2\n<b>Esc</b>   tạm dừng\n\nBay vào mây để ẩn mình.", 23, Color.white, TextAnchor.UpperLeft);
 
             int count = mm.config.planes.Length; float step = Mathf.Min(226, 1840f / count);
@@ -202,7 +202,9 @@ namespace BayBay
             Btn(lobby, Bottom, new Vector2(20, 34), new Vector2(260, 80), "Đổi đội", blue, () => NetGame.I.Swap());
             Btn(lobby, Bottom, new Vector2(320, 34), new Vector2(280, 80), "Rời phòng", grey, () => NetGame.I.Leave());
             statusBox = Img(menu, Bottom, new Vector2(0, 302), new Vector2(1000, 52), Panel).gameObject;
+            dragHint = Txt(menu, Bottom, new Vector2(0, 310), new Vector2(500, 36), "Kéo chuột để xoay máy bay", 22, Color.white).gameObject;
             netStatus = Txt(statusBox.transform, Mid, Vector2.zero, new Vector2(980, 48), "", 28, Gold, TextAnchor.MiddleCenter, true);
+            BuildModeTabs();
             seen = -1;
             JoinFromLink();
             Pick(MatchManager.Selected, false);
@@ -212,9 +214,10 @@ namespace BayBay
         {
             if (spawn) { mm.ShowPlane(i); NetGame.I.Pick(i); }
             for (int k = 0; k < cards.Count; k++) cards[k].color = k == i ? new Color(.45f, .36f, .95f, .95f) : Panel;
-            var p = mm.config.planes[i];
+            var p = mm.config.planes[i]; bool racing = MatchManager.Mode != GameMode.Battle;
             title.text = p.title; role.text = p.role; desc.text = p.description;
             stats.text = $"Máu  <b>{p.maxHp}</b>        Tốc độ  <b>{p.speed}</b>\nLinh hoạt  <b>{p.turn}</b>        Tầm bắn  <b>{p.range}</b>\nSát thương  <b>{p.damage}</b>  mỗi {p.fireInterval:0.##}s";
+            if (racing) { stats.text = RaceStats(p); skills.text = "Khi đua, súng và kỹ năng không chiến được tắt."; return; }
             skills.text = $"<color=#FFC740><b>[Q] {p.skill1.title}</b></color>  ({p.skill1.cooldown}s)\n{p.skill1.description}\n\n<color=#FFC740><b>[E] {p.skill2.title}</b></color>  ({p.skill2.cooldown}s)\n{p.skill2.description}";
         }
 
@@ -243,8 +246,8 @@ namespace BayBay
         {
             var net = NetGame.I;
             if (!menu || !net || seen == net.Revision) return;
-            seen = net.Revision;
-            netStatus.text = net.Status; statusBox.SetActive(net.Status != "");
+            seen = net.Revision; ShowMode();
+            netStatus.text = net.Status; statusBox.SetActive(net.Status != ""); dragHint.SetActive(net.Status == "");
             solo.gameObject.SetActive(!net.Joined); lobby.gameObject.SetActive(net.Joined);
             if (!net.Joined) return;
             lobbyCode.text = net.Code;
@@ -298,6 +301,9 @@ namespace BayBay
 
             status = Txt(game, Bottom, new Vector2(0, 60), new Vector2(700, 40), "", 28, Gold, TextAnchor.MiddleCenter, true);
             respawn = Txt(game, Mid, new Vector2(0, 90), new Vector2(900, 120), "", 48, Color.white, TextAnchor.MiddleCenter, true);
+            var lh = Img(game, Mid, new Vector2(0, -190), new Vector2(520, 52), Panel);
+            Txt(lh.transform, Mid, Vector2.zero, new Vector2(510, 48), "Bấm chuột để khóa chuột vào game", 26, Gold, TextAnchor.MiddleCenter, true);
+            lockHint = lh.gameObject; lockHint.SetActive(false);
             BuildAim();
 
             foreach (var p in PlaneController.Planes) if (!p.IsPlayer) AddBar(p, 74, p.DisplayName);
@@ -309,12 +315,7 @@ namespace BayBay
             }
             BuildMap();
 
-            pause = Full("Pause", canvas); pause.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .6f);
-            Txt(pause, Mid, new Vector2(0, 150), new Vector2(600, 90), NetGame.Online ? "PHÒNG " + NetGame.I.Code : "TẠM DỪNG", 64, Color.white, TextAnchor.MiddleCenter, true);
-            Btn(pause, Mid, new Vector2(0, 30), new Vector2(360, 76), "Tiếp tục", new Color(.12f, .42f, .85f), () => mm.TogglePause());
-            if (NetGame.Online) Txt(pause, Mid, new Vector2(0, 90), new Vector2(900, 36), NetGame.IsHost ? "Trận vẫn đang chạy. Bạn là chủ phòng, rời đi thì cả phòng kết thúc." : "Trận vẫn đang chạy.", 24, Color.white);
-            Btn(pause, Mid, new Vector2(0, -65), new Vector2(360, 76), NetGame.Online ? "Rời phòng" : "Về màn chọn", new Color(.3f, .35f, .45f), () => { if (NetGame.Online) NetGame.I.Leave(); else mm.Restart(false); });
-            pause.gameObject.SetActive(false);
+            BuildPause();
             lastHp = mm.Player.Hp;
             Feed("Phá căn cứ địch ở cuối hẻm núi!", Gold);
         }
@@ -417,6 +418,7 @@ namespace BayBay
         void LateUpdate()
         {
             if (!game || !game.gameObject.activeSelf) return;
+            if (race) { RaceFrame(); return; }
             var p = mm.Player;
             foreach (var b in bars)
             {
@@ -434,8 +436,7 @@ namespace BayBay
                 o.text.enabled = Place(o.text.rectTransform, o.pos + Vector3.up * o.t * 6);
                 var c = o.text.color; c.a = 1 - o.t * o.t; o.text.color = c;
             }
-            for (int i = feed.Count - 1; i >= 0; i--) if (Time.unscaledTime > feed[i].until || feed.Count > 6 && i == 0) { Destroy(feed[i].text.gameObject); feed.RemoveAt(i); }
-            for (int i = 0; i < feed.Count; i++) feed[i].text.rectTransform.anchoredPosition = new Vector2(-34, -136 - i * 34);
+            FeedFrame(-136);
 
             SetBar(blueFill, mm.blueBase.Hp / mm.blueBase.maxHp); SetBar(redFill, mm.redBase.Hp / mm.redBase.maxHp);
             int sec = Mathf.CeilToInt(mm.TimeLeft); timer.text = $"{sec / 60}:{sec % 60:00}";
@@ -452,6 +453,7 @@ namespace BayBay
             }
             bool playing = mm.State == MatchState.Playing;
             UpdateAim(p, playing); UpdateBeacons(p);
+            lockHint.SetActive(MouseLock.Supported && playing && !mm.MenuOpen && !MouseLock.Locked);
             status.text = !p.Alive || !playing ? "" : p.Slowed ? "BỊ LÀM CHẬM" : p.Cloaked ? "ĐANG TÀNG HÌNH" : p.InCloud ? "ẨN TRONG MÂY" : p.Shielded ? "KHIÊN" : "";
             respawn.text = p.Alive || !playing ? "" : $"Bị bắn hạ\n<size=32>Hồi sinh sau {Mathf.CeilToInt(Mathf.Max(0, p.RespawnAt - Time.time))}</size>";
             if (p.Hp < lastHp - 1) hurtA = Mathf.Min(.28f, hurtA + .1f);
@@ -480,6 +482,27 @@ namespace BayBay
                 float y = -66 - row++ * 52; var col = p.IsPlayer ? Gold : GameConfig.TeamColor(p.team);
                 Cell(0, y, p.DisplayName, col); Cell(1, y, p.data.title, col); Cell(2, y, p.Kills.ToString(), col); Cell(3, y, p.Deaths.ToString(), col); Cell(4, y, Mathf.RoundToInt(p.DamageDealt).ToString("N0"), col);
             }
+            EndButtons();
+        }
+
+        void BuildPause()
+        {
+            pause = Full("Pause", canvas); pause.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .6f);
+            Txt(pause, Mid, new Vector2(0, 150), new Vector2(600, 90), NetGame.Online ? "PHÒNG " + NetGame.I.Code : "TẠM DỪNG", 64, Color.white, TextAnchor.MiddleCenter, true);
+            Btn(pause, Mid, new Vector2(0, 30), new Vector2(360, 76), "Tiếp tục", new Color(.12f, .42f, .85f), () => mm.TogglePause());
+            if (NetGame.Online) Txt(pause, Mid, new Vector2(0, 90), new Vector2(900, 36), NetGame.IsHost ? "Trận vẫn đang chạy. Bạn là chủ phòng, rời đi thì cả phòng kết thúc." : "Trận vẫn đang chạy.", 24, Color.white);
+            Btn(pause, Mid, new Vector2(0, -65), new Vector2(360, 76), NetGame.Online ? "Rời phòng" : "Về màn chọn", new Color(.3f, .35f, .45f), () => { if (NetGame.Online) NetGame.I.Leave(); else mm.Restart(false); });
+            pause.gameObject.SetActive(false);
+        }
+
+        void FeedFrame(float top)
+        {
+            for (int i = feed.Count - 1; i >= 0; i--) if (Time.unscaledTime > feed[i].until || feed.Count > 6 && i == 0) { Destroy(feed[i].text.gameObject); feed.RemoveAt(i); }
+            for (int i = 0; i < feed.Count; i++) feed[i].text.rectTransform.anchoredPosition = new Vector2(-34, top - i * 34);
+        }
+
+        void EndButtons()
+        {
             if (NetGame.Online)
             {
                 Btn(end, Mid, new Vector2(-200, -230), new Vector2(360, 80), "Về phòng", new Color(.95f, .5f, .08f), () => { if (NetGame.Online) NetGame.I.BackToRoom(); else mm.Restart(false); });

@@ -28,6 +28,20 @@ Một người bấm **TẠO PHÒNG** và gửi mã 4 số, người khác nhậ
 - Chủ phòng quyết định máu và thắng thua; mỗi khách tự tính đường bay của mình.
 - Kiểm thử trong một máy, không cần dịch vụ: `BayBay.exe -autotest <thư mục ảnh> -net host -humans 2` và `-net join -plane 2`; thêm `-lag 75 -loss 3` để giả lập mạng xấu.
 
+## Chế độ đua
+Chọn **ĐUA TỐC ĐỘ** hoặc **ĐUA ĐẠO CỤ** ở đầu màn chọn máy bay (trong phòng thì chủ phòng chọn). 6 tay đua, 2 vòng; người đầu tiên về đích thì những người còn lại có 10 giây.
+
+| Phím | Tác dụng |
+|---|---|
+| W / S | ga / phanh |
+| A D | bẻ lái |
+| Shift hoặc K + hướng | drift, nạp N2O (đua tốc độ) |
+| Space | xả N2O, hoặc dùng đạo cụ |
+| Q | đổi chỗ hai đạo cụ |
+| R | quay về giữa đường |
+
+Code nằm trong `Scripts/Race`: `RaceTrack` (hình dạng đường), `Racer` (cách bay, chỉ số), `RaceManager` (luật, đạo cụ, bot), `RaceHUD`, `RaceParts` (chỗ nối với game chính). Mỗi máy tự quyết định máy bay của mình có trúng đòn hay không. Kiểm thử: thêm `-mode 1` hoặc `-mode 2`.
+
 ## Chỉnh ở đâu
 - `Assets/_Game/Data/*.asset`: chỉ số từng máy bay, luật trận (`GameConfig`).
 - `Assets/_Game/Prefabs`: máy bay, đá, thùng, mây, căn cứ.

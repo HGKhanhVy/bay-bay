@@ -22,9 +22,17 @@ namespace BayBay
                 plane.steer = Vector2.zero; plane.strafe = 0; plane.fire = plane.boost = plane.brake = false; plane.lockTarget = null; ready = 0;
                 return;
             }
+            bool fresh = ready == 0;
             // Vừa xuất kích thì nhận lái từ từ, để chuột còn ở nút bấm không làm máy bay chúi mũi.
             ready = Mathf.MoveTowards(ready, 1, Time.deltaTime * .9f);
-            Reticle = m.position.ReadValue();
+            var screen = new Vector2(Screen.width, Screen.height);
+            if (MouseLock.Locked)
+            {
+                // Chuột bị khóa thì vị trí đứng yên, tâm ngắm đi theo quãng di chuột. Vừa xuất kích thì về giữa màn hình.
+                if (fresh) Reticle = screen * .5f;
+                Reticle = Vector2.Min(Vector2.Max(Reticle + m.delta.ReadValue(), Vector2.zero), screen);
+            }
+            else Reticle = m.position.ReadValue();
             if (Reticle == Vector2.zero) Reticle = new Vector2(Screen.width, Screen.height) * .5f; // chuột chưa di chuyển lần nào
             var v = (Reticle - new Vector2(Screen.width, Screen.height) * .5f) / (Screen.height * .46f);
             float mag = Mathf.Clamp01((v.magnitude - .05f) / .95f);

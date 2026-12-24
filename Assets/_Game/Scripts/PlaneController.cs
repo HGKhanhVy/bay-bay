@@ -8,7 +8,7 @@ namespace BayBay
 {
     /// Bay 3D, bắn, kỹ năng và trạng thái của máy bay. Người chơi và bot điều khiển qua cùng các biến input.
     [RequireComponent(typeof(Rigidbody))]
-    public class PlaneController : Damageable
+    public partial class PlaneController : Damageable
     {
         public static readonly List<PlaneController> Planes = new();
         const float BoostFactor = 1.75f, BrakeFactor = .42f, MaxPitch = 55, AimCone = 38;
@@ -118,6 +118,7 @@ namespace BayBay
 
         void Update()
         {
+            if (racer != null) { RaceFrame(Time.deltaTime); return; }
             if (!Alive)
             {
                 if (MatchManager.Playing && !NetGame.IsClient && Time.time >= RespawnAt) Spawn();
@@ -184,6 +185,7 @@ namespace BayBay
 
         void FixedUpdate()
         {
+            if (racer != null) return;
             if (!Alive || !MatchManager.Playing) { rb.linearVelocity = Vector3.zero; return; }
             if (Remote) { FollowBody(); return; }
             var v = Time.time < dashUntil ? dashDir * 185 : Forward * speed + Quaternion.Euler(0, heading, 0) * Vector3.right * (strafe * data.speed * .55f);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using Random = UnityEngine.Random;
@@ -13,7 +14,7 @@ namespace BayBay
 
     /// Vòng đời trận đấu: chọn máy bay -> đấu -> kết quả.
     [DefaultExecutionOrder(-100)]
-    public class MatchManager : MonoBehaviour
+    public partial class MatchManager : MonoBehaviour
     {
         public static MatchManager I;
         public static bool Playing => I && I.State == MatchState.Playing;
@@ -39,8 +40,11 @@ namespace BayBay
 
         Crate[] crates; RepairKit[] kits;
         bool started;
+        float lostAt = -9;
         GameObject showroom;
-        float showroomYaw = 150;
+        float showroomYaw = 150, showroomTilt, spinVel = -AutoSpin, heldAt = -9;
+        bool dragging;
+        const float AutoSpin = 26;
 
         public BaseCore BaseOf(Team t) => t == Team.Blue ? blueBase : redBase;
 
@@ -79,6 +83,7 @@ namespace BayBay
 
         public void StartMatch(int index)
         {
+            if (Mode != GameMode.Battle) { StartRace(index); return; }
             Selected = index;
             if (showroom) Destroy(showroom);
             State = MatchState.Playing;
@@ -100,7 +105,7 @@ namespace BayBay
                 }
             }
             HUD.I.OnMatchStart();
-            Cursor.visible = false;
+            MouseLock.Set(true);
         }
 
         // ---------------- Chơi chung ----------------
@@ -114,6 +119,7 @@ namespace BayBay
 
         void BuildRoom()
         {
+            if (Mode != GameMode.Battle) { BuildRaceRoom(); return; }
             if (showroom) Destroy(showroom);
             State = MatchState.Playing;
             var room = NetGame.I.Room; Slots = new PlaneController[room.Length];
@@ -128,12 +134,12 @@ namespace BayBay
                 else p.MakeRemote();
             }
             HUD.I.OnMatchStart();
-            Cursor.visible = false;
+            MouseLock.Set(true);
         }
 
         static void AddBot(PlaneController p, int i) => p.gameObject.AddComponent<BotBrain>().lane = new Vector3(0, ArenaGrid.MidY, (i % 3 - 1) * 88);
         /// Người chơi rời trận: bot lái tiếp chiếc máy bay đó.
-        public void HandToBot(int i) { Slots[i].MakeLocal(); AddBot(Slots[i], i); }
+        public void HandToBot(int i) { if (Racing) { RaceManager.I.Racers[i].TakeOver(); return; } Slots[i].MakeLocal(); AddBot(Slots[i], i); }
 
         /// Đánh số mục tiêu để gửi qua mạng: máy bay 0-5, căn cứ 10-11, thùng từ 20.
         public byte IdOf(Damageable d)
@@ -173,17 +179,46 @@ namespace BayBay
         void Update()
         {
             var k = Keyboard.current;
-            if (k != null && k.escapeKey.wasPressedThisFrame) TogglePause();
-            if (State == MatchState.Menu && showroom)
-                showroom.transform.SetPositionAndRotation(CameraRig.ShowroomPos + Vector3.up * (Mathf.Sin(Time.time * 1.6f) * .3f),
-                    Quaternion.Euler(0, showroomYaw += 26 * Time.deltaTime, Mathf.Sin(Time.time * 1.3f) * 10));
-            if (State != MatchState.Playing) return;
+            bool flying = State == MatchState.Playing && !MenuOpen && !Racing;
+            if (flying && MouseLock.JustLost(Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)) { TogglePause(); lostAt = Time.unscaledTime; }
+            // Trên web, Esc vừa nhả chuột vừa có thể được gửi tới game: chỉ tính một lần.
+            else if (k != null && k.escapeKey.wasPressedThisFrame && Time.unscaledTime > lostAt + .4f) TogglePause();
+            if (State == MatchState.Menu && showroom) SpinShowroom();
+            if (State != MatchState.Playing || Racing) return;
             Elapsed += Time.deltaTime;
             if (TimeLeft > 0) return;
             float b = blueBase.Hp / blueBase.maxHp, r = redBase.Hp / redBase.maxHp;
             bool blue = Mathf.Abs(b - r) > .001f ? b > r : kills[0] >= kills[1];
             End(blue ? Team.Blue : Team.Red, "Hết giờ");
         }
+
+        /// Màn chọn máy bay: kéo chuột (hoặc ngón tay) để xoay; thả ra thì quay theo đà rồi trở lại tự xoay.
+        void SpinShowroom()
+        {
+            var m = Pointer.current; float dt = Time.deltaTime;
+            if (m != null && m.press.wasPressedThisFrame) dragging = !EventSystem.current || !EventSystem.current.IsPointerOverGameObject();
+            if (m == null || !m.press.isPressed) dragging = false;
+            if (dragging)
+            {
+                var d = m.delta.ReadValue() * (220f / Screen.height); // kéo hết chiều cao màn hình là 220 độ
+                showroomYaw -= d.x; showroomTilt = Mathf.Clamp(showroomTilt + d.y, -80, 80);
+                spinVel = Mathf.Lerp(spinVel, d.x / Mathf.Max(dt, .001f), 1 - Mathf.Exp(-14 * dt));
+                heldAt = Time.time;
+            }
+            else
+            {
+                bool idle = Time.time > heldAt + 2.5f;
+                spinVel = Mathf.Lerp(spinVel, idle ? -AutoSpin : 0, 1 - Mathf.Exp(-(idle ? 1.5f : 2.5f) * dt));
+                showroomYaw -= Mathf.Clamp(spinVel, -500, 500) * dt;
+                if (idle) showroomTilt = Mathf.Lerp(showroomTilt, 0, 1 - Mathf.Exp(-1.2f * dt));
+            }
+            // Đang được xem kỹ thì bớt chòng chành.
+            sway = Mathf.MoveTowards(sway, Time.time > heldAt + 2.5f ? 1 : 0, dt * 2);
+            var tilt = Quaternion.AngleAxis(showroomTilt, Camera.main.transform.right);
+            showroom.transform.SetPositionAndRotation(CameraRig.ShowroomPos + Vector3.up * (Mathf.Sin(Time.time * 1.6f) * .3f),
+                tilt * Quaternion.Euler(0, showroomYaw, Mathf.Sin(Time.time * 1.3f) * 10 * sway));
+        }
+        float sway = 1;
 
         public void OnPlaneKilled(PlaneController victim, PlaneController killer)
         {
@@ -197,7 +232,7 @@ namespace BayBay
         {
             if (State == MatchState.Ended || NetGame.IsClient && !fromHost) return;
             MenuOpen = false;
-            Cursor.visible = true; State = MatchState.Ended; Winner = winner; EndReason = reason;
+            MouseLock.Set(false); State = MatchState.Ended; Winner = winner; EndReason = reason;
             NetGame.I?.OnEnd(winner, reason);
             bool win = Player && Player.team == winner;
             Sfx.PlayUI(win ? Sfx.Win : Sfx.Lose);
@@ -206,14 +241,14 @@ namespace BayBay
 
         public void TogglePause()
         {
-            if (NetGame.Online) { if (State == MatchState.Playing) { MenuOpen = !MenuOpen; Cursor.visible = MenuOpen; } return; }
-            if (State == MatchState.Playing) { State = MatchState.Paused; Time.timeScale = 0; Cursor.visible = true; }
-            else if (State == MatchState.Paused) { State = MatchState.Playing; Time.timeScale = 1; Cursor.visible = false; }
+            if (NetGame.Online) { if (State == MatchState.Playing) { MenuOpen = !MenuOpen; LockMouse(!MenuOpen); } return; }
+            if (State == MatchState.Playing) { State = MatchState.Paused; Time.timeScale = 0; LockMouse(false); }
+            else if (State == MatchState.Paused) { State = MatchState.Playing; Time.timeScale = 1; LockMouse(true); }
         }
 
         public void Restart(bool samePlane)
         {
-            autoStart = samePlane; Cursor.visible = true;
+            autoStart = samePlane; MouseLock.Set(false);
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
     }

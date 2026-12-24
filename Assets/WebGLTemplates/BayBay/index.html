@@ -25,6 +25,9 @@
 <script>
   const canvas = document.getElementById("game"), msg = document.getElementById("msg"), bar = document.getElementById("bar");
   canvas.addEventListener("contextmenu", e => e.preventDefault());
+  // Trình duyệt có quyền từ chối khóa chuột (ví dụ bấm lại quá nhanh sau khi nhấn Esc): bỏ qua, lần bấm sau sẽ khóa.
+  const lock = canvas.requestPointerLock;
+  if (lock) canvas.requestPointerLock = function (...a) { try { const p = lock.apply(this, a); return p && p.catch ? p.catch(() => {}) : p; } catch (e) { } };
   addEventListener("keydown", e => { if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault(); });
   const fail = e => { msg.textContent = "Không tải được game: " + (e && e.message || e) + ". Hãy thử Chrome hoặc Edge bản mới."; };
   const s = document.createElement("script");

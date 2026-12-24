@@ -1,0 +1,116 @@
+using System;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using Random = UnityEngine.Random;
+
+namespace BayBay
+{
+    public enum GameMode : byte { Battle, RaceSpeed, RaceItem }
+
+    public partial class MatchManager
+    {
+        /// Chế độ đang chọn; trong phòng thì theo chủ phòng.
+        public static GameMode Mode = GameMode.Battle;
+        public bool Racing { get; private set; }
+
+        void StartRace(int index)
+        {
+            Selected = index; string[] names = { "Én Xanh", "Hải Âu", "Cú Mèo", "Đại Bàng", "Chim Sẻ" };
+            var pool = Enumerable.Range(0, config.planes.Length).Where(i => i != index).OrderBy(_ => Random.value).Prepend(index).ToArray();
+            var ps = Enumerable.Range(0, 6).Select(i => Entrant(pool[i % pool.Length], i == 0 ? Team.Blue : Team.Red, i == 0 ? "Bạn" : names[i - 1], i == 0, i)).ToArray();
+            RunRace(ps, 0, _ => true, i => i != 0);
+        }
+
+        void BuildRaceRoom()
+        {
+            var room = NetGame.I.Room; int me = NetGame.I.MySeat;
+            Slots = room.Select((s, i) => Entrant(s.plane, i < 3 ? Team.Blue : Team.Red, s.name, i == me, i)).ToArray();
+            RunRace(Slots, me, i => i == me || NetGame.IsHost && !room[i].Human, i => !room[i].Human);
+        }
+
+        PlaneController Entrant(int plane, Team t, string who, bool mine, int slot)
+        {
+            var p = Instantiate(config.planes[plane].prefab).GetComponent<PlaneController>(); p.Slot = slot;
+            p.Setup(t, new Vector3(0, ArenaGrid.MidY, 0), who, mine); if (mine) Player = p; return p;
+        }
+
+        void RunRace(PlaneController[] ps, int me, Func<int, bool> local, Func<int, bool> bot)
+        {
+            if (showroom) Destroy(showroom);
+            Racing = true; State = MatchState.Playing;
+            var g = new GameObject("RaceManager"); g.AddComponent<RaceManager>().Begin(ps, me, local, bot); g.AddComponent<RaceInput>();
+            HUD.I.OnRaceStart(); LockMouse(true);
+        }
+
+        /// Đua chỉ dùng bàn phím nên không khóa chuột, chỉ ẩn đi.
+        void LockMouse(bool playing) { if (Racing) { MouseLock.Set(false); Cursor.visible = !playing; } else MouseLock.Set(playing); }
+
+        public void EndRace()
+        {
+            if (State == MatchState.Ended) return;
+            MenuOpen = false; State = MatchState.Ended; Time.timeScale = 1; LockMouse(false);
+            var rm = RaceManager.I; bool win = RaceManager.Teams ? rm.WinningTeam == Player.team : rm.Me.rank == 1;
+            Sfx.PlayUI(win || rm.Me.rank <= 3 ? Sfx.Win : Sfx.Lose); HUD.I.OnRaceEnd(win);
+        }
+    }
+
+    public partial class PlaneController
+    {
+        Racer racer; float raceMoveYaw;
+        /// Hướng camera bám theo: khi drift camera đi theo hướng bay, máy bay xoay ngang trước mắt.
+        public Quaternion CamFacing => racer != null ? Quaternion.Euler(-pitch, racer.camYaw, 0) : Facing;
+
+        public void BeginRace(Racer r)
+        {
+            racer = r; protectUntil = 0; col.enabled = false; rb.interpolation = RigidbodyInterpolation.None; rb.linearVelocity = Vector3.zero; rb.isKinematic = true;
+        }
+
+        public void RacePose(Vector3 p, float yaw, float slope, float spinYaw) { transform.position = p; heading = yaw + spinYaw; pitch = slope; }
+
+        void RaceFrame(float dt)
+        {
+            steer = new Vector2(racer.Spinning ? 0 : racer.steer, 0); strafe = racer.Drifting ? racer.steer * .4f : 0; brake = racer.brake && !racer.Boosted; fire = false;
+            Boosting = racer.Boosted; yawRate = Mathf.Clamp(racer.yawRate * 1.3f, -data.turn, data.turn); pitchRate = 0;
+            speed = data.speed * BoostFactor * racer.speed / (racer.top * 1.38f) * (racer.Nitro ? 1.35f : 1);
+            Animate(dt); shieldFx.SetActive(racer.Shielded);
+            if (racer.Drifting && Random.value < dt * 40) Fx.Spark(Pos - CamFacing * Vector3.forward * 2 + Vector3.down, racer.Slip > 0 ? new Color(.4f, .9f, 1) : new Color(1, .7f, .3f), 1, 4);
+        }
+    }
+
+    public partial class NetGame
+    {
+        /// Chủ phòng chọn chế độ chơi cho cả phòng.
+        public void SetMode(GameMode m)
+        {
+            if (Joined && (!IsHost || InMatch)) return;
+            MatchManager.Mode = m; Revision++;
+            if (IsHost) SendRoom();
+        }
+
+        public void SendAct(RaceAct a) { if (Online) { if (IsHost) link.Broadcast(Pack(Msg.RaceAct, a.Write), true); else link.Send(0, Pack(Msg.RaceAct, a.Write), true); } }
+        public void SendRaceEnd() { if (IsHost) link.Broadcast(Pack(Msg.RaceEnd, RaceManager.I.WriteWorld), true); }
+
+        void RaceTick(MatchManager mm)
+        {
+            if (mm.State != MatchState.Playing) return;
+            if (link.isHost) link.Broadcast(Pack(Msg.RaceWorld, RaceManager.I.WriteWorld), false);
+            else link.Send(0, Pack(Msg.RaceMe, RaceManager.I.Me.Write), false);
+        }
+
+        void RaceHostReceive(int from, int seat, Msg m, BinaryReader r)
+        {
+            var rm = RaceManager.I; if (!rm || seat >= rm.Racers.Count) return;
+            if (m == Msg.RaceMe) rm.Racers[seat].Read(r);
+            else if (m == Msg.RaceAct) { var a = global::BayBay.RaceAct.Read(r); if (a.from != seat) return; rm.Do(a); link.Broadcast(Pack(Msg.RaceAct, a.Write), true, from); }
+        }
+
+        void RaceClientReceive(MatchManager mm, Msg m, BinaryReader r)
+        {
+            var rm = RaceManager.I; if (!rm || mm.State == MatchState.Ended) return;
+            if (m == Msg.RaceWorld) rm.ReadWorld(r);
+            else if (m == Msg.RaceAct) rm.Do(global::BayBay.RaceAct.Read(r));
+            else if (m == Msg.RaceEnd) { rm.ReadWorld(r); rm.Settle(); mm.EndRace(); }
+        }
+    }
+}

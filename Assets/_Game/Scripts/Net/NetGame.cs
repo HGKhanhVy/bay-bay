@@ -17,17 +17,17 @@ namespace BayBay
     /// Phòng chơi chung và đồng bộ trận đấu.
     /// Chủ phòng quyết định máu, kỹ năng trúng ai, thắng thua. Mỗi khách tự tính đường bay của mình nên lái không bị trễ.
     [DefaultExecutionOrder(-200)]
-    public class NetGame : MonoBehaviour
+    public partial class NetGame : MonoBehaviour
     {
         public static NetGame I;
         public static bool Online => I && I.link != null;
         public static bool IsClient => Online && !I.link.isHost;
         public static bool IsHost => Online && I.link.isHost;
 
-        const byte Version = 1;
+        const byte Version = 20; // tăng lên khi đổi cấu trúc gói tin
         const int Seats = 6;
         const float SendEvery = 1 / 20f;
-        enum Msg : byte { Hello, Refuse, Room, Pick, Swap, Start, World, Me, Skill, Kill, Pop, Bump, End, Feed }
+        enum Msg : byte { Hello, Refuse, Room, Pick, Swap, Start, World, Me, Skill, Kill, Pop, Bump, End, Feed, RaceWorld, RaceMe, RaceAct, RaceEnd }
 
         public string Code { get; private set; } = "";
         public string Status { get; private set; } = "";
@@ -158,8 +158,8 @@ namespace BayBay
             Revision++;
             for (int i = 0; i < Seats; i++) if (Room[i].peer > 0) { int seat = i; link.Send(Room[i].peer, Pack(Msg.Room, w => { w.Write((byte)seat); w.Write(InMatch); WriteRoom(w); }), true); }
         }
-        void WriteRoom(BinaryWriter w) { foreach (var s in Room) { w.Write((short)s.peer); w.Write((byte)s.plane); w.Write(s.name); } }
-        void ReadRoom(BinaryReader r) { foreach (var s in Room) { s.peer = r.ReadInt16(); s.plane = PlaneIndex(r.ReadByte()); s.name = Clean(r.ReadString()); } Revision++; }
+        void WriteRoom(BinaryWriter w) { w.Write((byte)MatchManager.Mode); foreach (var s in Room) { w.Write((short)s.peer); w.Write((byte)s.plane); w.Write(s.name); } }
+        void ReadRoom(BinaryReader r) { MatchManager.Mode = (GameMode)Mathf.Clamp(r.ReadByte(), 0, 2); foreach (var s in Room) { s.peer = r.ReadInt16(); s.plane = PlaneIndex(r.ReadByte()); s.name = Clean(r.ReadString()); } Revision++; }
         static int PlaneIndex(int i) => Mathf.Clamp(i, 0, MatchManager.I ? MatchManager.I.config.planes.Length - 1 : 7);
 
         /// Chủ phòng bấm bắt đầu: chỗ trống giao cho bot rồi cả phòng cùng vào trận.
@@ -197,6 +197,7 @@ namespace BayBay
             var mm = MatchManager.I;
             if (!InMatch || !mm || mm.Slots == null || Time.unscaledTime < nextSend) return;
             nextSend = Time.unscaledTime + SendEvery;
+            if (mm.Racing) { RaceTick(mm); return; }
             if (link.isHost) { if (mm.State == MatchState.Playing) link.Broadcast(Pack(Msg.World, mm.WriteWorld), false); }
             else if (mm.State == MatchState.Playing && mm.Player && mm.Player.Alive) link.Send(0, Pack(Msg.Me, mm.Player.WriteMotion), false);
         }
@@ -257,7 +258,9 @@ namespace BayBay
                 return;
             }
             if (seat < 0) return;
-            var mm = MatchManager.I; var p = InMatch && mm && mm.Slots != null ? mm.Slots[seat] : null;
+            var mm = MatchManager.I;
+            if (InMatch && mm && mm.Racing && m is Msg.RaceMe or Msg.RaceAct) { RaceHostReceive(from, seat, m, r); return; }
+            var p = InMatch && mm && !mm.Racing && mm.Slots != null ? mm.Slots[seat] : null;
             switch (m)
             {
                 case Msg.Pick: if (!InMatch) { Room[seat].plane = PlaneIndex(r.ReadByte()); SendRoom(); } break;
@@ -282,6 +285,7 @@ namespace BayBay
                 case Msg.Start: MySeat = r.ReadByte(); ReadRoom(r); InMatch = true; mm.StartRoom(); return;
             }
             if (!InMatch || !mm || mm.Slots == null) return;
+            if (mm.Racing && m != Msg.Feed) { RaceClientReceive(mm, m, r); return; }
             PlaneController At(int i) => i < Seats ? mm.Slots[i] : null;
             switch (m)
             {

@@ -32,9 +32,9 @@ namespace BayBay
             if (!p) return;
             if (p.Alive)
             {
-                if (!wasAlive) rot = p.Facing;
+                if (!wasAlive) rot = p.CamFacing;
                 anchor = p.transform.position;
-                rot = Quaternion.Slerp(rot, p.Facing, 1 - Mathf.Exp(-lag * dt));
+                rot = Quaternion.Slerp(rot, p.CamFacing, 1 - Mathf.Exp(-lag * dt));
                 tilt = Mathf.Lerp(tilt, -p.steer.x * 7, 1 - Mathf.Exp(-4 * dt));
                 float k = 1 - Mathf.Exp(-3.5f * dt);
                 dist = Mathf.Lerp(dist, distance + (p.Boosting ? 2.5f : p.brake ? -3 : 0), k);
