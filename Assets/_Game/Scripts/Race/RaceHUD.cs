@@ -8,7 +8,7 @@ namespace BayBay
     /// Giao diện chế độ đua: chọn chế độ ở màn chờ, HUD lúc đua, bảng xếp hạng.
     public partial class HUD
     {
-        const string BattleKeys = "<size=30><b>Điều khiển — Không chiến</b></size>\n\n<b>Chuột</b>   lái và ngắm\n<b>Chuột trái</b>   bắn\n<b>W / Shift</b>   tăng tốc\n<b>S</b>   phanh, quay đầu gắt\n<b>A D</b>   lướt ngang\n<b>Q / chuột phải</b>   kỹ năng 1\n<b>E / Space</b>   kỹ năng 2\n<b>Esc</b>   tạm dừng\n\nBay vào mây để ẩn mình.";
+        const string BattleKeys = "<size=30><b>Điều khiển — Không chiến</b></size>\n\n<b>Chuột</b>   xoay góc nhìn, máy bay tự bay theo tâm giữa\n<b>Chuột trái</b>   bắn\n<b>Tab / chuột giữa</b>   đổi & ghim mục tiêu\n<b>Giữ C</b>   nhìn tự do (giữ nguyên hướng bay)\n<b>W / Shift</b>   tăng tốc\n<b>S</b>   phanh, quay đầu gắt\n<b>A D</b>   lướt ngang\n<b>Q / chuột phải</b>   kỹ năng 1\n<b>E / Space</b>   kỹ năng 2\n<b>Esc</b>   tạm dừng\n\nBay vào mây để ẩn mình.";
         const string RaceKeys = "<b>W</b>   ga\n<b>A D</b>   bẻ lái\n<b>Shift</b> / <b>K</b> / chuột phải   drift\n<b>S</b>   phanh\n<b>R</b>   quay về giữa đường\n<b>Q</b> / <b>E</b>   kỹ năng của máy bay\n<b>Esc</b>   tạm dừng\n";
         static string HelpFor(GameMode m) => "<size=30><b>Điều khiển — " + (m == GameMode.RaceSpeed ? "Đua tốc độ" : "Đua đạo cụ") + "</b></size>\n\n" + (m == GameMode.RaceSpeed
             ? RaceKeys + "<b>Space</b>   xả N2O (tối đa 2 bình)\n\nThả drift rồi nhấn lại <b>W</b> để phụt thêm một nhịp. Nhấn <b>W</b> đúng lúc \"BAY!\" để xuất phát nhanh."

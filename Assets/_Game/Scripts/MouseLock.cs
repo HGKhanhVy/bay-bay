@@ -20,8 +20,9 @@ namespace BayBay
         public static bool Locked => BayBay_PointerLocked() != 0;
 #else
         public const bool Supported = false;
-        public static bool Locked => false;
-        static void Ask() { Cursor.lockState = CursorLockMode.Confined; }
+        public static bool Locked => Cursor.lockState == CursorLockMode.Locked;
+        // Không chiến bay tự do cần khóa tâm cửa sổ để xoay chuột 360° (vẫn ở chế độ cửa sổ); Đua chỉ cần giới hạn trong cửa sổ.
+        static void Ask() { Cursor.lockState = MatchManager.I && MatchManager.I.Racing ? CursorLockMode.Confined : CursorLockMode.Locked; }
         static void Free() { Cursor.lockState = CursorLockMode.None; }
         public static void Fullscreen() { }
 #endif

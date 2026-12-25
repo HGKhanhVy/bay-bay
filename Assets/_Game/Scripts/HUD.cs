@@ -505,19 +505,19 @@ namespace BayBay
         void UpdateAim(PlaneController p, bool playing)
         {
             bool on = playing && p.Alive;
-            reticle.gameObject.SetActive(on); noseDot.gameObject.SetActive(on);
+            reticle.gameObject.SetActive(on);
             reticle.anchoredPosition = Vector2.Scale(PlayerInput.Reticle / new Vector2(Screen.width, Screen.height) - Vector2.one * .5f, canvas.rect.size);
-            Place(noseDot, p.Pos + p.Forward * 160);
+            noseDot.gameObject.SetActive(on && Place(noseDot, p.Pos + p.Forward * 160));
             var t = p.lockTarget; bool locked = on && t && t.Alive;
-            bracket.gameObject.SetActive(locked);
-            leadDot.gameObject.SetActive(locked && t is PlaneController);
-            if (!locked) { lockSize = 0; return; }
+            if (!locked) { bracket.gameObject.SetActive(false); leadDot.gameObject.SetActive(false); lockSize = 0; return; }
             float dist = Vector3.Distance(t.Pos, Camera.main.transform.position);
             float px = canvas.rect.height * t.radius * 1.7f / (dist * Mathf.Tan(Camera.main.fieldOfView * .5f * Mathf.Deg2Rad));
             lockSize = lockSize == 0 ? 260 : Mathf.Lerp(lockSize, Mathf.Clamp(px, 54, 300), 1 - Mathf.Exp(-12 * Time.deltaTime));
-            Place(bracket, t.Pos); bracket.sizeDelta = new Vector2(lockSize * 1.25f, lockSize);
-            Place(leadDot, PlayerInput.Lead(p, t));
-            lockText.text = $"{Mathf.RoundToInt(Vector3.Distance(t.Pos, p.Pos))} m";
+            bool inFront = Place(bracket, t.Pos);
+            bracket.gameObject.SetActive(locked && inFront);
+            leadDot.gameObject.SetActive(locked && t is PlaneController && Place(leadDot, PlayerInput.Lead(p, t)));
+            bracket.sizeDelta = new Vector2(lockSize * 1.25f, lockSize);
+            lockText.text = $"{(PlayerInput.Pinned ? "KHÓA  •  " : "")}{Mathf.RoundToInt(Vector3.Distance(t.Pos, p.Pos))} m";
         }
 
         void UpdateBeacons(PlaneController p)
@@ -606,7 +606,7 @@ namespace BayBay
             bool playing = mm.State == MatchState.Playing;
             UpdateAim(p, playing); UpdateBeacons(p);
             lockHint.SetActive(MouseLock.Supported && playing && !mm.MenuOpen && !MouseLock.Locked);
-            status.text = !p.Alive || !playing ? "" : p.Slowed ? "BỊ LÀM CHẬM" : p.Cloaked ? "ĐANG TÀNG HÌNH" : p.InCloud ? "ẨN TRONG MÂY" : p.Shielded ? "KHIÊN" : "";
+            status.text = !p.Alive || !playing ? "" : PlayerInput.FreeLooking ? "NHÌN TỰ DO (giữ C)" : p.Slowed ? "BỊ LÀM CHẬM" : p.Cloaked ? "ĐANG TÀNG HÌNH" : p.InCloud ? "ẨN TRONG MÂY" : p.Shielded ? "KHIÊN" : "";
             respawn.text = p.Alive || !playing ? "" : $"Bị bắn hạ\n<size=32>Hồi sinh sau {Mathf.CeilToInt(Mathf.Max(0, p.RespawnAt - Time.time))}</size>";
             if (p.Hp < lastHp - 1) hurtA = Mathf.Min(.28f, hurtA + .1f);
             lastHp = p.Hp; hurtA = Mathf.MoveTowards(hurtA, 0, Time.deltaTime * .5f); hurt.color = new Color(1, .1f, .05f, hurtA);

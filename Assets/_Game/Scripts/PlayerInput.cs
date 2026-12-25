@@ -1,51 +1,123 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace BayBay
 {
-    /// Chuột lái và ngắm; W/Shift tăng tốc, S phanh, A/D lướt ngang; chuột trái bắn; Q/chuột phải và E/Space dùng kỹ năng.
+    /// Chuột xoay trực tiếp hướng nhìn (Direct Mouse-Aim), máy bay tự bám theo tâm giữa màn hình.
+    /// Tab / chuột giữa: ghim đổi mục tiêu; giữ C: nhìn tự do mà không đổi hướng bay; W/Shift tăng tốc, S phanh, A/D lướt ngang; chuột trái bắn; Q/chuột phải và E/Space kỹ năng.
     [RequireComponent(typeof(PlaneController))]
     public class PlayerInput : MonoBehaviour
     {
-        /// Vị trí tâm ngắm trên màn hình (pixel).
+        /// Vị trí tâm ngắm trên màn hình (pixel) — luôn nằm cố định giữa màn hình.
         public static Vector2 Reticle { get; private set; }
-        const float LockAngle = 11, AssistAngle = 4.5f;
+        public static bool Active { get; private set; }
+        public static float AimYaw { get; private set; }
+        public static float AimPitch { get; private set; }
+        public static bool FreeLooking { get; private set; }
+        public static bool Pinned { get; private set; }
+        public static float Sensitivity { get => PlayerPrefs.GetFloat("mouse_sens", 1f); set => PlayerPrefs.SetFloat("mouse_sens", Mathf.Clamp(value, .25f, 3f)); }
+
+        const float LockAngle = 12, AssistAngle = 7, PinnedAssistAngle = 10;
+        const float BaseSens = .14f, MaxAimPitch = 58, MaxFreeYaw = 115;
+
         PlaneController plane;
-        float ready;
-        void Awake() => plane = GetComponent<PlaneController>();
+        Damageable pinnedTarget;
+        float ready, flightYaw, flightPitch;
+        bool wasFreeLook;
+
+        void Awake()
+        {
+            plane = GetComponent<PlaneController>();
+            Reticle = new Vector2(Screen.width, Screen.height) * .5f;
+        }
+
+        void OnDisable()
+        {
+            Active = false; FreeLooking = false; Pinned = false;
+        }
 
         void Update()
         {
             var k = Keyboard.current; var m = Mouse.current;
+            var screen = new Vector2(Screen.width, Screen.height);
+            Reticle = screen * .5f;
+
             if (k == null || m == null || !MatchManager.Playing || MatchManager.I.MenuOpen || !plane.Alive)
             {
-                plane.steer = Vector2.zero; plane.strafe = 0; plane.fire = plane.boost = plane.brake = false; plane.lockTarget = null; ready = 0;
+                Active = false; FreeLooking = false; Pinned = false; wasFreeLook = false; pinnedTarget = null;
+                plane.steer = Vector2.zero; plane.strafe = 0; plane.fire = plane.boost = plane.brake = false; plane.lockTarget = null; plane.assist = false; ready = 0;
                 return;
             }
+
             bool fresh = ready == 0;
-            // Vừa xuất kích thì nhận lái từ từ, để chuột còn ở nút bấm không làm máy bay chúi mũi.
-            ready = Mathf.MoveTowards(ready, 1, Time.deltaTime * .9f);
-            var screen = new Vector2(Screen.width, Screen.height);
-            if (MouseLock.Locked)
+            // Vừa xuất kích hoặc vừa thoát tạm dừng: đồng bộ hướng nhìn với mũi máy bay để không giật.
+            if (fresh)
             {
-                // Chuột bị khóa thì vị trí đứng yên, tâm ngắm đi theo quãng di chuột. Vừa xuất kích thì về giữa màn hình.
-                if (fresh) Reticle = screen * .5f;
-                Reticle = Vector2.Min(Vector2.Max(Reticle + m.delta.ReadValue(), Vector2.zero), screen);
+                AimYaw = flightYaw = plane.Heading;
+                AimPitch = flightPitch = plane.Pitch;
+                pinnedTarget = null; wasFreeLook = false;
             }
-            else Reticle = m.position.ReadValue();
-            if (Reticle == Vector2.zero) Reticle = new Vector2(Screen.width, Screen.height) * .5f; // chuột chưa di chuyển lần nào
-            var v = (Reticle - new Vector2(Screen.width, Screen.height) * .5f) / (Screen.height * .46f);
-            float mag = Mathf.Clamp01((v.magnitude - .05f) / .95f);
-            plane.steer = v.normalized * (Mathf.Pow(mag, 1.25f) * ready * ready);
+            Active = true;
+            ready = Mathf.MoveTowards(ready, 1, Time.deltaTime * 2.5f);
+
+            // Chuyển đổi chế độ nhìn tự do (giữ C): giữ nguyên đường bay hiện tại khi xoay camera quan sát.
+            FreeLooking = k.cKey.isPressed;
+            if (FreeLooking && !wasFreeLook) { flightYaw = AimYaw; flightPitch = AimPitch; }
+            wasFreeLook = FreeLooking;
+
+            // Xoay hướng nhìn trực tiếp theo độ dịch chuột (delta).
+            var delta = m.delta.ReadValue();
+            float sens = BaseSens * Sensitivity;
+            if (FreeLooking)
+            {
+                float off = Mathf.Clamp(Mathf.DeltaAngle(flightYaw, AimYaw) + delta.x * sens, -MaxFreeYaw, MaxFreeYaw);
+                AimYaw = Mathf.Repeat(flightYaw + off, 360);
+                AimPitch = Mathf.Clamp(AimPitch + delta.y * sens, -MaxAimPitch, MaxAimPitch);
+            }
+            else
+            {
+                AimYaw = Mathf.Repeat(AimYaw + delta.x * sens, 360);
+                AimPitch = Mathf.Clamp(AimPitch + delta.y * sens, -MaxAimPitch, MaxAimPitch);
+                // Sát trần/đáy hẻm thì kéo nhẹ hướng nhìn vào trong khoảng bay được.
+                float maxP = Mathf.Clamp((ArenaGrid.CeilY - plane.Pos.y) * 4, -8, MaxAimPitch);
+                float minP = Mathf.Clamp((ArenaGrid.FloorY - plane.Pos.y) * 4, -MaxAimPitch, 8);
+                if (AimPitch > maxP) AimPitch = Mathf.MoveTowards(AimPitch, maxP, 120 * Time.deltaTime);
+                if (AimPitch < minP) AimPitch = Mathf.MoveTowards(AimPitch, minP, 120 * Time.deltaTime);
+                flightYaw = AimYaw;
+                flightPitch = AimPitch;
+            }
+
+            // Máy bay tự nghiêng cánh & bẻ lái mượt theo hướng bay mục tiêu. Buông chuột = bay thẳng.
+            float targetYaw = FreeLooking ? flightYaw : AimYaw;
+            float targetPitch = FreeLooking ? flightPitch : AimPitch;
+            float dy = Mathf.DeltaAngle(plane.Heading, targetYaw);
+            float dp = targetPitch - plane.Pitch;
+            plane.steer = new Vector2(Mathf.Clamp(dy / 24f, -1f, 1f), Mathf.Clamp(dp / 18f, -1f, 1f)) * (ready * ready);
+
             plane.strafe = (k.dKey.isPressed || k.rightArrowKey.isPressed ? 1 : 0) - (k.aKey.isPressed || k.leftArrowKey.isPressed ? 1 : 0);
             plane.boost = k.wKey.isPressed || k.upArrowKey.isPressed || k.leftShiftKey.isPressed;
             plane.brake = k.sKey.isPressed || k.downArrowKey.isPressed;
 
+            // Khóa mục tiêu bằng tâm giữa màn hình hoặc ghim thủ công bằng Tab / chuột giữa.
             var ray = Camera.main.ScreenPointToRay(Reticle);
-            plane.lockTarget = FindLock(ray, out float angle);
-            plane.aimPoint = ray.GetPoint(plane.data.range);
-            plane.assist = plane.lockTarget && angle < AssistAngle;
-            if (plane.assist) plane.aimPoint = Lead(plane, plane.lockTarget);
+            if (k.tabKey.wasPressedThisFrame || m.middleButton.wasPressedThisFrame) pinnedTarget = CycleTarget(ray);
+            if (pinnedTarget && !ValidTarget(pinnedTarget, plane.data.range + 140)) pinnedTarget = null;
+            Pinned = pinnedTarget;
+
+            if (pinnedTarget)
+            {
+                plane.lockTarget = pinnedTarget;
+                float a = AngleTo(ray, pinnedTarget);
+                plane.assist = a < PinnedAssistAngle && ArenaGrid.Clear(plane.Pos, Vector3.MoveTowards(pinnedTarget.Pos, plane.Pos, pinnedTarget.radius + 3));
+            }
+            else
+            {
+                plane.lockTarget = FindLock(ray, out float angle);
+                plane.assist = plane.lockTarget && angle < AssistAngle;
+            }
+
+            plane.aimPoint = plane.assist ? Lead(plane, plane.lockTarget) : ray.GetPoint(plane.data.range);
 
             plane.fire = m.leftButton.isPressed;
             if (k.qKey.wasPressedThisFrame || m.rightButton.wasPressedThisFrame) plane.UseSkill(0);
@@ -56,8 +128,36 @@ namespace BayBay
         public static Vector3 Lead(PlaneController me, Damageable t)
         {
             if (t is not PlaneController p) return t.Pos;
-            float time = Vector3.Distance(t.Pos, me.Pos) / (me.data.bulletSpeed + me.data.speed);
+            float time = Vector3.Distance(t.Pos, me.Pos) / (me.data.bulletSpeed + me.CruiseSpeed);
             return t.Pos + p.Velocity * time;
+        }
+
+        bool ValidTarget(Damageable d, float maxDist) =>
+            d && d.Alive && d.HostileTo(plane.team)
+            && (d is not PlaneController p || p.VisibleTo(plane.team))
+            && Vector3.Distance(d.Pos, plane.Pos) <= maxDist;
+
+        static float AngleTo(Ray ray, Damageable d)
+        {
+            var to = d.Pos - ray.origin;
+            float dist = Mathf.Max(.01f, to.magnitude);
+            return Mathf.Max(0, Vector3.Angle(ray.direction, to) - Mathf.Atan(d.radius / dist) * Mathf.Rad2Deg);
+        }
+
+        Damageable CycleTarget(Ray ray)
+        {
+            var list = new List<(Damageable d, float score)>();
+            foreach (var d in Damageable.All)
+            {
+                if (d is not PlaneController || !ValidTarget(d, plane.data.range + 120)) continue;
+                float a = AngleTo(ray, d);
+                if (a > 75) continue;
+                list.Add((d, a));
+            }
+            if (list.Count == 0) return null;
+            list.Sort((x, y) => x.score.CompareTo(y.score));
+            int cur = list.FindIndex(x => x.d == pinnedTarget);
+            return list[(cur + 1) % list.Count].d;
         }
 
         Damageable FindLock(Ray ray, out float angle)
@@ -65,10 +165,8 @@ namespace BayBay
             Damageable best = null; angle = LockAngle; float bestScore = LockAngle;
             foreach (var d in Damageable.All)
             {
-                if (!d.Alive || !d.HostileTo(plane.team) || d is PlaneController p && !p.VisibleTo(plane.team)) continue;
-                var to = d.Pos - ray.origin; float dist = to.magnitude;
-                if (dist > plane.data.range + 60) continue;
-                float a = Mathf.Max(0, Vector3.Angle(ray.direction, to) - Mathf.Atan(d.radius / dist) * Mathf.Rad2Deg);
+                if (!ValidTarget(d, plane.data.range + 60)) continue;
+                float a = AngleTo(ray, d);
                 if (d == plane.lockTarget) a *= .7f;             // giữ khóa cũ cho đỡ nhảy
                 float score = d is PlaneController ? a : a + 3;  // ưu tiên máy bay
                 if (score >= bestScore || !ArenaGrid.Clear(plane.Pos, Vector3.MoveTowards(d.Pos, plane.Pos, d.radius + 3))) continue;

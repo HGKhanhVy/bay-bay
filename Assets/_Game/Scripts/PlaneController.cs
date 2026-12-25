@@ -11,7 +11,9 @@ namespace BayBay
     public partial class PlaneController : Damageable
     {
         public static readonly List<PlaneController> Planes = new();
-        const float BoostFactor = 1.75f, BrakeFactor = .42f, MaxPitch = 55, AimCone = 38;
+        public const float SpeedScale = .62f;
+        const float BoostFactor = 1.5f, BrakeFactor = .42f, DashSpeed = 125, MaxPitch = 55, AimCone = 38;
+        public float CruiseSpeed => data.speed * SpeedScale;
 
         public PlaneData data;
         public Transform visual;
@@ -32,6 +34,7 @@ namespace BayBay
         public float RespawnAt { get; private set; }
         public float Energy { get; private set; } = 1;
         public bool Boosting { get; private set; }
+        public float Heading => heading;
         public float Pitch => pitch;
         public Quaternion Facing => Quaternion.Euler(-pitch, heading, 0);
         public Vector3 Forward => Facing * Vector3.forward;
@@ -107,7 +110,7 @@ namespace BayBay
         {
             Hp = maxHp; Energy = 1; exhausted = false;
             transform.position = spawnPoint; rb.position = spawnPoint;
-            heading = team == Team.Blue ? 90 : -90; pitch = yawRate = pitchRate = 0; speed = data.speed;
+            heading = team == Team.Blue ? 90 : -90; pitch = yawRate = pitchRate = 0; speed = CruiseSpeed;
             rb.linearVelocity = Forward * speed;
             aimPoint = spawnPoint + Forward * 100;
             protectUntil = Time.time + 2.5f;
@@ -157,8 +160,9 @@ namespace BayBay
             Boosting = boost && !brake && !exhausted && Energy > 0;
             Energy = Mathf.Clamp01(Energy + (Boosting ? -dt / 3.2f : dt / 5));
             if (Energy <= 0) exhausted = true; else if (Energy > .25f) exhausted = false;
-            float want = data.speed * (Boosting ? BoostFactor : brake ? BrakeFactor : 1) * (Slowed ? .5f : 1) * (Cloaked ? 1.2f : 1);
-            speed = Mathf.MoveTowards(speed, want, data.speed * (speed < want ? 2.2f : 1.8f) * dt);
+            float cruise = CruiseSpeed;
+            float want = cruise * (Boosting ? BoostFactor : brake ? BrakeFactor : 1) * (Slowed ? .5f : 1) * (Cloaked ? 1.2f : 1);
+            speed = Mathf.MoveTowards(speed, want, cruise * (speed < want ? 2.2f : 1.8f) * dt);
         }
 
         void Animate(float dt)
@@ -176,7 +180,8 @@ namespace BayBay
             foreach (var r in rotors) r.Rotate(0, 1700 * dt, 0, Space.Self);
             barrelSpin = Mathf.MoveTowards(barrelSpin, fire ? 1500 : 0, 2600 * dt);
             foreach (var b in barrels) b.Rotate(0, 0, barrelSpin * dt, Space.Self);
-            float thrust = Mathf.Lerp(.35f, 1.6f, speed / (data.speed * BoostFactor));
+            float refMax = (racer != null ? data.speed : CruiseSpeed) * BoostFactor;
+            float thrust = Mathf.Lerp(.35f, 1.6f, speed / refMax);
             for (int i = 0; i < flames.Count; i++)
             {
                 float s = flameSize[i];
@@ -191,7 +196,7 @@ namespace BayBay
             if (racer != null) return;
             if (!Alive || !MatchManager.Playing) { rb.linearVelocity = Vector3.zero; return; }
             if (Remote) { FollowBody(); return; }
-            var v = Time.time < dashUntil ? dashDir * 185 : Forward * speed + Quaternion.Euler(0, heading, 0) * Vector3.right * (strafe * data.speed * .55f);
+            var v = Time.time < dashUntil ? dashDir * DashSpeed : Forward * speed + Quaternion.Euler(0, heading, 0) * Vector3.right * (strafe * CruiseSpeed * .55f);
             PushOffWalls(ref v);
             float y = rb.position.y;
             if (y < ArenaGrid.FloorY && v.y < 4) v.y = 4; else if (y > ArenaGrid.CeilY && v.y > -4) v.y = -4;
@@ -223,7 +228,7 @@ namespace BayBay
             n.Normalize(); WallNormal = n;
             var f = Flat(Forward).normalized; float into = -Vector3.Dot(f, n);
             if (Vector3.Dot(v, n) < 0) v = Vector3.ProjectOnPlane(v, n);
-            v += n * (data.speed * .45f);
+            v += n * (CruiseSpeed * .45f);
             if (into <= 0) return;
             var slide = Vector3.ProjectOnPlane(f, n);
             if (into > .85f) slide += Quaternion.Euler(0, heading, 0) * Vector3.right * (yawRate < 0 ? -.6f : .6f); // đâm thẳng: lệch theo hướng đang bẻ lái
@@ -535,7 +540,7 @@ namespace BayBay
         {
             float k = 1 - Mathf.Exp(-14 * dt);
             heading = Mathf.LerpAngle(heading, netHeading, k); pitch = Mathf.Lerp(pitch, netPitch, k);
-            speed = Mathf.Min(netVel.magnitude, data.speed * BoostFactor * 1.2f);
+            speed = Mathf.Min(netVel.magnitude, CruiseSpeed * BoostFactor * 1.2f);
             if (assist && lockTarget) aimPoint = PlayerInput.Lead(this, lockTarget);
         }
 

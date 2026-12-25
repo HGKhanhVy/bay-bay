@@ -32,10 +32,14 @@ namespace BayBay
             if (!p) return;
             if (p.Alive)
             {
-                if (!wasAlive) rot = p.CamFacing;
+                bool lookAim = !mm.Racing && PlayerInput.Active;
+                var goal = lookAim ? Quaternion.Euler(-PlayerInput.AimPitch, PlayerInput.AimYaw, 0) : p.CamFacing;
+                if (!wasAlive) rot = goal;
                 anchor = p.transform.position;
-                rot = Quaternion.Slerp(rot, p.CamFacing, 1 - Mathf.Exp(-lag * dt));
-                tilt = Mathf.Lerp(tilt, -p.steer.x * 7, 1 - Mathf.Exp(-4 * dt));
+                // Không chiến: bám trực tiếp theo hướng chuột để tâm ngắm không bị trôi khỏi mục tiêu.
+                rot = Quaternion.Slerp(rot, goal, 1 - Mathf.Exp(-(lookAim ? 22 : lag) * dt));
+                float wantTilt = PlayerInput.FreeLooking ? 0 : -p.steer.x * (lookAim ? 5 : 7);
+                tilt = Mathf.Lerp(tilt, wantTilt, 1 - Mathf.Exp(-6 * dt));
                 float k = 1 - Mathf.Exp(-3.5f * dt);
                 dist = Mathf.Lerp(dist, distance + (p.Boosting ? 2.5f : p.brake ? -3 : 0), k);
                 cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, p.Boosting ? boostFov : fov, k);
