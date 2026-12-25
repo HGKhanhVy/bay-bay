@@ -18,6 +18,8 @@ namespace BayBay
         public readonly bool isHost;
         /// Giả lập mạng xấu khi kiểm thử: độ trễ mỗi chiều (ms) và phần trăm mất gói.
         public static int TestLag, TestLoss;
+        /// Kiểm thử: coi như đứt mạng.
+        public bool TestCut;
 
         NetworkDriver driver;
         NetworkPipeline reliable, fast;
@@ -70,6 +72,9 @@ namespace BayBay
         }
         public void Broadcast(byte[] data, bool sure, int except = -1) { foreach (var p in peers) if (p.id != except) { if (sure) p.queue.Enqueue(data); else Push(p, fast, data); } }
 
+        /// Bỏ một khách mà không báo sự kiện (họ đã nối lại bằng đường khác).
+        public void Drop(int id) { int i = peers.FindIndex(p => p.id == id); if (i < 0) return; peers[i].con.Disconnect(driver); peers.RemoveAt(i); }
+
         bool Push(Peer p, NetworkPipeline pipe, byte[] data)
         {
             if (driver.GetConnectionState(p.con) != NetworkConnection.State.Connected) return false;
@@ -84,7 +89,7 @@ namespace BayBay
 
         public void Tick()
         {
-            if (disposed) return;
+            if (disposed || TestCut) return;
             driver.ScheduleUpdate().Complete();
             if (isHost)
                 for (NetworkConnection c; (c = driver.Accept()) != default;)

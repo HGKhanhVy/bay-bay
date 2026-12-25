@@ -40,16 +40,13 @@ namespace BayBay
             if (showroom) Destroy(showroom);
             Racing = true; State = MatchState.Playing;
             var g = new GameObject("RaceManager"); g.AddComponent<RaceManager>().Begin(ps, me, local, bot); g.AddComponent<RaceInput>();
-            HUD.I.OnRaceStart(); LockMouse(true);
+            HUD.I.OnRaceStart(); MouseLock.Set(true);
         }
-
-        /// Đua chỉ dùng bàn phím nên không khóa chuột, chỉ ẩn đi.
-        void LockMouse(bool playing) { if (Racing) { MouseLock.Set(false); Cursor.visible = !playing; } else MouseLock.Set(playing); }
 
         public void EndRace()
         {
             if (State == MatchState.Ended) return;
-            MenuOpen = false; State = MatchState.Ended; Time.timeScale = 1; LockMouse(false);
+            MenuOpen = false; State = MatchState.Ended; Time.timeScale = 1; MouseLock.Set(false);
             var rm = RaceManager.I; bool win = RaceManager.Teams ? rm.WinningTeam == Player.team : rm.Me.rank == 1;
             Sfx.PlayUI(win || rm.Me.rank <= 3 ? Sfx.Win : Sfx.Lose); HUD.I.OnRaceEnd(win);
         }
@@ -89,13 +86,14 @@ namespace BayBay
             if (IsHost) { ClearReady(); SendRoom(); } // đổi chế độ thì mọi người xác nhận lại
         }
 
-        public void SendAct(RaceAct a) { if (Online) { if (IsHost) link.Broadcast(Pack(Msg.RaceAct, a.Write), true); else link.Send(0, Pack(Msg.RaceAct, a.Write), true); } }
+        public void SendAct(RaceAct a) { if (link != null && !Rejoining) { if (IsHost) link.Broadcast(Pack(Msg.RaceAct, a.Write), true); else link.Send(0, Pack(Msg.RaceAct, a.Write), true); } }
         public void SendRaceEnd() { if (IsHost) link.Broadcast(Pack(Msg.RaceEnd, RaceManager.I.WriteWorld), true); }
 
         void RaceTick(MatchManager mm)
         {
             if (mm.State != MatchState.Playing) return;
             if (link.isHost) link.Broadcast(Pack(Msg.RaceWorld, RaceManager.I.WriteWorld), false);
+            else if (Time.unscaledTime > heard + 6) Rejoin();
             else link.Send(0, Pack(Msg.RaceMe, RaceManager.I.Me.Write), false);
         }
 
@@ -109,9 +107,56 @@ namespace BayBay
         void RaceClientReceive(MatchManager mm, Msg m, BinaryReader r)
         {
             var rm = RaceManager.I; if (!rm || mm.State == MatchState.Ended) return;
-            if (m == Msg.RaceWorld) rm.ReadWorld(r);
+            if (m == Msg.RaceWorld) { heard = Time.unscaledTime; rm.ReadWorld(r); }
             else if (m == Msg.RaceAct) rm.Do(global::BayBay.RaceAct.Read(r));
             else if (m == Msg.RaceEnd) { rm.ReadWorld(r); rm.Settle(); mm.EndRace(); }
+        }
+
+        // ---------------- Nối lại giữa cuộc đua ----------------
+        /// Đang mất mạng và tìm đường quay lại; máy bay của mình vẫn bay tiếp.
+        public bool Rejoining { get; private set; }
+        readonly int token = new System.Random().Next(1, int.MaxValue);
+        float heard;
+        public void TestCut() { if (link != null) link.TestCut = true; }
+
+        async void Rejoin()
+        {
+            if (Rejoining) return;
+            Rejoining = true; int a = ++attempt; Debug.Log("Mất kết nối, đang nối lại");
+            for (int i = 0; i < 6 && Rejoining; i++)
+            {
+                var old = link; link = null; old?.Dispose();
+                if (i > 0) await Awaitable.WaitForSecondsAsync(1.5f);
+                if (a != attempt) return;
+                try
+                {
+                    var l = await RoomService.Join(Code);
+                    if (a != attempt) { l.Dispose(); return; }
+                    Attach(l); await Until(() => !Rejoining || a != attempt || link != l, 8);
+                }
+                catch (Exception e) { Debug.LogWarning("Nối lại: " + e.Message); }
+                if (a != attempt) return;
+            }
+            if (Rejoining) Leave("Mất kết nối với phòng.");
+        }
+
+        static async Awaitable Until(Func<bool> done, float seconds)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (!done() && Time.realtimeSinceStartup < end) await Awaitable.NextFrameAsync();
+        }
+
+        /// Chủ phòng: khách cũ quay lại thì trả chỗ cho họ.
+        bool TakeSeatBack(int from, int who)
+        {
+            int i = who == 0 ? -1 : Array.FindIndex(Room, s => s.token == who); var mm = MatchManager.I;
+            if (i < 0 || !InMatch || !mm || !mm.Racing) return false;
+            int old = Room[i].peer; Room[i].peer = from; if (old > 0) link.Drop(old);
+            RaceManager.I.Racers[i].GiveBack();
+            link.Send(from, Pack(Msg.Back, w => { w.Write((byte)i); WriteRoom(w); }), true);
+            if (mm.State == MatchState.Ended) link.Send(from, Pack(Msg.RaceEnd, RaceManager.I.WriteWorld), true);
+            string t = Room[i].name + " đã quay lại"; HUD.I.Feed(t, Color.white); link.Broadcast(Pack(Msg.Feed, w => w.Write(t)), true);
+            return true;
         }
     }
 }

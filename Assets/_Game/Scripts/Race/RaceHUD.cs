@@ -15,7 +15,7 @@ namespace BayBay
             "Drift qua cua để nạp N2O, xả ở đoạn thẳng, về đích đầu tiên",
             "Bay qua hộp quà lấy đạo cụ, phá đối thủ và về đích đầu tiên",
         };
-        const string RaceKeys = "<b>W</b>   ga\n<b>A D</b>   bẻ lái\n<b>Shift</b> hoặc <b>K</b> + hướng   drift\n<b>S</b>   phanh  (dùng phím mũi tên cũng được)\n<b>R</b>   quay về giữa đường\n<b>Esc</b>   tạm dừng\n";
+        const string RaceKeys = "<b>W</b>   ga\n<b>A D</b>   bẻ lái\n<b>Shift</b> / <b>K</b> / chuột phải   drift\n<b>S</b>   phanh  (dùng phím mũi tên cũng được)\n<b>R</b>   quay về giữa đường\n<b>Esc</b>   tạm dừng\n";
         static string HelpFor(GameMode m) => "<size=30><b>Điều khiển</b></size>\n\n" + (m == GameMode.RaceSpeed
             ? RaceKeys + "<b>Space</b>   xả N2O (tối đa 2 bình)\n\nThả drift rồi nhấn lại <b>W</b> để phụt thêm một nhịp. Nhấn <b>W</b> đúng lúc \"BAY!\" để xuất phát nhanh."
             : RaceKeys + "<b>Space</b>   dùng đạo cụ\n<b>Q</b>   đổi chỗ hai đạo cụ\n\nThả drift rồi nhấn lại <b>W</b> để phụt thêm một nhịp.");
@@ -102,7 +102,7 @@ namespace BayBay
                 if (r == rm.Me) continue; var tag = Rect("Tag", world, Mid, Vector2.zero, new Vector2(220, 30));
                 Txt(tag, Mid, Vector2.zero, new Vector2(220, 28), r.plane.DisplayName, 20, GameConfig.TeamColor(r.plane.team), TextAnchor.MiddleCenter, true); tags.Add((r, tag));
             }
-            BuildRaceMap(rm); BuildPause();
+            BuildRaceMap(rm); BuildPause(); BuildLockHint();
         }
 
         void BuildRaceMap(RaceManager rm)
@@ -151,9 +151,10 @@ namespace BayBay
             bigText.text = me.Finished ? $"HẠNG {me.rank}" : c < 0 ? (n <= 3 ? n.ToString() : "") : c < .9f ? "BAY!" : me.WrongWay ? "SAI CHIỀU" : "";
             bigText.fontSize = me.Finished || me.WrongWay ? 110 : 170;
             toastText.text = Time.time < toastUntil ? toastText.text : "";
-            tipText.text = !playing || me.Finished ? "" : c < 0 ? "W ga    A D bẻ lái    Shift hoặc K drift    Space " + (RaceManager.Items ? "đạo cụ" : "N2O") + "\nNhấn W đúng lúc \"BAY!\" để xuất phát nhanh"
+            tipText.text = !playing || me.Finished ? "" : c < 0 ? "W ga    A D bẻ lái    Shift, K hoặc chuột phải drift    Space " + (RaceManager.Items ? "đạo cụ" : "N2O") + "\nNhấn W đúng lúc \"BAY!\" để xuất phát nhanh"
                 : me.Spinning ? "TRÚNG ĐÒN!" : me.MiniReady ? "<color=#FFC740>Nhấn W!</color>" : me.Ufo ? "BỊ UFO KÉO" : !RaceManager.Items && me.nitros > 0 && !me.Nitro && c < 60 ? "Nhấn Space để xả N2O" : "";
-            closeText.text = rm.CloseAt > 0 && playing ? $"Kết thúc sau {Mathf.CeilToInt(Mathf.Max(0, rm.CloseAt - c))}" : "";
+            lockHint.SetActive(MouseLock.Supported && playing && !mm.MenuOpen && !MouseLock.Locked);
+            closeText.text = NetGame.I.Rejoining ? "Mất kết nối, đang nối lại..." : rm.CloseAt > 0 && playing ? $"Kết thúc sau {Mathf.CeilToInt(Mathf.Max(0, rm.CloseAt - c))}" : "";
             inkA = Mathf.MoveTowards(inkA, me.Inked ? 1 : 0, Time.deltaTime * (me.Inked ? 6 : 1)); if (inkPane.gameObject.activeSelf != inkA > 0) inkPane.gameObject.SetActive(inkA > 0);
             if (inkA > 0) foreach (Transform t in inkPane.transform) t.GetComponent<Image>().color = new Color(.03f, .01f, .06f, inkA * .93f);
 

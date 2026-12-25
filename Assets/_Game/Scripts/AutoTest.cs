@@ -66,11 +66,12 @@ namespace BayBay
         /// Bot lái thay người chơi, ghi số liệu và chụp ảnh.
         IEnumerator RaceRun(string dir, string tag, float leave)
         {
-            yield return null; var rm = RaceManager.I; rm.Me.bot = true; Time.timeScale = NetGame.Online ? 1 : float.Parse(Arg("-speed") ?? "1"); int n = 0; float next = 0, sec = 0; int frames = 0; float real = Time.realtimeSinceStartup;
+            yield return null; var rm = RaceManager.I; rm.Me.bot = true; Time.timeScale = NetGame.Online ? 1 : float.Parse(Arg("-speed") ?? "1"); int n = 0; float next = 0, sec = 0, cut = float.Parse(Arg("-cut") ?? "9999"); int frames = 0; float real = Time.realtimeSinceStartup;
             foreach (var r in rm.Racers) Debug.Log($"RACE {r.slot} {r.plane.data.name} top={r.top:0.0} turn={r.turn:0.0} charge={r.charge:0.00} local={r.local} bot={r.bot}");
             while (rm && MatchManager.I.State == MatchState.Playing)
             {
                 frames++;
+                if (rm.Clock > cut) { cut = 9999; Debug.Log("NET cut"); NetGame.I.TestCut(); }
                 if (rm.Clock > leave) { NetGame.I.Leave(); yield return new WaitForSeconds(1); yield break; }
                 if (rm.Clock > next) { next += 7; ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, $"{tag}_{n++:00}.png")); }
                 if (rm.Clock > sec) { sec += .5f; Debug.Log($"RACEPOS {(DateTime.UtcNow - DateTime.UtcNow.Date).TotalSeconds:0.00} {rm.Clock:0.0} " + string.Join(" ", rm.Racers.Select(r => $"{r.total:0}/{r.lat:0}/{r.speed:0}{(r.Drifting ? "D" : "")}{(r.Nitro ? "N" : "")}{(r.Spinning ? "S" : "")}{(r.Ufo ? "U" : "")}"))); }

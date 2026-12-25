@@ -198,7 +198,7 @@ namespace BayBay
             }
             Txt(box, Bottom, new Vector2(0, 10), new Vector2(440, 60), "Gửi mã này cho bạn bè. Chỗ trống sẽ do bot bay.", 21, Dim);
             startBtn = Btn(lobby, Bottom, new Vector2(-330, 34), new Vector2(380, 80), "BẮT ĐẦU", orange, () => NetGame.I.StartMatch()).gameObject;
-            readyBtn = Btn(lobby, Bottom, new Vector2(-330, 34), new Vector2(380, 80), "SẴN SÀNG", orange, () => NetGame.I.SetReady(!NetGame.I.Ready)).gameObject;
+            readyBtn = Btn(lobby, Bottom, new Vector2(-330, 34), new Vector2(380, 80), "SẴN SÀNG", orange, () => { MouseLock.Fullscreen(); NetGame.I.SetReady(!NetGame.I.Ready); }).gameObject;
             Btn(lobby, Bottom, new Vector2(20, 34), new Vector2(260, 80), "Đổi đội", blue, () => NetGame.I.Swap());
             Btn(lobby, Bottom, new Vector2(320, 34), new Vector2(280, 80), "Rời phòng", grey, () => NetGame.I.Leave());
             statusBox = Img(menu, Bottom, new Vector2(0, 302), new Vector2(1000, 52), Panel).gameObject;
@@ -309,9 +309,7 @@ namespace BayBay
 
             status = Txt(game, Bottom, new Vector2(0, 60), new Vector2(700, 40), "", 28, Gold, TextAnchor.MiddleCenter, true);
             respawn = Txt(game, Mid, new Vector2(0, 90), new Vector2(900, 120), "", 48, Color.white, TextAnchor.MiddleCenter, true);
-            var lh = Img(game, Mid, new Vector2(0, -190), new Vector2(520, 52), Panel);
-            Txt(lh.transform, Mid, Vector2.zero, new Vector2(510, 48), "Bấm chuột để khóa chuột vào game", 26, Gold, TextAnchor.MiddleCenter, true);
-            lockHint = lh.gameObject; lockHint.SetActive(false);
+            BuildLockHint();
             BuildAim();
 
             foreach (var p in PlaneController.Planes) if (!p.IsPlayer) AddBar(p, 74, p.DisplayName);
@@ -491,6 +489,13 @@ namespace BayBay
                 Cell(0, y, p.DisplayName, col); Cell(1, y, p.data.title, col); Cell(2, y, p.Kills.ToString(), col); Cell(3, y, p.Deaths.ToString(), col); Cell(4, y, Mathf.RoundToInt(p.DamageDealt).ToString("N0"), col);
             }
             EndButtons();
+        }
+
+        void BuildLockHint()
+        {
+            var lh = Img(game, Mid, new Vector2(0, -190), new Vector2(520, 52), Panel);
+            Txt(lh.transform, Mid, Vector2.zero, new Vector2(510, 48), "Bấm chuột để tiếp tục chơi", 26, Gold, TextAnchor.MiddleCenter, true);
+            lockHint = lh.gameObject; lockHint.SetActive(false);
         }
 
         void BuildPause()

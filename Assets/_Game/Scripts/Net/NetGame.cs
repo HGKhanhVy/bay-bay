@@ -13,6 +13,7 @@ namespace BayBay
         public string name = "";
         /// Khách đã bấm sẵn sàng. Chủ phòng thì không cần.
         public bool ready;
+        public int token;                 // chỉ chủ phòng giữ, để nhận ra khách cũ khi họ nối lại
         public bool Human => peer >= 0;
     }
 
@@ -22,14 +23,14 @@ namespace BayBay
     public partial class NetGame : MonoBehaviour
     {
         public static NetGame I;
-        public static bool Online => I && I.link != null;
-        public static bool IsClient => Online && !I.link.isHost;
-        public static bool IsHost => Online && I.link.isHost;
+        public static bool Online => I && (I.link != null || I.Rejoining);
+        public static bool IsClient => Online && (I.Rejoining || !I.link.isHost);
+        public static bool IsHost => Online && !I.Rejoining && I.link.isHost;
 
-        const byte Version = 21; // tăng lên khi đổi cấu trúc gói tin
+        const byte Version = 22; // tăng lên khi đổi cấu trúc gói tin
         const int Seats = 6;
         const float SendEvery = 1 / 20f;
-        enum Msg : byte { Hello, Refuse, Room, Pick, Swap, Start, World, Me, Skill, Kill, Pop, Bump, End, Feed, RaceWorld, RaceMe, RaceAct, RaceEnd, Ready }
+        enum Msg : byte { Hello, Refuse, Room, Pick, Swap, Start, World, Me, Skill, Kill, Pop, Bump, End, Feed, RaceWorld, RaceMe, RaceAct, RaceEnd, Ready, Back }
 
         public string Code { get; private set; } = "";
         public string Status { get; private set; } = "";
@@ -93,9 +94,17 @@ namespace BayBay
             Busy = true; int a = ++attempt; Say($"Đang vào phòng {code}...");
             try
             {
-                var l = await RoomService.Join(code);
-                if (a != attempt) { l.Dispose(); return; }
-                Attach(l); Code = code;      // còn bận cho tới khi chủ phòng xếp chỗ
+                // Đôi khi đường truyền không mở được: chờ một lúc rồi tự thử lại.
+                for (int i = 0; i < 3; i++)
+                {
+                    var l = await RoomService.Join(code);
+                    if (a != attempt) { l.Dispose(); return; }
+                    Attach(l); Code = code;
+                    await Until(() => Joined || a != attempt || link != l, 8);
+                    if (Joined || a != attempt) return;
+                    link = null; l.Dispose(); Say($"Đang vào phòng {code}, thử lại lần {i + 2}...");
+                }
+                Close(); Say("Không vào được phòng. Hãy thử lại.");
             }
             catch (Exception e) { if (a == attempt) { Busy = false; Say(RoomService.Explain(e)); } }
         }
@@ -106,7 +115,7 @@ namespace BayBay
             link.Received = (id, data) => { try { Receive(id, data); } catch (EndOfStreamException) { Debug.LogWarning($"Gói tin hỏng từ {id}"); } };
         }
 
-        void Close() { attempt++; Busy = false; var l = link; link = null; l?.Dispose(); RoomService.Close(); Room = NewRoom(); MySeat = -1; Code = ""; InMatch = false; Revision++; }
+        void Close() { attempt++; Rejoining = false; Busy = false; var l = link; link = null; l?.Dispose(); RoomService.Close(); Room = NewRoom(); MySeat = -1; Code = ""; InMatch = false; Revision++; }
 
         /// Rời phòng và về màn chọn máy bay.
         public void Leave(string why = "")
@@ -118,11 +127,13 @@ namespace BayBay
 
         void OnConnected(int id)
         {
-            if (!link.isHost) link.Send(0, Pack(Msg.Hello, w => { w.Write(Version); w.Write(PlayerName); w.Write((byte)MatchManager.Selected); }), true);
+            if (!link.isHost) link.Send(0, Pack(Msg.Hello, w => { w.Write(Version); w.Write(PlayerName); w.Write((byte)MatchManager.Selected); w.Write(token); }), true);
         }
 
         void OnDisconnected(int id)
         {
+            if (Rejoining || !link.isHost && !Joined && Busy) { var l = link; link = null; l?.Dispose(); return; } // vòng thử lại sẽ lo tiếp
+            if (!link.isHost && InMatch && MatchManager.I && MatchManager.I.Racing && MatchManager.I.State == MatchState.Playing) { Rejoin(); return; }
             if (!link.isHost) { Leave(Joined ? "Mất kết nối với chủ phòng." : Status.StartsWith("Đang") ? "Không vào được phòng. Hãy thử lại." : Status); return; }
             int i = Array.FindIndex(Room, s => s.peer == id);
             if (i < 0) return;
@@ -257,14 +268,15 @@ namespace BayBay
             if (m == Msg.Hello)
             {
                 if (seat >= 0) return;
-                byte version = r.ReadByte(); string name = Clean(r.ReadString()); int plane = PlaneIndex(r.ReadByte());
+                byte version = r.ReadByte(); string name = Clean(r.ReadString()); int plane = PlaneIndex(r.ReadByte()); int who = version == Version ? r.ReadInt32() : 0;
+                if (TakeSeatBack(from, who)) return;
                 // Xếp vào đội đang ít người hơn.
                 int blue = Room.Take(3).Count(s => s.Human), red = Room.Skip(3).Count(s => s.Human);
                 int free = Array.FindIndex(Room, blue <= red ? 0 : 3, s => !s.Human);
                 if (free < 0) free = Array.FindIndex(Room, s => !s.Human);
                 string no = version != Version ? "Hai máy đang dùng hai phiên bản game khác nhau. Hãy tải lại trang." : InMatch ? "Phòng đang trong trận, chờ hết trận rồi vào lại." : free < 0 ? "Phòng đã đủ 6 người." : null;
                 if (no != null) { link.Send(from, Pack(Msg.Refuse, w => w.Write(no)), true); return; }
-                Room[free].peer = from; Room[free].name = name; Room[free].plane = plane; Room[free].ready = false;
+                Room[free].peer = from; Room[free].name = name; Room[free].plane = plane; Room[free].ready = false; Room[free].token = who;
                 Sfx.PlayUI(Sfx.Click); SendRoom();
                 return;
             }
@@ -293,8 +305,11 @@ namespace BayBay
             switch (m)
             {
                 case Msg.Refuse: Leave(r.ReadString()); return;
+                case Msg.Back: MySeat = r.ReadByte(); ReadRoom(r); Rejoining = false; heard = Time.unscaledTime; Debug.Log("Đã nối lại"); return;
+                case Msg.Room when Rejoining: // cuộc đua đã xong, cả phòng đang ở phòng chờ
+                    Rejoining = InMatch = false; MySeat = r.ReadByte(); r.ReadBoolean(); ReadRoom(r); mm.Restart(false); return;
                 case Msg.Room: MySeat = r.ReadByte(); InMatch = r.ReadBoolean() && InMatch; Busy = false; Status = ""; ReadRoom(r); return;
-                case Msg.Start: MySeat = r.ReadByte(); ReadRoom(r); InMatch = true; mm.StartRoom(); return;
+                case Msg.Start: MySeat = r.ReadByte(); ReadRoom(r); InMatch = true; heard = Time.unscaledTime + 10; mm.StartRoom(); return;
             }
             if (!InMatch || !mm || mm.Slots == null) return;
             if (mm.Racing && m != Msg.Feed) { RaceClientReceive(mm, m, r); return; }

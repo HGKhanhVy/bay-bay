@@ -179,7 +179,7 @@ namespace BayBay
         void Update()
         {
             var k = Keyboard.current;
-            bool flying = State == MatchState.Playing && !MenuOpen && !Racing;
+            bool flying = State == MatchState.Playing && !MenuOpen;
             if (flying && MouseLock.JustLost(Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)) { TogglePause(); lostAt = Time.unscaledTime; }
             // Trên web, Esc vừa nhả chuột vừa có thể được gửi tới game: chỉ tính một lần.
             else if (k != null && k.escapeKey.wasPressedThisFrame && Time.unscaledTime > lostAt + .4f) TogglePause();
@@ -241,9 +241,9 @@ namespace BayBay
 
         public void TogglePause()
         {
-            if (NetGame.Online) { if (State == MatchState.Playing) { MenuOpen = !MenuOpen; LockMouse(!MenuOpen); } return; }
-            if (State == MatchState.Playing) { State = MatchState.Paused; Time.timeScale = 0; LockMouse(false); }
-            else if (State == MatchState.Paused) { State = MatchState.Playing; Time.timeScale = 1; LockMouse(true); }
+            if (NetGame.Online) { if (State == MatchState.Playing) { MenuOpen = !MenuOpen; MouseLock.Set(!MenuOpen); } return; }
+            if (State == MatchState.Playing) { State = MatchState.Paused; Time.timeScale = 0; MouseLock.Set(false); }
+            else if (State == MatchState.Paused) { State = MatchState.Playing; Time.timeScale = 1; MouseLock.Set(true); }
         }
 
         public void Restart(bool samePlane)
