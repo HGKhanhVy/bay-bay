@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 
 namespace BayBay
 {
-    /// Giữ chuột trong khung game khi chơi trên web. Trình duyệt chỉ cho khóa sau một cú bấm, và phím Esc luôn nhả khóa.
+    /// Giữ chuột trong khung game khi đang bay (web: khóa chuột & toàn màn hình; Windows: giới hạn chuột trong cửa sổ). Phím Esc nhả khóa.
     public static class MouseLock
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -21,8 +21,8 @@ namespace BayBay
 #else
         public const bool Supported = false;
         public static bool Locked => false;
-        static void Ask() { }
-        static void Free() { }
+        static void Ask() { Cursor.lockState = CursorLockMode.Confined; }
+        static void Free() { Cursor.lockState = CursorLockMode.None; }
         public static void Fullscreen() { }
 #endif
         static bool held;
@@ -31,7 +31,6 @@ namespace BayBay
         public static void Set(bool playing)
         {
             Cursor.visible = !playing; held = false;
-            if (!Supported) return;
             if (playing) Ask(); else Free();
         }
 

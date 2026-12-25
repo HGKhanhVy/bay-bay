@@ -68,7 +68,7 @@ namespace BayBay
             bool go = autoStart; autoStart = false;
             if (go && NetGame.Online && NetGame.I.InMatch) BuildRoom();
             else if (go && !NetGame.Online) StartMatch(Selected);
-            else ShowPlane(Selected);
+            else { MouseLock.Set(false); ShowPlane(Selected); }
         }
 
         void OnDestroy()
@@ -82,6 +82,11 @@ namespace BayBay
         void OnApplicationFocus(bool focused)
         {
             if (!focused && State == MatchState.Playing && !MenuOpen) TogglePause();
+        }
+#else
+        void OnApplicationFocus(bool focused)
+        {
+            if (focused && State == MatchState.Playing && !MenuOpen) MouseLock.Set(true);
         }
 #endif
 
