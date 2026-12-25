@@ -198,7 +198,7 @@ namespace BayBay
             }
             Txt(box, Bottom, new Vector2(0, 10), new Vector2(440, 60), "Gửi mã này cho bạn bè. Chỗ trống sẽ do bot bay.", 21, Dim);
             startBtn = Btn(lobby, Bottom, new Vector2(-330, 34), new Vector2(380, 80), "BẮT ĐẦU", orange, () => NetGame.I.StartMatch()).gameObject;
-            readyBtn = Btn(lobby, Bottom, new Vector2(-330, 34), new Vector2(380, 80), "SẴN SÀNG", orange, () => { MouseLock.Fullscreen(); NetGame.I.SetReady(!NetGame.I.Ready); }).gameObject;
+            readyBtn = Btn(lobby, Bottom, new Vector2(-330, 34), new Vector2(380, 80), "SẴN SÀNG", orange, () => NetGame.I.SetReady(!NetGame.I.Ready)).gameObject;
             Btn(lobby, Bottom, new Vector2(20, 34), new Vector2(260, 80), "Đổi đội", blue, () => NetGame.I.Swap());
             Btn(lobby, Bottom, new Vector2(320, 34), new Vector2(280, 80), "Rời phòng", grey, () => NetGame.I.Leave());
             statusBox = Img(menu, Bottom, new Vector2(0, 302), new Vector2(1000, 52), Panel).gameObject;

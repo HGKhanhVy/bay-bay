@@ -32,17 +32,26 @@
   let playing = false, left = false;
   const root = document.documentElement;
   const grab = () => { if (playing && !document.pointerLockElement && canvas.requestPointerLock) canvas.requestPointerLock(); };
+  const unfull = () => {
+    if (navigator.keyboard && navigator.keyboard.unlock) { try { navigator.keyboard.unlock(); } catch (e) { } }
+    if (document.fullscreenElement && document.exitFullscreen) { try { const p = document.exitFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) { } }
+  };
   window.bayBay = {
-    play(on) { playing = on; if (on) { this.full(true); grab(); } else if (document.pointerLockElement) document.exitPointerLock(); },
+    play(on) {
+      playing = on;
+      if (on) { this.full(true); grab(); }
+      else { if (document.pointerLockElement) document.exitPointerLock(); unfull(); }
+    },
     full(force) {
+      if (!playing) return;
       if (force) left = false;
       if (left || document.fullscreenElement || !root.requestFullscreen) return;
       // Giữ phím Esc cho game (bảng tạm dừng); muốn thoát toàn màn hình thì giữ Esc hoặc nhấn F11.
-      try { root.requestFullscreen({ navigationUI: "hide" }).then(() => { if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(["Escape"]).catch(() => {}); grab(); }).catch(() => {}); } catch (e) { }
+      try { root.requestFullscreen({ navigationUI: "hide" }).then(() => { if (!playing) { unfull(); return; } if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(["Escape"]).catch(() => {}); grab(); }).catch(() => {}); } catch (e) { }
     }
   };
   document.addEventListener("fullscreenchange", () => { left = !document.fullscreenElement; });
-  addEventListener("pointerdown", e => { if (e.target === canvas) canvas.focus(); bayBay.full(false); grab(); }, true);
+  addEventListener("pointerdown", e => { if (e.target === canvas) canvas.focus(); if (playing) { bayBay.full(false); grab(); } }, true);
   addEventListener("keydown", e => { if (e.code !== "Escape" && !e.repeat) grab(); }, true);
   addEventListener("focus", () => canvas.focus());
   // Tab bị ẩn thì trình duyệt ngừng vẽ, game đứng và rớt khỏi phòng. Dùng đồng hồ của worker để game vẫn chạy.
