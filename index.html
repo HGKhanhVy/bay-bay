@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bay Bay</title>
-<meta name="claude:search" content="Bay Bay, game không chiến 3D 3 đấu 3 với bot trong hẻm núi hoàng hôn. Chọn một trong 11 máy bay, lái bằng chuột, phá căn cứ địch để thắng. Camera bám sau đuôi, chơi bằng bàn phím và chuột trên máy tính.">
+<meta name="claude:search" content="Bay Bay, game máy bay 3D trong hẻm núi: không chiến 3 đấu 3, đua tốc độ và đua đạo cụ. Chọn một trong 11 máy bay, chơi với bot hoặc tạo phòng mã 4 số. Camera bám sau đuôi, chơi bằng bàn phím và chuột trên máy tính.">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #2a1f52; color: #fff; font-family: system-ui, "Segoe UI", Arial, sans-serif; }
   #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
@@ -25,15 +25,41 @@
 <script>
   const canvas = document.getElementById("game"), msg = document.getElementById("msg"), bar = document.getElementById("bar");
   canvas.addEventListener("contextmenu", e => e.preventDefault());
+  // Trình duyệt có quyền từ chối khóa chuột (ví dụ bấm lại quá nhanh sau khi nhấn Esc): bỏ qua, lần bấm sau sẽ khóa.
+  const lock = canvas.requestPointerLock;
+  if (lock) canvas.requestPointerLock = function (...a) { try { const p = lock.apply(this, a); return p && p.catch ? p.catch(() => {}) : p; } catch (e) { } };
+  // Toàn màn hình và khóa chuột. Chỉ được phép ngay sau cú bấm chuột hoặc phím, nên bị từ chối thì chờ cú bấm kế tiếp.
+  let playing = false, left = false;
+  const root = document.documentElement;
+  const grab = () => { if (playing && !document.pointerLockElement && canvas.requestPointerLock) canvas.requestPointerLock(); };
+  window.bayBay = {
+    play(on) { playing = on; if (on) { this.full(true); grab(); } else if (document.pointerLockElement) document.exitPointerLock(); },
+    full(force) {
+      if (force) left = false;
+      if (left || document.fullscreenElement || !root.requestFullscreen) return;
+      // Giữ phím Esc cho game (bảng tạm dừng); muốn thoát toàn màn hình thì giữ Esc hoặc nhấn F11.
+      try { root.requestFullscreen({ navigationUI: "hide" }).then(() => { if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(["Escape"]).catch(() => {}); grab(); }).catch(() => {}); } catch (e) { }
+    }
+  };
+  document.addEventListener("fullscreenchange", () => { left = !document.fullscreenElement; });
+  addEventListener("pointerdown", e => { if (e.target === canvas) canvas.focus(); bayBay.full(false); grab(); }, true);
+  addEventListener("keydown", e => { if (e.code !== "Escape" && !e.repeat) grab(); }, true);
+  addEventListener("focus", () => canvas.focus());
+  // Tab bị ẩn thì trình duyệt ngừng vẽ, game đứng và rớt khỏi phòng. Dùng đồng hồ của worker để game vẫn chạy.
+  const raf = window.requestAnimationFrame.bind(window); let queue = new Map(), nextId = 0, armed = false, last = 0;
+  const flush = t => { last = performance.now(); const q = queue; queue = new Map(); for (const f of q.values()) f(t); };
+  window.requestAnimationFrame = f => { queue.set(++nextId, f); if (!armed) { armed = true; raf(t => { armed = false; flush(t); }); } return nextId; };
+  window.cancelAnimationFrame = id => { queue.delete(id); };
+  try { const w = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 33)"], { type: "text/javascript" }))); w.onmessage = () => { if (queue.size && (document.hidden || performance.now() - last > 500)) flush(performance.now()); }; } catch (e) { }
   addEventListener("keydown", e => { if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault(); });
   const fail = e => { msg.textContent = "Không tải được game: " + (e && e.message || e) + ". Hãy thử Chrome hoặc Edge bản mới."; };
   const s = document.createElement("script");
-  s.src = "Build/0d77989f247e07f9851041cd938061fe.loader.js";
+  s.src = "Build/7c21823bea28aa1880d7aa5236421db3.loader.js";
   s.onerror = () => fail("thiếu tệp");
   s.onload = () => createUnityInstance(canvas, {
-    dataUrl: "Build/80c98457ce529c3dff0727d39cbde13d.data.unityweb",
-    frameworkUrl: "Build/bd17d4f6082532a08972552d239a4d51.framework.js.unityweb",
-    codeUrl: "Build/f2579febe8eb14f4b21e7b9ee6f86f10.wasm.unityweb",
+    dataUrl: "Build/d79ea6c371600d54a92b0963a693bb29.data.unityweb",
+    frameworkUrl: "Build/4295971d4dc876f8663529bfa0bd43fe.framework.js.unityweb",
+    codeUrl: "Build/fd0bef68f9b50948074b733417d433d5.wasm.unityweb",
     streamingAssetsUrl: "StreamingAssets",
     companyName: "BayBay", productName: "Bay Bay", productVersion: "1.0",
     devicePixelRatio: Math.min(devicePixelRatio || 1, 1.5)
