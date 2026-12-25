@@ -37,7 +37,8 @@ Chọn **ĐUA TỐC ĐỘ** hoặc **ĐUA ĐẠO CỤ** ở đầu màn chọn m
 | A D | bẻ lái |
 | Shift hoặc K + hướng | drift, nạp N2O (đua tốc độ) |
 | Space | xả N2O, hoặc dùng đạo cụ |
-| Q | đổi chỗ hai đạo cụ |
+| Q / E | hai kỹ năng riêng của máy bay (tác dụng khi đua ở `Scripts/Race/RaceSkills.cs`) |
+| F | đổi chỗ hai đạo cụ |
 | R | quay về giữa đường |
 
 Code nằm trong `Scripts/Race`: `RaceTrack` (hình dạng đường), `Racer` (cách bay, chỉ số), `RaceManager` (luật, đạo cụ, bot), `RaceHUD`, `RaceParts` (chỗ nối với game chính). Mỗi máy tự quyết định máy bay của mình có trúng đòn hay không. Kiểm thử: thêm `-mode 1` hoặc `-mode 2`.

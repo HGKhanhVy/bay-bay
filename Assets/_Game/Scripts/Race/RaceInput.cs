@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 namespace BayBay
 {
-    /// Phím khi đua: W ga, S phanh, A/D bẻ lái, Shift (hoặc K) drift, Space xả N2O hoặc dùng đạo cụ, Q đổi đạo cụ, R quay lại giữa đường.
+    /// Phím khi đua: W ga, S phanh, A/D bẻ lái, Shift (hoặc K) drift, Space xả N2O hoặc dùng đạo cụ, Q/E kỹ năng, F đổi đạo cụ, R quay lại giữa đường.
     [DefaultExecutionOrder(-60)]
     public class RaceInput : MonoBehaviour
     {
@@ -18,8 +18,10 @@ namespace BayBay
             r.gas = k.wKey.isPressed || k.upArrowKey.isPressed; r.brake = k.sKey.isPressed || k.downArrowKey.isPressed;
             r.drift = k.leftShiftKey.isPressed || k.rightShiftKey.isPressed || k.kKey.isPressed || Mouse.current != null && Mouse.current.rightButton.isPressed;
             if (k.wKey.wasPressedThisFrame || k.upArrowKey.wasPressedThisFrame) { r.gasDown = true; rm.TryStartBoost(r); }
-            if (k.spaceKey.wasPressedThisFrame || k.eKey.wasPressedThisFrame) r.use = true;
-            if (k.qKey.wasPressedThisFrame) r.swap = true;
+            if (k.spaceKey.wasPressedThisFrame) r.use = true;
+            if (k.qKey.wasPressedThisFrame) r.skill[0] = true;
+            if (k.eKey.wasPressedThisFrame) r.skill[1] = true;
+            if (k.fKey.wasPressedThisFrame) r.swap = true;
             if (k.rKey.wasPressedThisFrame) r.reset = true;
         }
     }
