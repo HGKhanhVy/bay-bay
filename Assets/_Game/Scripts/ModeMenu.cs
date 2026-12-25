@@ -1,0 +1,244 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace BayBay
+{
+    public partial class HUD
+    {
+        enum MenuStep { Modes, Aircraft, Room }
+        MenuStep step;
+        RectTransform layout, modeScreen, hangarScreen, lobbyScreen, helpOverlay;
+        InputField codeInput, pilotInput;
+        Text heading, context, confirmLabel, backLabel, helpText, lobbyModeText;
+        GameObject backButton, brand, modeSky;
+        CanvasGroup modeActions;
+        readonly Image[] modeFrames = new Image[3];
+        readonly RectTransform[] modeCards = new RectTransform[3];
+        int modeSeen = -1;
+        bool editingPlane;
+        float dismissStatusAt;
+        static readonly Color Ink = new(.047f, .067f, .14f);
+        static readonly Color Slate = new(.15f, .19f, .31f);
+        static readonly string[] ModeNames = { "KHÔNG CHIẾN", "ĐUA TỐC ĐỘ", "ĐUA ĐẠO CỤ" };
+        static readonly string[] ModeRules = { "3 đấu 3    /    5 phút", "6 tay đua    /    2 vòng", "6 tay đua    /    2 vòng" };
+        static readonly string[] ModeGoals = { "Phá căn cứ địch trong hẻm núi.", "Drift qua cua, xả N2O để về nhất.", "Nhặt đạo cụ, cản đối thủ trên đường đua." };
+        static readonly string[] ModeArt = { "ModeCards/Battle", "ModeCards/RaceSpeed", "ModeCards/RaceItem" };
+        static readonly Color[] ModeAccent = { new(1f, .63f, .26f), new(.28f, .83f, 1), new(.79f, .64f, 1) };
+
+        void BuildMenu()
+        {
+            menu = Full("Menu", canvas);
+            var shade = Full("Dusk", menu).gameObject.AddComponent<Image>();
+            shade.raycastTarget = false;
+            shade.color = new Color(.028f, .04f, .11f, .34f);
+            var sky = Full("Sky", menu).gameObject.AddComponent<Image>();
+            sky.color = new Color(.025f, .045f, .105f, .85f);
+            sky.raycastTarget = false;
+            modeSky = sky.gameObject;
+
+            layout = Rect("MenuLayout", menu, Mid, Vector2.zero, new Vector2(1920, 1080));
+            FitMenu();
+            modeScreen = Full("Modes", layout);
+            hangarScreen = Full("Aircraft", layout);
+            lobbyScreen = Full("Room", layout);
+            BuildModes();
+            BuildHangar();
+            BuildLobby();
+            BuildHeader();
+            wasJoined = NetGame.I.Joined;
+            SetStep(wasJoined ? MenuStep.Room : MenuStep.Modes);
+            if (!wasJoined) JoinFromLink();
+        }
+
+        void FitMenu()
+        {
+            var size = canvas.rect.size;
+            layout.localScale = Vector3.one * Mathf.Min(size.x / 1920, size.y / 1080);
+        }
+
+        static void Flat(Image i) { i.sprite = null; i.type = Image.Type.Simple; }
+
+        void BuildModes()
+        {
+            modeActions = modeScreen.gameObject.AddComponent<CanvasGroup>();
+            var tl = Vector2.up;
+            for (int i = 0; i < ModeNames.Length; i++)
+            {
+                int k = i;
+                Color accent = ModeAccent[i];
+                var frame = modeFrames[i] = Img(modeScreen, Mid, new Vector2((i - 1) * 588, 0), new Vector2(556, 624), Slate);
+                frame.name = "Mode_" + (GameMode)i;
+                modeCards[i] = frame.rectTransform;
+                frame.raycastTarget = true;
+                var selector = frame.gameObject.AddComponent<Button>();
+                selector.targetGraphic = frame;
+                selector.onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); ChooseMode(k); });
+
+                var body = Img(frame.transform, Mid, Vector2.zero, new Vector2(550, 618), Ink);
+                var poster = Img(body.transform, Top, Vector2.zero, new Vector2(550, 346), Color.white);
+                poster.type = Image.Type.Simple;
+                var art = Resources.Load<Texture2D>(ModeArt[i]);
+                if (art) poster.sprite = Sprite.Create(art, new Rect(0, 0, art.width, art.height), Mid);
+                else poster.color = Slate;
+                // Rotate the existing horizontal gradient to blend the art into the card.
+                var fade = Img(poster.transform, Mid, new Vector2(0, -125), new Vector2(96, 550), Color.white);
+                Flat(fade);
+                fade.rectTransform.localRotation = Quaternion.Euler(0, 0, 90);
+                var grad = fade.gameObject.AddComponent<Slant>();
+                grad.skew = 0; grad.left = Ink; grad.right = new Color(Ink.r, Ink.g, Ink.b, 0);
+
+                var rule = Txt(body.transform, tl, new Vector2(32, -337), new Vector2(478, 34), ModeRules[i], 21, accent, TextAnchor.MiddleLeft, true);
+                rule.GetComponent<Shadow>().enabled = false;
+                Txt(body.transform, tl, new Vector2(30, -372), new Vector2(490, 60), ModeNames[i], 42, Color.white, TextAnchor.MiddleLeft, true);
+                Txt(body.transform, tl, new Vector2(32, -440), new Vector2(488, 54), ModeGoals[i], 21, new Color(.79f,.83f,.93f), TextAnchor.UpperLeft);
+                var solo = BtnSmall(body.transform, Bottom, new Vector2(-122, 33), new Vector2(246, 74), "Chơi với bot", accent, () => ChoosePlay(k, false), 25);
+                var label = solo.GetComponentInChildren<Text>();
+                label.color = Ink; label.GetComponent<Shadow>().enabled = false;
+                var host = BtnSmall(body.transform, Bottom, new Vector2(132, 33), new Vector2(226, 74), "Tạo phòng", Slate, () => ChoosePlay(k, true), 25);
+                solo.name = "PlayBot"; host.name = "CreateRoom";
+            }
+
+            var join = Rect("JoinRoom", modeScreen, Bottom, new Vector2(0, 74), new Vector2(684, 70));
+            Txt(join, Mid, new Vector2(-227, 0), new Vector2(230, 56), "Đã có mã phòng?", 24, Color.white, TextAnchor.MiddleRight);
+            codeInput = Field(join, Mid, new Vector2(22, 0), new Vector2(202, 64), "Mã 4 số", 26, 4, true);
+            codeInput.GetComponent<Image>().color = new Color(.04f,.055f,.12f,.94f);
+            codeInput.onSubmit.AddListener(_ => JoinRoom());
+            BtnSmall(join, Mid, new Vector2(244, 0), new Vector2(206, 64), "Vào phòng", Slate, JoinRoom, 23);
+        }
+
+        void BuildHeader()
+        {
+            var bar = Rect("Header", layout, Top, new Vector2(0, -36), new Vector2(1732, 64));
+            var left = new Vector2(0, .5f); var right = new Vector2(1, .5f);
+            brand = Rect("Logo", bar, left, Vector2.zero, new Vector2(260, 60)).gameObject;
+            for (int i = 0; i < 3; i++)
+            {
+                var stripe = Img(brand.transform, left, new Vector2(8 + i * 16, 0), new Vector2(11, 26 + 7 * i), i == 2 ? Color.white : ModeAccent[0]);
+                Flat(stripe); stripe.gameObject.AddComponent<Slant>().skew = .32f;
+            }
+            Txt(brand.transform, left, new Vector2(72, 0), new Vector2(190, 60), "<i>BAY BAY</i>", 36, Color.white, TextAnchor.MiddleLeft, true);
+            var back = BtnSmall(bar, left, Vector2.zero, new Vector2(206, 56), "Quay lại", Glass, Back, 22);
+            backButton = back.gameObject; backLabel = back.GetComponentInChildren<Text>();
+
+            pilotInput = Field(bar, right, new Vector2(-362,0), new Vector2(232,52), "Tên phi công", 21, 14, false);
+            pilotInput.text = NetGame.PlayerName;
+            pilotInput.onEndEdit.AddListener(s => { NetGame.PlayerName = s; pilotInput.text = NetGame.PlayerName; });
+            BtnSmall(bar, right, new Vector2(-166,0), new Vector2(180,52), "Điều khiển", Glass, () => helpOverlay.gameObject.SetActive(true), 21);
+            muted = AudioListener.volume == 0;
+            var sound = BtnSmall(bar, right, Vector2.zero, new Vector2(150,52), muted ? "Bật âm" : "Tắt âm", Glass, ToggleSound, 21);
+            muteBtnTxt = sound.GetComponentInChildren<Text>();
+
+            heading = Txt(layout, Top, new Vector2(0,-112), new Vector2(1000,76), "", 52, Color.white, TextAnchor.MiddleCenter, true);
+            context = Txt(layout, Top, new Vector2(0,-36), new Vector2(680,64), "", 23, Color.white, TextAnchor.MiddleCenter, true);
+            statusBox = Img(layout, Bottom, new Vector2(0, 8), new Vector2(1240, 54), Ink).gameObject;
+            netStatus = Txt(statusBox.transform, Mid, Vector2.zero, new Vector2(1210, 50), "", 20, Gold);
+            netStatus.supportRichText = false;
+            statusBox.SetActive(false);
+            helpOverlay = Full("Help", layout);
+            helpOverlay.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .7f);
+            helpOverlay.gameObject.AddComponent<Button>().onClick.AddListener(() => helpOverlay.gameObject.SetActive(false));
+            var box = Img(helpOverlay, Mid, Vector2.zero, new Vector2(650, 600), Ink);
+            box.raycastTarget = true;
+            helpText = Txt(box.transform, Top, new Vector2(0, -40), new Vector2(556, 464), "", 23, Color.white, TextAnchor.UpperLeft);
+            BtnSmall(box.transform, Bottom, new Vector2(0, 30), new Vector2(184, 54), "Đóng", Slate, () => helpOverlay.gameObject.SetActive(false), 22);
+            helpOverlay.gameObject.SetActive(false);
+        }
+
+        void ToggleSound()
+        {
+            muted = !muted;
+            AudioListener.volume = muted ? 0 : 1;
+            muteBtnTxt.text = muted ? "Bật âm" : "Tắt âm";
+        }
+
+        void ChooseMode(int i)
+        {
+            if (NetGame.I.Busy || NetGame.Online) return;
+            NetGame.I.SetMode((GameMode)i);
+            ShowMode();
+        }
+
+        void ChoosePlay(int i, bool multiplayer)
+        {
+            if (step != MenuStep.Modes || NetGame.I.Busy || NetGame.Online) return;
+            ChooseMode(i);
+            if (multiplayer) NetGame.I.Create();
+            else SetStep(MenuStep.Aircraft);
+        }
+
+        void JoinRoom()
+        {
+            if (step == MenuStep.Modes && !NetGame.I.Busy && !NetGame.Online)
+                NetGame.I.Join(codeInput.text);
+        }
+
+        void ConfirmAircraft()
+        {
+            var net = NetGame.I;
+            if (step != MenuStep.Aircraft || net.Busy || mm.State != MatchState.Menu) return;
+            if (!net.Joined)
+            {
+                if (!NetGame.Online) mm.StartMatch(MatchManager.Selected);
+                return;
+            }
+            if (NetGame.IsClient && !net.InMatch) net.SetReady(true);
+            SetStep(MenuStep.Room);
+        }
+
+        void ChangeAircraft()
+        {
+            if (NetGame.I.InMatch) return;
+            if (NetGame.I.Ready) NetGame.I.SetReady(false);
+            editingPlane = true;
+            SetStep(MenuStep.Aircraft);
+        }
+
+        void Back()
+        {
+            if (helpOverlay.gameObject.activeSelf) { helpOverlay.gameObject.SetActive(false); return; }
+            if (step != MenuStep.Aircraft || NetGame.I.Busy) return;
+            if (NetGame.I.Joined && !editingPlane) NetGame.I.Leave();
+            SetStep(NetGame.I.Joined ? MenuStep.Room : MenuStep.Modes);
+        }
+
+        void SetStep(MenuStep next)
+        {
+            step = next;
+            bool modes = step == MenuStep.Modes, choosing = step == MenuStep.Aircraft;
+            modeSky.SetActive(modes);
+            modeScreen.gameObject.SetActive(modes);
+            hangarScreen.gameObject.SetActive(choosing);
+            lobbyScreen.gameObject.SetActive(step == MenuStep.Room);
+            mm.SetShowroomVisible(!modes);
+            pilotInput.gameObject.SetActive(modes);
+            brand.SetActive(!choosing);
+            backButton.SetActive(choosing);
+            heading.gameObject.SetActive(modes);
+            heading.text = "Chọn chế độ";
+            context.gameObject.SetActive(!modes);
+            helpOverlay.gameObject.SetActive(false);
+            statusBox.SetActive(false);
+            if (choosing) ApplyFilter(0);
+            ShowMode();
+        }
+
+        void ShowMode()
+        {
+            int m = (int)MatchManager.Mode;
+            var net = NetGame.I;
+            for (int i = 0; i < modeCards.Length; i++)
+            {
+                bool selected = i == m;
+                modeFrames[i].color = selected ? ModeAccent[i] : Slate;
+                modeCards[i].anchoredPosition = new Vector2((i - 1) * 588, selected ? 8 : 0);
+            }
+            helpText.text = m == 0 ? BattleKeys : HelpFor(MatchManager.Mode);
+            lobbyModeText.text = ModeNames[m] + "  •  " + ModeRules[m];
+            context.text = ModeNames[m] + (net.Joined ? "   /   Phòng " + net.Code : "   /   Chơi với bot");
+            backLabel.text = net.Joined && !editingPlane ? "Rời phòng" : "Quay lại";
+            confirmLabel.text = !net.Joined ? "VÀO TRẬN" : NetGame.IsHost ? "VÀO PHÒNG CHỜ" : "SẴN SÀNG";
+            modeSeen = m;
+            Pick(MatchManager.Selected, false);
+        }
+    }
+}

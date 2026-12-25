@@ -39,7 +39,7 @@ namespace BayBay
         public bool MenuOpen { get; private set; }
 
         Crate[] crates; RepairKit[] kits;
-        bool started;
+        bool started, showroomVisible = true;
         float lostAt = -9;
         GameObject showroom;
         float showroomYaw = 150, showroomTilt, spinVel = -AutoSpin, heldAt = -9;
@@ -96,6 +96,13 @@ namespace BayBay
             if (showroom) Destroy(showroom);
             showroom = Instantiate(config.planes[index].prefab.GetComponent<PlaneController>().visual.gameObject, CameraRig.ShowroomPos, Quaternion.identity);
             Fx.Tint(showroom.transform, Team.Blue, true);
+            showroom.SetActive(showroomVisible);
+        }
+
+        public void SetShowroomVisible(bool on)
+        {
+            showroomVisible = on;
+            if (showroom) showroom.SetActive(on);
         }
 
         public void StartMatch(int index)
@@ -200,7 +207,7 @@ namespace BayBay
             if (flying && MouseLock.JustLost(Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)) { TogglePause(); lostAt = Time.unscaledTime; }
             // Trên web, Esc vừa nhả chuột vừa có thể được gửi tới game: chỉ tính một lần.
             else if (k != null && k.escapeKey.wasPressedThisFrame && Time.unscaledTime > lostAt + .4f) TogglePause();
-            if (State == MatchState.Menu && showroom) SpinShowroom();
+            if (State == MatchState.Menu && showroom && showroom.activeSelf) SpinShowroom();
             if (State != MatchState.Playing || Racing) return;
             Elapsed += Time.deltaTime;
             if (TimeLeft > 0) return;

@@ -8,48 +8,22 @@ namespace BayBay
     /// Giao diện chế độ đua: chọn chế độ ở màn chờ, HUD lúc đua, bảng xếp hạng.
     public partial class HUD
     {
-        static readonly string[] ModeNames = { "KHÔNG CHIẾN", "ĐUA TỐC ĐỘ", "ĐUA ĐẠO CỤ" };
-        static readonly string[] ModeNotes =
-        {
-            "Không chiến hẻm núi 3 đấu 3  -  phá căn cứ địch để thắng",
-            "Drift qua cua để nạp N2O, xả ở đoạn thẳng, về đích đầu tiên",
-            "Bay qua hộp quà lấy đạo cụ, phá đối thủ và về đích đầu tiên",
-        };
+        const string BattleKeys = "<size=30><b>Điều khiển — Không chiến</b></size>\n\n<b>Chuột</b>   lái và ngắm\n<b>Chuột trái</b>   bắn\n<b>W / Shift</b>   tăng tốc\n<b>S</b>   phanh, quay đầu gắt\n<b>A D</b>   lướt ngang\n<b>Q / chuột phải</b>   kỹ năng 1\n<b>E / Space</b>   kỹ năng 2\n<b>Esc</b>   tạm dừng\n\nBay vào mây để ẩn mình.";
         const string RaceKeys = "<b>W</b>   ga\n<b>A D</b>   bẻ lái\n<b>Shift</b> / <b>K</b> / chuột phải   drift\n<b>S</b>   phanh\n<b>R</b>   quay về giữa đường\n<b>Q</b> / <b>E</b>   kỹ năng của máy bay\n<b>Esc</b>   tạm dừng\n";
-        static string HelpFor(GameMode m) => "<size=30><b>Điều khiển</b></size>\n\n" + (m == GameMode.RaceSpeed
+        static string HelpFor(GameMode m) => "<size=30><b>Điều khiển — " + (m == GameMode.RaceSpeed ? "Đua tốc độ" : "Đua đạo cụ") + "</b></size>\n\n" + (m == GameMode.RaceSpeed
             ? RaceKeys + "<b>Space</b>   xả N2O (tối đa 2 bình)\n\nThả drift rồi nhấn lại <b>W</b> để phụt thêm một nhịp. Nhấn <b>W</b> đúng lúc \"BAY!\" để xuất phát nhanh."
             : RaceKeys + "<b>Space</b>   dùng đạo cụ\n<b>F</b>   đổi chỗ hai đạo cụ\n\nThả drift rồi nhấn lại <b>W</b> để phụt thêm một nhịp.");
 
-        readonly Image[] modeTabs = new Image[3];
-        Text modeNote, helpText; string battleHelp; int modeSeen = -1;
-
-        void BuildModeTabs()
+        static (string label, float ratio, string value, Color a, Color b)[] RaceStatRows(PlaneData p)
         {
-            for (int i = 0; i < 3; i++)
+            var (top, turn, charge) = Racer.StatsOf(p);
+            string Txt(float v) => Mathf.RoundToInt(Mathf.Lerp(5, 10, v)) + " / 10";
+            return new[]
             {
-                int k = i; var b = Btn(menu, Top, new Vector2((i - 1) * 252, -174), new Vector2(242, 54), "", Panel, () => NetGame.I.SetMode((GameMode)k));
-                Txt(b.transform, Mid, Vector2.zero, new Vector2(238, 50), ModeNames[i], 23, Color.white, TextAnchor.MiddleCenter, true); modeTabs[i] = b.GetComponent<Image>();
-            }
-            battleHelp = helpText.text; modeSeen = -1; ShowMode();
-        }
-
-        void ShowMode()
-        {
-            int m = (int)MatchManager.Mode; if (m == modeSeen) return; modeSeen = m;
-            for (int i = 0; i < 3; i++) modeTabs[i].color = i == m ? new Color(.95f, .5f, .08f) : Panel;
-            modeNote.text = ModeNotes[m]; helpText.text = m == 0 ? battleHelp : HelpFor(MatchManager.Mode); Pick(MatchManager.Selected, false);
-        }
-
-        static string RaceStats(PlaneData p)
-        {
-            var (top, turn, charge) = Racer.StatsOf(p); string Bar(float v) => Mathf.RoundToInt(Mathf.Lerp(5, 10, v)) + " / 10";
-            return $"Tốc độ     <b>{Bar(top)}</b>\nBẻ lái       <b>{Bar(turn)}</b>\nNạp N2O  <b>{Bar(charge)}</b>";
-        }
-
-        static string RaceSkillNotes(PlaneData p)
-        {
-            string One(string key, SkillData s) { var (cd, note) = RaceManager.SkillInfo[s.id]; return $"<color=#FFC740><b>[{key}] {s.title}</b></color>  ({cd}s)\n{note}"; }
-            return One("Q", p.skill1) + "\n\n" + One("E", p.skill2);
+                ("Tốc độ", Mathf.Lerp(.45f, .96f, top), Txt(top), new Color(.05f, .65f, .91f), new Color(.4f, .91f, .98f)),
+                ("Bẻ lái", Mathf.Lerp(.45f, .96f, turn), Txt(turn), new Color(.39f, .4f, .95f), new Color(.65f, .55f, .98f)),
+                ("Nạp N2O", Mathf.Lerp(.45f, .96f, charge), Txt(charge), new Color(.96f, .62f, .04f), new Color(.99f, .88f, .28f)),
+            };
         }
 
         // ---------------- HUD lúc đua ----------------

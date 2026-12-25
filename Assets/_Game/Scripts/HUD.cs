@@ -11,11 +11,13 @@ namespace BayBay
     public partial class HUD : MonoBehaviour
     {
         public static HUD I;
-        static readonly Color Panel = new(.16f, .13f, .36f, .88f), Edge = new(.55f, .52f, .95f), Lime = new(.35f, 1, .55f), Gold = new(1, .78f, .25f), Dim = new(.7f, .78f, .88f);
+        static readonly Color Panel = new(.09f, .07f, .22f, .82f), Glass = new(.08f, .06f, .2f, .76f), Edge = new(.55f, .52f, .95f, .45f), Lime = new(.35f, 1, .55f), Gold = new(1, .78f, .25f), Dim = new(.72f, .78f, .9f);
         static readonly Vector2 Mid = new(.5f, .5f), Top = new(.5f, 1), Bottom = new(.5f, 0);
 
         class Bar { public RectTransform root; public Image fill; public Text label; public Damageable target; }
         class Pop { public Text text; public Vector3 pos; public float t; }
+        class StatRow { public GameObject root; public Text label, value; public Image fill; public Slant grad; }
+        class SkillCard { public Text title, cd, desc; }
 
         MatchManager mm;
         Sprite round, disc, ringSprite;
@@ -26,19 +28,22 @@ namespace BayBay
         readonly List<(Image img, Damageable d)> dots = new();
         readonly Image[] skillFill = new Image[2];
         readonly Text[] skillCd = new Text[2], skillKey = new Text[2];
-        readonly List<Image> cards = new();
+        readonly List<Image> cards = new(), cardBorders = new(), cardDots = new();
+        readonly List<RectTransform> cardRects = new();
+        readonly List<Image> filterBgs = new();
+        readonly StatRow[] statRows = new StatRow[5];
+        readonly SkillCard[] skillCards = new SkillCard[2];
         Image blueFill, redFill, hpFill, boostFill, hurt;
-        Text timer, blueKills, redKills, hpText, respawn, status, title, role, desc, skills, stats;
+        Text timer, blueKills, redKills, hpText, respawn, status, title, role, desc;
         float hurtA, lastHp, lockSize;
         RectTransform reticle, noseDot, bracket, leadDot;
         Text lockText;
-        RectTransform solo, lobby;
-        InputField codeInput;
-        GameObject startBtn, readyBtn, statusBox, dragHint, lockHint;
-        Text lobbyCode, netStatus;
+        GameObject startBtn, readyBtn, statusBox, lockHint;
+        Text lobbyCode, netStatus, lobbyHint, lobbyJetTitle, lobbyJetRole, muteBtnTxt;
         readonly Image[] seatRows = new Image[6];
         readonly Text[] seatNames = new Text[6], seatPlanes = new Text[6];
-        int seen = -1;
+        int seen = -1, filterRole;
+        bool wasJoined, muted;
         readonly List<(RectTransform root, RectTransform arrow, Text text, BaseCore core)> beacons = new();
         const float MapScale = 6.6f;
 
@@ -142,83 +147,205 @@ namespace BayBay
         Button Btn(Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, string s, Color c, System.Action act)
         {
             var i = Img(parent, anchor, pos, size, c); i.raycastTarget = true;
-            var b = i.gameObject.AddComponent<Button>(); b.onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); act(); });
+            var b = i.gameObject.AddComponent<Button>(); b.targetGraphic = i; b.onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); act(); });
             Txt(i.transform, Mid, Vector2.zero, size, s, 30, Color.white, TextAnchor.MiddleCenter, true);
             return b;
         }
 
-        // ---------------- Màn chọn máy bay ----------------
-        void BuildMenu()
+        void BuildHangar()
         {
-            menu = Full("Menu", canvas);
-            Txt(menu, Top, new Vector2(0, -22), new Vector2(1200, 110), "BAY BAY", 92, Color.white, TextAnchor.MiddleCenter, true);
-            modeNote = Txt(menu, Top, new Vector2(0, -126), new Vector2(1200, 40), "Không chiến hẻm núi 3 đấu 3  -  phá căn cứ địch để thắng", 27, Color.white);
+            var tl = Vector2.up; var tr = Vector2.one;
+            Txt(hangarScreen, tl, new Vector2(64, -148), new Vector2(410, 56), "Chọn máy bay", 40, Color.white, TextAnchor.MiddleLeft, true);
+            string[] fNames = { "Tất cả", "Đánh chặn", "Hỏa lực", "Hỗ trợ / Ẩn" };
+            for (int f = 0; f < 4; f++)
+            {
+                int fk = f; int cnt = f == 0 ? mm.config.planes.Length : Enumerable.Range(0, mm.config.planes.Length).Count(idx => PlaneCategory(mm.config.planes[idx]) == fk);
+                var bg = Img(hangarScreen, tl, new Vector2(64, -230 - f * 62), new Vector2(242, 52), f == 0 ? new Color(.48f, .4f, .96f, .45f) : Glass);
+                bg.raycastTarget = true;
+                var fb = bg.gameObject.AddComponent<Button>(); fb.targetGraphic = bg;
+                fb.onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); ApplyFilter(fk); });
+                Txt(bg.transform, new Vector2(0, .5f), new Vector2(14, 0), new Vector2(150, 38), fNames[f], 21, Color.white, TextAnchor.MiddleLeft, f == 0);
+                Txt(bg.transform, new Vector2(1, .5f), new Vector2(-14, 0), new Vector2(40, 38), cnt.ToString(), 19, Dim, TextAnchor.MiddleRight, true);
+                filterBgs.Add(bg);
+            }
 
-            var info = Img(menu, new Vector2(1, .5f), new Vector2(-40, 75), new Vector2(500, 570), Panel).transform;
-            title = Txt(info, Top, new Vector2(0, -20), new Vector2(440, 50), "", 42, Color.white, TextAnchor.MiddleLeft, true);
-            role = Txt(info, Top, new Vector2(0, -72), new Vector2(440, 34), "", 25, Gold, TextAnchor.MiddleLeft);
-            desc = Txt(info, Top, new Vector2(0, -114), new Vector2(440, 80), "", 23, Dim, TextAnchor.UpperLeft);
-            stats = Txt(info, Top, new Vector2(0, -204), new Vector2(440, 120), "", 23, Color.white, TextAnchor.UpperLeft);
-            skills = Txt(info, Top, new Vector2(0, -330), new Vector2(440, 230), "", 22, Color.white, TextAnchor.UpperLeft);
+            // Bảng thông số bên phải (dạng thanh chỉ số + 2 thẻ kỹ năng rõ ràng)
+            var spec = Img(hangarScreen, tr, new Vector2(-52, -122), new Vector2(492, 730), new Color(.045f,.064f,.14f,.95f)).transform;
+            var specTop = Img(spec, Top, Vector2.zero, new Vector2(492, 4), new Color(1, .55f, .14f)); specTop.sprite = null; specTop.type = Image.Type.Simple;
+            title = Txt(spec, tl, new Vector2(28, -22), new Vector2(252, 48), "", 36, Color.white, TextAnchor.MiddleLeft, true);
+            var rolePill = Img(spec, tr, new Vector2(-24, -28), new Vector2(180, 32), new Color(1, .76f, .25f, .18f));
+            role = Txt(rolePill.transform, Mid, Vector2.zero, new Vector2(170, 30), "", 17, Gold, TextAnchor.MiddleCenter, true);
+            desc = Txt(spec, tl, new Vector2(28, -76), new Vector2(436, 68), "", 19, Dim, TextAnchor.UpperLeft);
 
-            var help = Img(solo = Full("Solo", menu), new Vector2(0, .5f), new Vector2(40, 75), new Vector2(430, 430), Panel).transform;
-            helpText = Txt(help, Top, new Vector2(0, -18), new Vector2(385, 400),
-                "<size=30><b>Điều khiển</b></size>\n\n<b>Chuột</b>   lái và ngắm\n<b>Chuột trái</b>   bắn\n<b>W</b> / Shift   tăng tốc\n<b>S</b>   phanh, quay đầu gắt\n<b>A D</b>   lướt ngang\n<b>Q</b> / chuột phải   kỹ năng 1\n<b>E</b> / Space   kỹ năng 2\n<b>Esc</b>   tạm dừng\n\nBay vào mây để ẩn mình.", 23, Color.white, TextAnchor.UpperLeft);
+            Txt(spec, tl, new Vector2(28, -148), new Vector2(240, 22), "CHỈ SỐ", 14, Dim, TextAnchor.MiddleLeft, true);
+            for (int r = 0; r < 5; r++)
+            {
+                var row = Rect("Stat_" + r, spec, tl, new Vector2(28, -178 - r * 38), new Vector2(436, 30));
+                var lb = Txt(row, new Vector2(0, .5f), Vector2.zero, new Vector2(108, 28), "", 16, Color.white, TextAnchor.MiddleLeft);
+                var track = Img(row, new Vector2(0, .5f), new Vector2(114, 0), new Vector2(226, 10), new Color(1, 1, 1, .12f));
+                var fill = Img(track.transform, Vector2.zero, Vector2.zero, Vector2.zero, Color.white);
+                fill.sprite = null; fill.type = Image.Type.Simple; fill.rectTransform.anchorMax = Vector2.one;
+                var grad = fill.gameObject.AddComponent<Slant>(); grad.skew = 0;
+                var val = Txt(row, new Vector2(1, .5f), Vector2.zero, new Vector2(88, 28), "", 16, Color.white, TextAnchor.MiddleRight, true);
+                statRows[r] = new StatRow { root = row.gameObject, label = lb, value = val, fill = fill, grad = grad };
+            }
 
-            int count = mm.config.planes.Length; float step = Mathf.Min(226, 1840f / count);
+            var div = Img(spec, tl, new Vector2(28, -378), new Vector2(436, 1), new Color(.6f, .57f, 1f, .35f)); div.sprite = null; div.type = Image.Type.Simple;
+            Txt(spec, tl, new Vector2(28, -392), new Vector2(240, 22), "KỸ NĂNG", 14, Dim, TextAnchor.MiddleLeft, true);
+            for (int s = 0; s < 2; s++)
+            {
+                var card = Img(spec, tl, new Vector2(28, -422 - s * 102), new Vector2(436, 92), new Color(1, 1, 1, .05f));
+                var keyBg = Img(card.transform, tl, new Vector2(14, -14), new Vector2(46, 46), s == 0 ? new Color(1, .76f, .25f, .22f) : new Color(.22f, .74f, .97f, .22f));
+                Txt(keyBg.transform, Mid, Vector2.zero, new Vector2(44, 44), s == 0 ? "Q" : "E", 22, s == 0 ? Gold : new Color(.4f, .91f, .98f), TextAnchor.MiddleCenter, true);
+                var st = Txt(card.transform, tl, new Vector2(72, -12), new Vector2(276, 26), "", 19, Color.white, TextAnchor.MiddleLeft, true);
+                var cdBg = Img(card.transform, tr, new Vector2(-14, -12), new Vector2(58, 26), new Color(1, 1, 1, .1f));
+                var cd = Txt(cdBg.transform, Mid, Vector2.zero, new Vector2(54, 24), "", 14, Dim, TextAnchor.MiddleCenter, true);
+                var sd = Txt(card.transform, tl, new Vector2(72, -40), new Vector2(348, 48), "", 16, Dim, TextAnchor.UpperLeft);
+                skillCards[s] = new SkillCard { title = st, cd = cd, desc = sd };
+            }
+
+            var confirm = BtnSmall(spec, Bottom, new Vector2(0, 22), new Vector2(436, 66), "", new Color(.92f,.39f,.055f), ConfirmAircraft, 25);
+            confirmLabel = confirm.GetComponentInChildren<Text>();
+            var drag = Img(hangarScreen, Bottom, new Vector2(-100, 214), new Vector2(336, 44), Glass);
+            Txt(drag.transform, Mid, Vector2.zero, new Vector2(328, 40), "Kéo chuột để xoay máy bay", 19, Color.white);
+
+            int count = mm.config.planes.Length; float step = Mathf.Min(172, 1832f / count);
             for (int i = 0; i < count; i++)
             {
                 int k = i; var p = mm.config.planes[i];
-                var b = Btn(menu, Bottom, new Vector2((i - (count - 1) / 2f) * step, 136), new Vector2(step - 12, 158), "", Panel, () => Pick(k));
-                var ic = Img(b.transform, Top, new Vector2(0, -2), new Vector2(150, 112), Color.white); ic.sprite = p.icon; ic.type = Image.Type.Simple; ic.preserveAspect = true;
-                Txt(b.transform, Bottom, new Vector2(0, 6), new Vector2(step - 14, 36), p.title, 26, Color.white, TextAnchor.MiddleCenter, true);
-                cards.Add(b.GetComponent<Image>());
+                var border = Img(hangarScreen, Bottom, new Vector2((i - (count - 1) / 2f) * step, 24), new Vector2(step - 10, 146), Edge);
+                border.raycastTarget = true;
+                var select = border.gameObject.AddComponent<Button>(); select.targetGraphic = border;
+                select.onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); Pick(k); });
+                var inner = Img(border.transform, Mid, Vector2.zero, new Vector2(step - 16, 140), Panel);
+                var ic = Img(inner.transform, Top, new Vector2(0, -10), new Vector2(step - 24, 92), Color.white);
+                ic.sprite = p.icon; ic.type = Image.Type.Simple; ic.preserveAspect = true;
+                Txt(inner.transform, Bottom, new Vector2(0, 8), new Vector2(step - 18, 30), p.title, 18, Color.white, TextAnchor.MiddleCenter, true);
+                var dot = Img(inner.transform, tl, new Vector2(9, -9), new Vector2(12, 12), Lime, true);
+                if (i >= 8)
+                {
+                    string code = i == 8 ? "ST-03" : i == 9 ? "SP-06" : "BM-05";
+                    var sb = Img(inner.transform, tr, new Vector2(-6, -6), new Vector2(52, 20), new Color(.22f, .74f, .97f, .28f));
+                    Txt(sb.transform, Mid, Vector2.zero, new Vector2(50, 18), code, 11, new Color(.65f, .91f, 1f), TextAnchor.MiddleCenter, true);
+                }
+                cards.Add(inner); cardBorders.Add(border); cardDots.Add(dot); cardRects.Add(border.rectTransform);
             }
-            var orange = new Color(.95f, .5f, .08f); var blue = new Color(.12f, .42f, .85f); var grey = new Color(.3f, .35f, .45f);
-            Btn(solo, Bottom, new Vector2(-440, 34), new Vector2(360, 80), "CHƠI VỚI BOT", orange, () => { if (!NetGame.I.Busy) mm.StartMatch(MatchManager.Selected); });
-            Btn(solo, Bottom, new Vector2(-90, 34), new Vector2(300, 80), "TẠO PHÒNG", blue, () => NetGame.I.Create());
-            codeInput = Field(solo, Bottom, new Vector2(205, 34), new Vector2(250, 80), "Mã 4 số", 40, 4, true);
-            codeInput.onSubmit.AddListener(_ => NetGame.I.Join(codeInput.text));
-            Btn(solo, Bottom, new Vector2(450, 34), new Vector2(220, 80), "VÀO", blue, () => NetGame.I.Join(codeInput.text));
-            Txt(solo, new Vector2(0, 1), new Vector2(40, -34), new Vector2(120, 56), "Tên bạn", 24, Color.white, TextAnchor.MiddleLeft, true);
-            var nameInput = Field(solo, new Vector2(0, 1), new Vector2(150, -34), new Vector2(300, 56), "Tên", 26, 14, false);
-            nameInput.text = NetGame.PlayerName; nameInput.onEndEdit.AddListener(s => { NetGame.PlayerName = s; nameInput.text = NetGame.PlayerName; });
 
-            lobby = Full("Lobby", menu);
-            var box = Img(lobby, new Vector2(0, .5f), new Vector2(40, 75), new Vector2(480, 620), Panel).transform;
-            Txt(box, Top, new Vector2(0, -12), new Vector2(440, 34), "Mã phòng", 24, Dim);
-            lobbyCode = Txt(box, Top, new Vector2(0, -38), new Vector2(440, 96), "", 84, Gold, TextAnchor.MiddleCenter, true);
+        }
+
+        void BuildLobby()
+        {
+            var tl = Vector2.up; var br = Vector2.right;
+            var orange = new Color(.95f,.44f,.06f);
+            var blue = new Color(.11f,.4f,.84f);
+            var grey = Slate;
+            var roomBox = Img(lobbyScreen, tl, new Vector2(48, -132), new Vector2(520, 690), Glass).transform;
+            var roomTop = Img(roomBox, Top, Vector2.zero, new Vector2(520, 4), new Color(.22f, .74f, .97f)); roomTop.sprite = null; roomTop.type = Image.Type.Simple;
+            Txt(roomBox, Top, new Vector2(0, -18), new Vector2(440, 28), "MÃ PHÒNG", 16, Dim, TextAnchor.MiddleCenter, true);
+            lobbyCode = Txt(roomBox, Top, new Vector2(0, -44), new Vector2(440, 92), "", 82, Gold, TextAnchor.MiddleCenter, true);
+            lobbyModeText = Txt(roomBox, Top, new Vector2(0, -138), new Vector2(480, 28), "", 18, new Color(.65f, .88f, 1f), TextAnchor.MiddleCenter, true);
             for (int i = 0; i < 6; i++)
             {
-                float y = -186 - i * 54 - (i > 2 ? 46 : 0); var team = i < 3 ? Team.Blue : Team.Red;
-                if (i % 3 == 0) Txt(box, Top, new Vector2(0, y + 40), new Vector2(430, 32), i == 0 ? "Đội Xanh" : "Đội Đỏ", 24, GameConfig.TeamColor(team), TextAnchor.MiddleLeft, true);
-                var row = seatRows[i] = Img(box, Top, new Vector2(0, y), new Vector2(440, 48), Color.clear);
-                seatNames[i] = Txt(row.transform, new Vector2(0, .5f), new Vector2(12, 0), new Vector2(270, 44), "", 25, Color.white, TextAnchor.MiddleLeft);
-                seatPlanes[i] = Txt(row.transform, new Vector2(1, .5f), new Vector2(-12, 0), new Vector2(170, 46), "", 18, Dim, TextAnchor.MiddleRight);
+                float y = -222 - i * 56 - (i > 2 ? 48 : 0); var team = i < 3 ? Team.Blue : Team.Red;
+                if (i % 3 == 0) Txt(roomBox, Top, new Vector2(0, y + 40), new Vector2(468, 28), i == 0 ? "Đội Xanh" : "Đội Đỏ", 20, GameConfig.TeamColor(team), TextAnchor.MiddleLeft, true);
+                var row = seatRows[i] = Img(roomBox, Top, new Vector2(0, y), new Vector2(468, 48), Color.clear);
+                seatNames[i] = Txt(row.transform, new Vector2(0, .5f), new Vector2(14, 0), new Vector2(280, 44), "", 22, Color.white, TextAnchor.MiddleLeft);
+                seatPlanes[i] = Txt(row.transform, new Vector2(1, .5f), new Vector2(-14, 0), new Vector2(180, 46), "", 15, Dim, TextAnchor.MiddleRight);
             }
-            Txt(box, Bottom, new Vector2(0, 10), new Vector2(440, 60), "Gửi mã này cho bạn bè. Chỗ trống sẽ do bot bay.", 21, Dim);
-            startBtn = Btn(lobby, Bottom, new Vector2(-330, 34), new Vector2(380, 80), "BẮT ĐẦU", orange, () => NetGame.I.StartMatch()).gameObject;
-            readyBtn = Btn(lobby, Bottom, new Vector2(-330, 34), new Vector2(380, 80), "SẴN SÀNG", orange, () => NetGame.I.SetReady(!NetGame.I.Ready)).gameObject;
-            Btn(lobby, Bottom, new Vector2(20, 34), new Vector2(260, 80), "Đổi đội", blue, () => NetGame.I.Swap());
-            Btn(lobby, Bottom, new Vector2(320, 34), new Vector2(280, 80), "Rời phòng", grey, () => NetGame.I.Leave());
-            statusBox = Img(menu, Bottom, new Vector2(0, 302), new Vector2(1000, 52), Panel).gameObject;
-            dragHint = Txt(menu, Bottom, new Vector2(0, 310), new Vector2(760, 36), "Kéo chuột để xoay máy bay", 22, Color.white).gameObject;
-            netStatus = Txt(statusBox.transform, Mid, Vector2.zero, new Vector2(980, 48), "", 28, Gold, TextAnchor.MiddleCenter, true);
-            BuildModeTabs();
-            seen = -1;
-            JoinFromLink();
-            Pick(MatchManager.Selected, false);
+            Txt(roomBox, Bottom, new Vector2(0, 16), new Vector2(468, 44), "Gửi mã 4 số cho bạn bè. Chỗ trống sẽ do bot bay.", 17, Dim, TextAnchor.MiddleCenter);
+
+            var lobbyPlaneCard = Img(lobbyScreen, br, new Vector2(-48, 134), new Vector2(400, 96), Glass).transform;
+            Txt(lobbyPlaneCard, tl, new Vector2(22, -16), new Vector2(200, 20), "MÁY BAY CỦA BẠN", 12, Dim, TextAnchor.MiddleLeft, true);
+            lobbyJetTitle = Txt(lobbyPlaneCard, tl, new Vector2(22, -36), new Vector2(220, 30), "", 26, Color.white, TextAnchor.MiddleLeft, true);
+            lobbyJetRole = Txt(lobbyPlaneCard, tl, new Vector2(22, -68), new Vector2(220, 22), "", 15, Gold, TextAnchor.MiddleLeft);
+            BtnSmall(lobbyPlaneCard, new Vector2(1, .5f), new Vector2(-16, 0), new Vector2(138, 48), "Đổi máy bay", Slate, ChangeAircraft, 18);
+
+            lobbyHint = Txt(lobbyScreen, Bottom, new Vector2(120, 128), new Vector2(820, 34), "", 21, Color.white, TextAnchor.MiddleCenter);
+            startBtn = Btn(lobbyScreen, br, new Vector2(-48, 32), new Vector2(360, 78), "BẮT ĐẦU", orange, () => NetGame.I.StartMatch()).gameObject;
+            readyBtn = Btn(lobbyScreen, br, new Vector2(-48, 32), new Vector2(360, 78), "SẴN SÀNG", orange, () => NetGame.I.SetReady(!NetGame.I.Ready)).gameObject;
+            Btn(lobbyScreen, br, new Vector2(-426, 32), new Vector2(210, 78), "Đổi đội", blue, () => NetGame.I.Swap());
+            Btn(lobbyScreen, br, new Vector2(-654, 32), new Vector2(210, 78), "Rời phòng", grey, () => NetGame.I.Leave());
+
+        }
+
+        Button BtnSmall(Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, string s, Color c, System.Action act, int fs)
+        {
+            var i = Img(parent, anchor, pos, size, c); i.raycastTarget = true;
+            var b = i.gameObject.AddComponent<Button>(); b.targetGraphic = i; b.onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); act(); });
+            Txt(i.transform, Mid, Vector2.zero, size - new Vector2(8, 0), s, fs, Color.white, TextAnchor.MiddleCenter, true);
+            return b;
+        }
+
+        static int PlaneCategory(PlaneData p)
+        {
+            string r = p.role ?? "";
+            if (r.Contains("Pháo đài") || r.Contains("Bắn tỉa") || r.Contains("Ném bom")) return 2;
+            if (r.Contains("Hỗ trợ") || r.Contains("Phục kích") || r.Contains("Hộ vệ")) return 3;
+            return 1;
+        }
+
+        void ApplyFilter(int f)
+        {
+            filterRole = f;
+            for (int i = 0; i < filterBgs.Count; i++) filterBgs[i].color = i == f ? new Color(.48f, .4f, .96f, .48f) : Glass;
+            for (int i = 0; i < cards.Count; i++)
+            {
+                bool match = f == 0 || PlaneCategory(mm.config.planes[i]) == f;
+                var cg = cardBorders[i].GetComponent<CanvasGroup>();
+                if (!cg) cg = cardBorders[i].gameObject.AddComponent<CanvasGroup>();
+                cg.alpha = match ? 1 : .3f;
+            }
         }
 
         public void Pick(int i, bool spawn = true)
         {
             if (spawn) { mm.ShowPlane(i); NetGame.I.Pick(i); }
-            for (int k = 0; k < cards.Count; k++) cards[k].color = k == i ? new Color(.45f, .36f, .95f, .95f) : Panel;
+            int count = mm.config.planes.Length; float step = Mathf.Min(172, 1832f / count);
+            for (int k = 0; k < cards.Count; k++)
+            {
+                bool on = k == i;
+                cards[k].color = on ? new Color(.35f, .27f, .76f, .96f) : Panel;
+                cardBorders[k].color = on ? new Color(1, .7f, .28f, 1) : Edge;
+                cardDots[k].gameObject.SetActive(on);
+                cardRects[k].sizeDelta = new Vector2(step - 10, on ? 166 : 146);
+                var cg = cardBorders[k].GetComponent<CanvasGroup>();
+                if (cg) cg.alpha = on || filterRole == 0 || PlaneCategory(mm.config.planes[k]) == filterRole ? 1 : .3f;
+            }
             var p = mm.config.planes[i]; bool racing = MatchManager.Mode != GameMode.Battle;
+            if (lobbyJetTitle) lobbyJetTitle.text = p.title;
+            if (lobbyJetRole) lobbyJetRole.text = p.role;
+            if (!title) return;
             title.text = p.title; role.text = p.role; desc.text = p.description;
-            stats.text = $"Máu  <b>{p.maxHp}</b>        Tốc độ  <b>{p.speed}</b>\nLinh hoạt  <b>{p.turn}</b>        Tầm bắn  <b>{p.range}</b>\nSát thương  <b>{p.damage}</b>  mỗi {p.fireInterval:0.##}s";
-            if (racing) { stats.text = RaceStats(p); skills.text = RaceSkillNotes(p); return; }
-            skills.text = $"<color=#FFC740><b>[Q] {p.skill1.title}</b></color>  ({p.skill1.cooldown}s)\n{p.skill1.description}\n\n<color=#FFC740><b>[E] {p.skill2.title}</b></color>  ({p.skill2.cooldown}s)\n{p.skill2.description}";
+
+            void SetStat(int idx, string lb, float ratio, string val, Color a, Color b)
+            {
+                var row = statRows[idx]; row.root.SetActive(true);
+                row.label.text = lb; row.value.text = val;
+                row.fill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(ratio), 1);
+                row.grad.left = a; row.grad.right = b; row.fill.SetVerticesDirty();
+            }
+            if (racing)
+            {
+                var rRows = RaceStatRows(p);
+                for (int r = 0; r < 5; r++) { if (r < rRows.Length) SetStat(r, rRows[r].label, rRows[r].ratio, rRows[r].value, rRows[r].a, rRows[r].b); else statRows[r].root.SetActive(false); }
+                for (int s = 0; s < 2; s++)
+                {
+                    var sk = s == 0 ? p.skill1 : p.skill2; var (cd, note) = RaceManager.SkillInfo[sk.id];
+                    skillCards[s].title.text = sk.title; skillCards[s].cd.text = cd + "s"; skillCards[s].desc.text = note;
+                }
+                return;
+            }
+            float dps = p.damage / Mathf.Max(.01f, p.fireInterval);
+            SetStat(0, "Máu", p.maxHp / 1450f, p.maxHp.ToString("0"), new Color(.06f, .73f, .51f), new Color(.2f, .83f, .6f));
+            SetStat(1, "Tốc độ", Mathf.InverseLerp(30, 54, p.speed), p.speed.ToString("0"), new Color(.05f, .65f, .91f), new Color(.4f, .91f, .98f));
+            SetStat(2, "Linh hoạt", Mathf.InverseLerp(55, 125, p.turn), p.turn.ToString("0"), new Color(.39f, .4f, .95f), new Color(.65f, .55f, .98f));
+            SetStat(3, "Tầm bắn", Mathf.InverseLerp(140, 360, p.range), p.range.ToString("0"), new Color(.96f, .62f, .04f), new Color(.99f, .88f, .28f));
+            SetStat(4, "Sát thương", dps / 300f, $"{p.damage:0} <size=12>/{p.fireInterval:0.##}s</size>", new Color(.94f, .27f, .27f), new Color(.98f, .57f, .24f));
+            for (int s = 0; s < 2; s++)
+            {
+                var sk = s == 0 ? p.skill1 : p.skill2;
+                skillCards[s].title.text = sk.title; skillCards[s].cd.text = sk.cooldown + "s"; skillCards[s].desc.text = sk.description;
+            }
         }
 
         /// Ô nhập chữ.
@@ -239,18 +366,37 @@ namespace BayBay
         {
             if (linkUsed) return; linkUsed = true;
             var m = System.Text.RegularExpressions.Regex.Match(Application.absoluteURL ?? "", @"[?&]phong=(\d{4})\b");
-            if (m.Success) { codeInput.text = m.Groups[1].Value; NetGame.I.Join(codeInput.text); }
+            if (m.Success) { codeInput.text = m.Groups[1].Value; JoinRoom(); }
         }
 
         void Update()
         {
             var net = NetGame.I;
-            if (!menu || !net || seen == net.Revision) return;
-            seen = net.Revision; ShowMode();
-            netStatus.text = net.Status; statusBox.SetActive(net.Status != ""); dragHint.SetActive(net.Status == "");
-            solo.gameObject.SetActive(!net.Joined); lobby.gameObject.SetActive(net.Joined);
-            var hint = dragHint.GetComponent<Text>(); hint.text = "Kéo chuột để xoay máy bay";
-            if (!net.Joined) return;
+            if (!menu || !net || mm.State != MatchState.Menu) return;
+            FitMenu();
+            if (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true &&
+                !codeInput.isFocused && !pilotInput.isFocused) Back();
+            if (!net.Busy && statusBox.activeSelf && Time.unscaledTime > dismissStatusAt) statusBox.SetActive(false);
+            if (seen == net.Revision) return;
+            seen = net.Revision;
+            modeActions.interactable = !net.Busy;
+            if (net.Joined != wasJoined)
+            {
+                wasJoined = net.Joined;
+                editingPlane = false;
+                SetStep(net.Joined ? MenuStep.Aircraft : MenuStep.Modes);
+            }
+            else if (modeSeen != (int)MatchManager.Mode) ShowMode();
+            if (!net.Joined)
+            {
+                if (step == MenuStep.Modes)
+                {
+                    netStatus.text = net.Status;
+                    statusBox.SetActive(net.Status != "");
+                    dismissStatusAt = Time.unscaledTime + 5;
+                }
+                return;
+            }
             lobbyCode.text = net.Code;
             // Chủ phòng chỉ bấm được khi mọi khách đã sẵn sàng.
             startBtn.SetActive(NetGame.IsHost); readyBtn.SetActive(!NetGame.IsHost);
@@ -258,7 +404,7 @@ namespace BayBay
             void Look(GameObject b, bool on, Color c, string s) { b.GetComponent<Button>().interactable = on; b.GetComponent<Image>().color = c; b.GetComponentInChildren<Text>().text = s; }
             Look(startBtn, net.AllReady, net.AllReady ? orange : grey, net.AllReady ? "BẮT ĐẦU" : $"SẴN SÀNG {net.ReadyGuests}/{net.Guests}");
             Look(readyBtn, !net.InMatch, net.InMatch ? grey : net.Ready ? green : orange, net.Ready ? "ĐÃ SẴN SÀNG" : "SẴN SÀNG");
-            hint.text = NetGame.IsHost ? net.AllReady ? net.Guests > 0 ? "Mọi người đã sẵn sàng, bấm BẮT ĐẦU" : "Gửi mã phòng cho bạn bè, hoặc bắt đầu với bot" : "Chờ mọi người bấm sẵn sàng..."
+            lobbyHint.text = NetGame.IsHost ? net.AllReady ? net.Guests > 0 ? "Mọi người đã sẵn sàng, bấm BẮT ĐẦU" : "Gửi mã phòng cho bạn bè, hoặc bắt đầu với bot" : "Chờ mọi người bấm sẵn sàng..."
                 : net.InMatch ? "Chờ chủ phòng quay lại phòng..." : net.Ready ? "Chờ chủ phòng bắt đầu..." : "Chọn máy bay xong thì bấm SẴN SÀNG";
             for (int i = 0; i < 6; i++)
             {
@@ -523,7 +669,7 @@ namespace BayBay
                 return;
             }
             Btn(end, Mid, new Vector2(-200, -230), new Vector2(360, 80), "Chơi lại", new Color(.95f, .5f, .08f), () => mm.Restart(true));
-            Btn(end, Mid, new Vector2(200, -230), new Vector2(360, 80), "Đổi máy bay", new Color(.12f, .42f, .85f), () => mm.Restart(false));
+            Btn(end, Mid, new Vector2(200, -230), new Vector2(360, 80), "Chọn chế độ", new Color(.12f, .42f, .85f), () => mm.Restart(false));
         }
     }
 }
