@@ -50,6 +50,7 @@ Code nằm trong `Scripts/Race`: `RaceTrack` (hình dạng đường), `Racer` (
 - Cảm giác camera: component `CameraRig` trên Main Camera.
 - Model, lệnh chạy ghi ở đầu mỗi file trong `BlenderSource`:
   - `build_fleet.py`: 8 máy bay và ảnh biểu tượng (file .blend từng chiếc ở `Fleet/`).
+- Phantom X, Seraph và Inferno do QuangHuy0310 làm. Model, màu, chỉ số được lấy lại từ bản web (`Models/Plane_*.prefab`), mã 6 kỹ năng viết lại theo mô tả; bộ phận chuyển động ở `Scripts/SpecialistRig.cs`.
   - `build_world.py`: vách đá, vòm đá, căn cứ.
   - `build_models.py`: thùng, mây, tên lửa, bộ sửa chữa.
   - `sky_kit.py`: bộ hàm dựng hình dùng chung.

@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f31d3af0c6f45841920dfdd86f8b190, type: 3}
+  m_Name: PhantomX
+  m_EditorClassIdentifier: Assembly-CSharp::BayBay.PlaneData
+  title: Phantom X
+  role: "ST-03 \u2022 Ph\u1EE5c k\xEDch"
+  description: "\u0110\u1ED9t nh\u1EADp sau \u0111\u1ED9i h\xECnh, ph\xE1 t\xE0ng
+    h\xECnh v\xE0 truy \u0111u\u1ED5i m\u1EE5c ti\xEAu b\u1ECB ch\u1EADm."
+  prefab: {fileID: 3514847091273167501, guid: 36667266f0bd8414d967450b02d91427, type: 3}
+  icon: {fileID: 21300000, guid: 589b0a86de72545408bf73f360e742f4, type: 3}
+  maxHp: 810
+  speed: 51
+  turn: 107
+  damage: 32
+  fireInterval: 0.26
+  bulletSpeed: 275
+  range: 220
+  alternateMuzzles: 0
+  wingFold: 0
+  wingTilt: 0
+  skill1:
+    id: 10
+    title: "\u1EA8n pha"
+    description: "G\u1EE1 ch\u1EADm, l\u01B0\u1EDBt r\u1ED3i \u1EA9n 3 gi\xE2y. B\u1EAFn
+      s\u1EBD l\u1ED9 di\u1EC7n."
+    cooldown: 9
+  skill2:
+    id: 11
+    title: "Ph\xE1 s\xF3ng"
+    description: "Qu\xE9t n\xF3n 110 m, ph\xE1 \u1EA9n, g\xE2y 150 s\xE1t th\u01B0\u01A1ng
+      v\xE0 l\xE0m ch\u1EADm 2 gi\xE2y."
+    cooldown: 10

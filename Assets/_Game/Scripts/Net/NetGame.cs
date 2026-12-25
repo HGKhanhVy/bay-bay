@@ -27,7 +27,7 @@ namespace BayBay
         public static bool IsClient => Online && (I.Rejoining || !I.link.isHost);
         public static bool IsHost => Online && !I.Rejoining && I.link.isHost;
 
-        const byte Version = 22; // tăng lên khi đổi cấu trúc gói tin
+        const byte Version = 23; // tăng lên khi đổi cấu trúc gói tin
         const int Seats = 6;
         const float SendEvery = 1 / 20f;
         enum Msg : byte { Hello, Refuse, Room, Pick, Swap, Start, World, Me, Skill, Kill, Pop, Bump, End, Feed, RaceWorld, RaceMe, RaceAct, RaceEnd, Ready, Back }

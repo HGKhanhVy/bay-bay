@@ -110,6 +110,12 @@ namespace BayBay
                     SkillId.Cloak => retreating && d < 170,
                     SkillId.HealPulse => me.Hp < me.maxHp * .65f || AllyHurt(),
                     SkillId.Emp => d < 50,
+                    SkillId.PhaseShift => retreating && d < 170 || Time.time < jinkUntil,
+                    SkillId.Disrupt => los && d < 100 && Ahead(target.Pos, .93f),
+                    SkillId.RepairLink => me.Hp < me.maxHp * .6f || AllyHurt(),
+                    SkillId.Sanctuary => d < 130 && me.Hp < me.maxHp * .7f || target && AllyHurt(),
+                    SkillId.Volley => los && d < 200 && Ahead(target.Pos, .95f) || hitBase,
+                    SkillId.Apocalypse => los && d > 25 && d < 135 && Ahead(target.Pos, .97f) || hitBase,
                     SkillId.Mines => target && d < 90 && !Ahead(target.Pos, -.3f),
                     _ => false
                 };

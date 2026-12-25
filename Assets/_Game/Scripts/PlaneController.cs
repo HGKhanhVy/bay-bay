@@ -56,6 +56,7 @@ namespace BayBay
         Renderer[] renderers;
         TrailRenderer[] trails;
         Transform wingL, wingR;
+        SpecialistRig rig;
         GameObject shieldFx;
         Vector3 spawnPoint, dashDir, contactSum;
         float heading, pitch, yawRate, pitchRate, speed, roll, nose, fold, spin, dashSpin, barrelSpin;
@@ -80,6 +81,7 @@ namespace BayBay
                 if (t.name == "Wing_Right") wingR = t;
             }
             if (muzzles.Count == 0) muzzles.Add(visual);
+            rig = SpecialistRig.Find(visual);
         }
 
         protected override void OnEnable() { base.OnEnable(); Planes.Add(this); }
@@ -170,6 +172,7 @@ namespace BayBay
             visual.localPosition = Vector3.up * (Mathf.Sin(Time.time * 2.2f + GetInstanceID() % 7) * .15f);
             if (wingR) wingR.localRotation = Quaternion.Euler(data.wingTilt * fold, data.wingFold * fold, 0);
             if (wingL) wingL.localRotation = Quaternion.Euler(data.wingTilt * fold, -data.wingFold * fold, 0);
+            rig?.Animate(dt, yawRate / data.turn);
             foreach (var r in rotors) r.Rotate(0, 1700 * dt, 0, Space.Self);
             barrelSpin = Mathf.MoveTowards(barrelSpin, fire ? 1500 : 0, 2600 * dt);
             foreach (var b in barrels) b.Rotate(0, 0, barrelSpin * dt, Space.Self);
@@ -335,8 +338,114 @@ namespace BayBay
                     for (int m = 0; m < 4; m++) Mine.Drop(this, Pos - Forward * 6, Facing * new Vector3((m - 1.5f) * 9, (m % 2 * 2 - 1) * 5, -16));
                     Sfx.Play(Sfx.Heavy, Pos, .5f);
                     break;
+                case SkillId.PhaseShift:
+                    dashDir = (Forward + Quaternion.Euler(0, heading, 0) * Vector3.right * (strafe * 1.4f)).normalized;
+                    dashUntil = Time.time + .32f; dashSpin = strafe > 0 ? -360 : 360;
+                    slowUntil = 0; revealUntil = 0; cloakUntil = Time.time + 3.3f;
+                    Fx.Ring(Pos, new Color(.6f, .2f, 1), 9, .35f); Fx.Smoke(Pos, new Color(.55f, .3f, 1, .6f), 14, 2);
+                    Sfx.Play(Sfx.Dash, Pos, .6f);
+                    break;
+                case SkillId.Disrupt:
+                    Reveal(); rig?.OpenBays(1);
+                    Disrupt();
+                    break;
+                case SkillId.RepairLink:
+                    StartCoroutine(RepairLink());
+                    break;
+                case SkillId.Sanctuary:
+                    rig?.ExpandWings(2.2f);
+                    foreach (var p in Planes)
+                        if (p.team == team && p.Alive && Vector3.Distance(p.Pos, Pos) < 75) { p.slowUntil = 0; p.shieldUntil = Mathf.Max(p.shieldUntil, Time.time + 2); }
+                    Fx.Pulse(rig?.Origin("Sanctuary_Origin") ?? Pos, new Color(.45f, 1, .9f), 75, .7f);
+                    Sfx.Play(Sfx.Heal, Pos, .7f);
+                    break;
+                case SkillId.Volley:
+                    Reveal(); rig?.OpenBays(1.6f); rig?.ExpandWings(1.8f);
+                    StartCoroutine(Volley());
+                    break;
+                case SkillId.Apocalypse:
+                    Reveal(); rig?.OpenBays(2.4f); rig?.OpenBelly(2.4f); rig?.ExpandWings(2.6f);
+                    StartCoroutine(Apocalypse(Pos, AimDir(Pos)));
+                    break;
             }
             return true;
+        }
+
+        /// Quét hình nón trước mũi: phá tàng hình, làm chậm và gây sát thương.
+        void Disrupt()
+        {
+            const float reach = 110; var f = AimDir(Pos); var violet = new Color(.7f, .25f, 1);
+            for (int i = All.Count - 1; i >= 0; i--)
+            {
+                if (i >= All.Count || !All[i].Alive || !All[i].HostileTo(team)) continue;
+                var d = All[i]; var v = d.Pos - Pos; float dist = v.magnitude;
+                if (dist - d.radius > reach || Vector3.Angle(f, v) > 28 + Mathf.Atan2(d.radius, dist) * Mathf.Rad2Deg) continue;
+                if (d is PlaneController p && !p.Protected)
+                {
+                    p.cloakUntil = 0; p.revealUntil = Time.time + 2;
+                    if (!p.Shielded) p.slowUntil = Time.time + 2;
+                }
+                Fx.Spark(d.Pos, violet, 12, 8);
+                d.TakeDamage(150, this);
+            }
+            for (int i = 1; i <= 4; i++) Fx.Ring(Pos + f * (reach * i / 4), violet, reach * i / 4 * .53f, .2f + i * .08f);
+            foreach (var n in new[] { "Disruptor_L", "Disruptor_R" }) { var o = rig?.Origin(n) ?? Pos; Fx.Beam(o, o + f * reach, violet); }
+            Sfx.Play(Sfx.Laser, Pos, .7f);
+        }
+
+        /// Drone chữa ba đợt, mỗi đợt chọn lại đồng đội yếu nhất ở gần. Không ai cần thì chữa cho mình.
+        IEnumerator RepairLink()
+        {
+            var cyan = new Color(.35f, 1, .85f);
+            for (int i = 0; i < 3 && Alive; i++)
+            {
+                PlaneController weak = this; float low = 1;
+                foreach (var p in Planes)
+                    if (p != this && p.team == team && p.Alive && p.Hp / p.maxHp < low && Vector3.Distance(p.Pos, Pos) < 100) { weak = p; low = p.Hp / p.maxHp; }
+                rig?.LaunchDrones(weak, 1);
+                yield return new WaitForSeconds(.35f);
+                if (!Alive) yield break;
+                if (weak && weak.Alive)
+                {
+                    weak.Heal(weak.maxHp * .1f);
+                    foreach (var n in new[] { "Drone_Beam_L", "Drone_Beam_R" }) Fx.Beam(rig?.Origin(n) ?? Pos, weak.Pos, cyan);
+                    Fx.Ring(weak.Pos, cyan, 8, .35f);
+                    Sfx.Play(Sfx.Heal, weak.Pos, .45f);
+                }
+                yield return new WaitForSeconds(.45f);
+            }
+        }
+
+        IEnumerator Volley()
+        {
+            yield return new WaitForSeconds(.3f);
+            for (int i = 0; i < 3 && Alive; i++)
+            {
+                foreach (var n in new[] { "Missile_Launch_L", "Missile_Launch_R" })
+                {
+                    var o = rig?.Origin(n) ?? Pos;
+                    Projectile.FireMissile(this, o, AimDir(o), 85, 150, 270, 9, 1.2f, MissileTarget);
+                }
+                Sfx.Play(Sfx.Heavy, Pos, .5f);
+                yield return new WaitForSeconds(.2f);
+            }
+        }
+
+        IEnumerator Apocalypse(Vector3 origin, Vector3 dir)
+        {
+            const float r = 22; float reach = 118;
+            if (Physics.Raycast(origin, dir, out var wall, reach, ObstacleMask)) reach = wall.distance;
+            Vector3 At(int i) => origin + dir * Mathf.Min(reach, 42 + i * 38);
+            for (int i = 0; i < 3; i++) Fx.Ring(At(i), new Color(1, .25f, .05f), r, .75f + i * .28f);
+            Sfx.Play(Sfx.Heavy, Pos, .6f);
+            yield return new WaitForSeconds(.75f);
+            for (int i = 0; i < 3; i++)
+            {
+                var p = At(i);
+                Fx.Explosion(p, 3.2f); Fx.Pulse(p, new Color(1, .5f, .15f), r, .4f);
+                Explode(p, r, 180, team, this);
+                yield return new WaitForSeconds(.28f);
+            }
         }
 
         IEnumerator Barrage()
