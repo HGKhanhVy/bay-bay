@@ -28,15 +28,38 @@
   // Trình duyệt có quyền từ chối khóa chuột (ví dụ bấm lại quá nhanh sau khi nhấn Esc): bỏ qua, lần bấm sau sẽ khóa.
   const lock = canvas.requestPointerLock;
   if (lock) canvas.requestPointerLock = function (...a) { try { const p = lock.apply(this, a); return p && p.catch ? p.catch(() => {}) : p; } catch (e) { } };
+  // Toàn màn hình và khóa chuột. Chỉ được phép ngay sau cú bấm chuột hoặc phím, nên bị từ chối thì chờ cú bấm kế tiếp.
+  let playing = false, left = false;
+  const root = document.documentElement;
+  const grab = () => { if (playing && !document.pointerLockElement && canvas.requestPointerLock) canvas.requestPointerLock(); };
+  window.bayBay = {
+    play(on) { playing = on; if (on) { this.full(true); grab(); } else if (document.pointerLockElement) document.exitPointerLock(); },
+    full(force) {
+      if (force) left = false;
+      if (left || document.fullscreenElement || !root.requestFullscreen) return;
+      // Giữ phím Esc cho game (bảng tạm dừng); muốn thoát toàn màn hình thì giữ Esc hoặc nhấn F11.
+      try { root.requestFullscreen({ navigationUI: "hide" }).then(() => { if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(["Escape"]).catch(() => {}); grab(); }).catch(() => {}); } catch (e) { }
+    }
+  };
+  document.addEventListener("fullscreenchange", () => { left = !document.fullscreenElement; });
+  addEventListener("pointerdown", e => { if (e.target === canvas) canvas.focus(); bayBay.full(false); grab(); }, true);
+  addEventListener("keydown", e => { if (e.code !== "Escape" && !e.repeat) grab(); }, true);
+  addEventListener("focus", () => canvas.focus());
+  // Tab bị ẩn thì trình duyệt ngừng vẽ, game đứng và rớt khỏi phòng. Dùng đồng hồ của worker để game vẫn chạy.
+  const raf = window.requestAnimationFrame.bind(window); let queue = new Map(), nextId = 0, armed = false, last = 0;
+  const flush = t => { last = performance.now(); const q = queue; queue = new Map(); for (const f of q.values()) f(t); };
+  window.requestAnimationFrame = f => { queue.set(++nextId, f); if (!armed) { armed = true; raf(t => { armed = false; flush(t); }); } return nextId; };
+  window.cancelAnimationFrame = id => { queue.delete(id); };
+  try { const w = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 33)"], { type: "text/javascript" }))); w.onmessage = () => { if (queue.size && (document.hidden || performance.now() - last > 500)) flush(performance.now()); }; } catch (e) { }
   addEventListener("keydown", e => { if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault(); });
   const fail = e => { msg.textContent = "Không tải được game: " + (e && e.message || e) + ". Hãy thử Chrome hoặc Edge bản mới."; };
   const s = document.createElement("script");
-  s.src = "Build/603a6bb8b4f21b35ebe97847a73a872b.loader.js";
+  s.src = "Build/ad8075caff53b9d6fad6ba72c95f715f.loader.js";
   s.onerror = () => fail("thiếu tệp");
   s.onload = () => createUnityInstance(canvas, {
-    dataUrl: "Build/08f9e80a50e4649aa67a40f744f162bf.data.unityweb",
-    frameworkUrl: "Build/7a3beae2df0c92c4e00e6fd1e6213cbf.framework.js.unityweb",
-    codeUrl: "Build/84932ccd61b7acd84bf805544505e3b0.wasm.unityweb",
+    dataUrl: "Build/164809dbae5434ce73a633c1afb2aa56.data.unityweb",
+    frameworkUrl: "Build/7f2e2afa4a072d327028e3ca0bdaabd1.framework.js.unityweb",
+    codeUrl: "Build/29185c5761abcf110015cc78d57184cc.wasm.unityweb",
     streamingAssetsUrl: "StreamingAssets",
     companyName: "BayBay", productName: "Bay Bay", productVersion: "1.0",
     devicePixelRatio: Math.min(devicePixelRatio || 1, 1.5)
