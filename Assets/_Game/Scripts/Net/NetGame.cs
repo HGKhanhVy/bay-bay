@@ -11,6 +11,8 @@ namespace BayBay
     {
         public int peer = -1, plane;
         public string name = "";
+        /// Khách đã bấm sẵn sàng. Chủ phòng thì không cần.
+        public bool ready;
         public bool Human => peer >= 0;
     }
 
@@ -24,10 +26,10 @@ namespace BayBay
         public static bool IsClient => Online && !I.link.isHost;
         public static bool IsHost => Online && I.link.isHost;
 
-        const byte Version = 20; // tăng lên khi đổi cấu trúc gói tin
+        const byte Version = 21; // tăng lên khi đổi cấu trúc gói tin
         const int Seats = 6;
         const float SendEvery = 1 / 20f;
-        enum Msg : byte { Hello, Refuse, Room, Pick, Swap, Start, World, Me, Skill, Kill, Pop, Bump, End, Feed, RaceWorld, RaceMe, RaceAct, RaceEnd }
+        enum Msg : byte { Hello, Refuse, Room, Pick, Swap, Start, World, Me, Skill, Kill, Pop, Bump, End, Feed, RaceWorld, RaceMe, RaceAct, RaceEnd, Ready }
 
         public string Code { get; private set; } = "";
         public string Status { get; private set; } = "";
@@ -125,7 +127,7 @@ namespace BayBay
             int i = Array.FindIndex(Room, s => s.peer == id);
             if (i < 0) return;
             string name = Room[i].name;
-            Room[i].peer = -1;
+            Room[i].peer = -1; Room[i].ready = false;
             var mm = MatchManager.I;
             if (InMatch && mm && mm.Slots != null)
             {
@@ -144,6 +146,15 @@ namespace BayBay
         }
         public void Swap() { if (!Joined || InMatch) return; if (IsHost) DoSwap(0); else link.Send(0, Pack(Msg.Swap), true); }
 
+        // ---------------- Sẵn sàng ----------------
+        public bool Ready => Joined && Room[MySeat].ready;
+        public int Guests => Room.Count(s => s.peer > 0);
+        public int ReadyGuests => Room.Count(s => s.peer > 0 && s.ready);
+        /// Mọi khách đã sẵn sàng; phòng chỉ có chủ phòng thì bắt đầu với bot luôn được.
+        public bool AllReady => ReadyGuests == Guests;
+        public void SetReady(bool v) { if (Joined && IsClient && !InMatch) link.Send(0, Pack(Msg.Ready, w => w.Write(v)), true); }
+        void ClearReady() { foreach (var s in Room) s.ready = false; }
+
         void DoSwap(int peer)
         {
             int a = Array.FindIndex(Room, s => s.peer == peer); if (a < 0) return;
@@ -158,14 +169,14 @@ namespace BayBay
             Revision++;
             for (int i = 0; i < Seats; i++) if (Room[i].peer > 0) { int seat = i; link.Send(Room[i].peer, Pack(Msg.Room, w => { w.Write((byte)seat); w.Write(InMatch); WriteRoom(w); }), true); }
         }
-        void WriteRoom(BinaryWriter w) { w.Write((byte)MatchManager.Mode); foreach (var s in Room) { w.Write((short)s.peer); w.Write((byte)s.plane); w.Write(s.name); } }
-        void ReadRoom(BinaryReader r) { MatchManager.Mode = (GameMode)Mathf.Clamp(r.ReadByte(), 0, 2); foreach (var s in Room) { s.peer = r.ReadInt16(); s.plane = PlaneIndex(r.ReadByte()); s.name = Clean(r.ReadString()); } Revision++; }
+        void WriteRoom(BinaryWriter w) { w.Write((byte)MatchManager.Mode); foreach (var s in Room) { w.Write((short)s.peer); w.Write((byte)s.plane); w.Write(s.name); w.Write(s.ready); } }
+        void ReadRoom(BinaryReader r) { MatchManager.Mode = (GameMode)Mathf.Clamp(r.ReadByte(), 0, 2); foreach (var s in Room) { s.peer = r.ReadInt16(); s.plane = PlaneIndex(r.ReadByte()); s.name = Clean(r.ReadString()); s.ready = r.ReadBoolean(); } Revision++; }
         static int PlaneIndex(int i) => Mathf.Clamp(i, 0, MatchManager.I ? MatchManager.I.config.planes.Length - 1 : 7);
 
         /// Chủ phòng bấm bắt đầu: chỗ trống giao cho bot rồi cả phòng cùng vào trận.
         public void StartMatch()
         {
-            if (!IsHost) return;
+            if (!IsHost || InMatch || !AllReady) return;
             string[] names = { "Én Xanh", "Hải Âu", "Cú Mèo", "Đại Bàng", "Chim Sẻ", "Bồ Câu", "Diều Hâu", "Họa Mi", "Sếu Đỏ" };
             int n = 0; int planes = MatchManager.I.config.planes.Length;
             for (int i = 0; i < Seats; i++)
@@ -183,7 +194,7 @@ namespace BayBay
         /// Hết trận, quay lại phòng chờ (không mất kết nối).
         public void BackToRoom()
         {
-            if (IsHost) { InMatch = false; for (int i = 0; i < Seats; i++) if (!Room[i].Human) Room[i].name = ""; SendRoom(); }
+            if (IsHost) { InMatch = false; ClearReady(); for (int i = 0; i < Seats; i++) if (!Room[i].Human) Room[i].name = ""; SendRoom(); }
             MatchManager.I.Restart(false);
         }
 
@@ -253,7 +264,7 @@ namespace BayBay
                 if (free < 0) free = Array.FindIndex(Room, s => !s.Human);
                 string no = version != Version ? "Hai máy đang dùng hai phiên bản game khác nhau. Hãy tải lại trang." : InMatch ? "Phòng đang trong trận, chờ hết trận rồi vào lại." : free < 0 ? "Phòng đã đủ 6 người." : null;
                 if (no != null) { link.Send(from, Pack(Msg.Refuse, w => w.Write(no)), true); return; }
-                Room[free].peer = from; Room[free].name = name; Room[free].plane = plane;
+                Room[free].peer = from; Room[free].name = name; Room[free].plane = plane; Room[free].ready = false;
                 Sfx.PlayUI(Sfx.Click); SendRoom();
                 return;
             }
@@ -265,6 +276,7 @@ namespace BayBay
             {
                 case Msg.Pick: if (!InMatch) { Room[seat].plane = PlaneIndex(r.ReadByte()); SendRoom(); } break;
                 case Msg.Swap: if (!InMatch) DoSwap(from); break;
+                case Msg.Ready: if (!InMatch) { Room[seat].ready = r.ReadBoolean(); SendRoom(); } break;
                 case Msg.Me: if (p) p.ReadMotion(r, true); break;
                 case Msg.Bump: if (p) p.TakeDamage(p.maxHp * .04f, null); break;
                 case Msg.Skill:

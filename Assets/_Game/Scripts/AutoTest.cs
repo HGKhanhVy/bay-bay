@@ -35,7 +35,8 @@ namespace BayBay
             float leave = float.Parse(Arg("-leave") ?? "9999");
             for (int round = 1; round <= int.Parse(Arg("-rounds") ?? "1"); round++)
             {
-                if (role == "host") { while (net.Humans < int.Parse(Arg("-humans") ?? "2")) yield return null; yield return new WaitForSeconds(2.5f); Shot("lobby"); yield return new WaitForSeconds(.5f); net.StartMatch(); }
+                if (role == "host") { while (net.Humans < int.Parse(Arg("-humans") ?? "2")) yield return null; yield return new WaitForSeconds(.5f); Shot("lobby_wait"); int g = net.Guests; bool early = net.AllReady; if (!early) { net.StartMatch(); Debug.Log($"NET early start blocked={!net.InMatch} ready={net.ReadyGuests}/{g}"); } else Debug.Log("NET everyone was ready already"); while (!net.AllReady) yield return null; Debug.Log($"NET all ready {net.ReadyGuests}/{net.Guests}"); yield return new WaitForSeconds(1); Shot("lobby"); yield return new WaitForSeconds(.5f); net.StartMatch(); }
+                else { float w = Time.unscaledTime + 2 + plane; while (net.InMatch || Time.unscaledTime < w) { if (MatchManager.I.State == MatchState.Playing) break; yield return null; } Shot("before_ready"); yield return new WaitForSeconds(.3f); net.SetReady(true); yield return new WaitForSeconds(.4f); Debug.Log($"NET ready={net.Ready}"); Shot("ready"); }
                 while (!(MatchManager.I && MatchManager.I.State == MatchState.Playing)) yield return null;
                 yield return null;
                 mm = MatchManager.I;

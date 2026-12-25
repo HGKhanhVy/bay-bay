@@ -20,7 +20,7 @@ Mở `Assets/_Game/Scenes/Arena.unity`, bấm Play.
 Hết 5 phút thì so máu căn cứ, rồi so số lần hạ. Bắn vỡ thùng tiếp tế để hồi máu, bay vào mây để ẩn mình.
 
 ## Chơi chung
-Một người bấm **TẠO PHÒNG** và gửi mã 4 số, người khác nhập mã rồi bấm **VÀO** (hoặc mở link web có đuôi `?phong=1234`). Tối đa 6 người, chỗ trống do bot bay. Chủ phòng thoát thì phòng đóng.
+Một người bấm **TẠO PHÒNG** và gửi mã 4 số, người khác nhập mã rồi bấm **VÀO** (hoặc mở link web có đuôi `?phong=1234`). Tối đa 6 người, chỗ trống do bot bay. Khách chọn máy bay xong thì bấm **SẴN SÀNG**; mọi khách sẵn sàng rồi chủ phòng mới bấm **BẮT ĐẦU** được. Chủ phòng thoát thì phòng đóng.
 
 - `Scripts/Net/RoomService.cs`: đổi mã 4 số thành kết nối (Unity Lobby + Relay). Project phải được liên kết Unity Cloud: Edit > Project Settings > Services.
 - `Scripts/Net/NetLink.cs`: gửi nhận gói tin (Unity Transport).

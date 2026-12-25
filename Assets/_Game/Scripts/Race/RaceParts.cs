@@ -84,8 +84,9 @@ namespace BayBay
         public void SetMode(GameMode m)
         {
             if (Joined && (!IsHost || InMatch)) return;
+            if (MatchManager.Mode == m) return;
             MatchManager.Mode = m; Revision++;
-            if (IsHost) SendRoom();
+            if (IsHost) { ClearReady(); SendRoom(); } // đổi chế độ thì mọi người xác nhận lại
         }
 
         public void SendAct(RaceAct a) { if (Online) { if (IsHost) link.Broadcast(Pack(Msg.RaceAct, a.Write), true); else link.Send(0, Pack(Msg.RaceAct, a.Write), true); } }

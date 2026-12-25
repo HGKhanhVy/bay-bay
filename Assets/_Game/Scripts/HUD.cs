@@ -34,8 +34,8 @@ namespace BayBay
         Text lockText;
         RectTransform solo, lobby;
         InputField codeInput;
-        GameObject startBtn, statusBox, dragHint, lockHint;
-        Text lobbyCode, waitText, netStatus;
+        GameObject startBtn, readyBtn, statusBox, dragHint, lockHint;
+        Text lobbyCode, netStatus;
         readonly Image[] seatRows = new Image[6];
         readonly Text[] seatNames = new Text[6], seatPlanes = new Text[6];
         int seen = -1;
@@ -194,15 +194,15 @@ namespace BayBay
                 if (i % 3 == 0) Txt(box, Top, new Vector2(0, y + 40), new Vector2(430, 32), i == 0 ? "Đội Xanh" : "Đội Đỏ", 24, GameConfig.TeamColor(team), TextAnchor.MiddleLeft, true);
                 var row = seatRows[i] = Img(box, Top, new Vector2(0, y), new Vector2(440, 48), Color.clear);
                 seatNames[i] = Txt(row.transform, new Vector2(0, .5f), new Vector2(12, 0), new Vector2(270, 44), "", 25, Color.white, TextAnchor.MiddleLeft);
-                seatPlanes[i] = Txt(row.transform, new Vector2(1, .5f), new Vector2(-12, 0), new Vector2(150, 44), "", 22, Dim, TextAnchor.MiddleRight);
+                seatPlanes[i] = Txt(row.transform, new Vector2(1, .5f), new Vector2(-12, 0), new Vector2(170, 46), "", 18, Dim, TextAnchor.MiddleRight);
             }
             Txt(box, Bottom, new Vector2(0, 10), new Vector2(440, 60), "Gửi mã này cho bạn bè. Chỗ trống sẽ do bot bay.", 21, Dim);
             startBtn = Btn(lobby, Bottom, new Vector2(-330, 34), new Vector2(380, 80), "BẮT ĐẦU", orange, () => NetGame.I.StartMatch()).gameObject;
-            waitText = Txt(lobby, Bottom, new Vector2(-330, 34), new Vector2(420, 80), "Chờ chủ phòng bắt đầu...", 28, Color.white, TextAnchor.MiddleCenter, true);
+            readyBtn = Btn(lobby, Bottom, new Vector2(-330, 34), new Vector2(380, 80), "SẴN SÀNG", orange, () => NetGame.I.SetReady(!NetGame.I.Ready)).gameObject;
             Btn(lobby, Bottom, new Vector2(20, 34), new Vector2(260, 80), "Đổi đội", blue, () => NetGame.I.Swap());
             Btn(lobby, Bottom, new Vector2(320, 34), new Vector2(280, 80), "Rời phòng", grey, () => NetGame.I.Leave());
             statusBox = Img(menu, Bottom, new Vector2(0, 302), new Vector2(1000, 52), Panel).gameObject;
-            dragHint = Txt(menu, Bottom, new Vector2(0, 310), new Vector2(500, 36), "Kéo chuột để xoay máy bay", 22, Color.white).gameObject;
+            dragHint = Txt(menu, Bottom, new Vector2(0, 310), new Vector2(760, 36), "Kéo chuột để xoay máy bay", 22, Color.white).gameObject;
             netStatus = Txt(statusBox.transform, Mid, Vector2.zero, new Vector2(980, 48), "", 28, Gold, TextAnchor.MiddleCenter, true);
             BuildModeTabs();
             seen = -1;
@@ -249,15 +249,23 @@ namespace BayBay
             seen = net.Revision; ShowMode();
             netStatus.text = net.Status; statusBox.SetActive(net.Status != ""); dragHint.SetActive(net.Status == "");
             solo.gameObject.SetActive(!net.Joined); lobby.gameObject.SetActive(net.Joined);
+            var hint = dragHint.GetComponent<Text>(); hint.text = "Kéo chuột để xoay máy bay";
             if (!net.Joined) return;
             lobbyCode.text = net.Code;
-            startBtn.SetActive(NetGame.IsHost); waitText.gameObject.SetActive(!NetGame.IsHost);
+            // Chủ phòng chỉ bấm được khi mọi khách đã sẵn sàng.
+            startBtn.SetActive(NetGame.IsHost); readyBtn.SetActive(!NetGame.IsHost);
+            Color orange = new(.95f, .5f, .08f), green = new(.13f, .6f, .3f), grey = new(.3f, .35f, .45f);
+            void Look(GameObject b, bool on, Color c, string s) { b.GetComponent<Button>().interactable = on; b.GetComponent<Image>().color = c; b.GetComponentInChildren<Text>().text = s; }
+            Look(startBtn, net.AllReady, net.AllReady ? orange : grey, net.AllReady ? "BẮT ĐẦU" : $"SẴN SÀNG {net.ReadyGuests}/{net.Guests}");
+            Look(readyBtn, !net.InMatch, net.InMatch ? grey : net.Ready ? green : orange, net.Ready ? "ĐÃ SẴN SÀNG" : "SẴN SÀNG");
+            hint.text = NetGame.IsHost ? net.AllReady ? net.Guests > 0 ? "Mọi người đã sẵn sàng, bấm BẮT ĐẦU" : "Gửi mã phòng cho bạn bè, hoặc bắt đầu với bot" : "Chờ mọi người bấm sẵn sàng..."
+                : net.InMatch ? "Chờ chủ phòng quay lại phòng..." : net.Ready ? "Chờ chủ phòng bắt đầu..." : "Chọn máy bay xong thì bấm SẴN SÀNG";
             for (int i = 0; i < 6; i++)
             {
                 var s = net.Room[i]; bool me = i == net.MySeat;
                 seatRows[i].color = me ? new Color(.45f, .36f, .95f, .8f) : new Color(1, 1, 1, .06f);
                 seatNames[i].text = s.Human ? s.name + (s.peer == 0 ? "  (chủ)" : "") : "Trống"; seatNames[i].color = s.Human ? Color.white : Dim;
-                seatPlanes[i].text = s.Human ? mm.config.planes[s.plane].title : "bot";
+                seatPlanes[i].text = !s.Human ? "bot" : mm.config.planes[s.plane].title + (s.peer == 0 ? "" : s.ready ? "\n<color=#59FF8C>Sẵn sàng</color>" : "\n<color=#FFC740>Chưa sẵn sàng</color>");
             }
         }
 
