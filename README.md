@@ -37,7 +37,7 @@ Arena dài 960 m theo trục X và rộng 320 m theo trục Z. Hai căn cứ cá
 
 Thời gian trong bảng là thời gian hồi chiêu. Phantom X có thể quét máy bay đang ẩn trong hình nón phía trước. Seraph ưu tiên đồng đội còn ít phần trăm máu nhất mỗi nhịp, tự hồi nếu không có đồng đội bị thương trong tầm. Inferno thu cánh khi tăng tốc, bung hết cánh và mở khoang bụng khi dùng Tận thế.
 
-Chơi mạng cần tất cả người chơi dùng cùng bản Arena 960 m (giao thức 24) để đồng bộ vị trí thùng tiếp tế và bộ sửa chữa.
+Chơi mạng cần tất cả người chơi dùng cùng bản Arena 960 m và kỹ năng khi đua (giao thức 25).
 
 ## Chơi chung
 Một người bấm **TẠO PHÒNG** và gửi mã 4 số, người khác nhập mã rồi bấm **VÀO** (hoặc mở link web có đuôi `?phong=1234`). Tối đa 6 người, chỗ trống do bot bay. Khách chọn máy bay xong thì bấm **SẴN SÀNG**; mọi khách sẵn sàng rồi chủ phòng mới bấm **BẮT ĐẦU** được. Chủ phòng thoát thì phòng đóng.
@@ -57,7 +57,8 @@ Chọn **ĐUA TỐC ĐỘ** hoặc **ĐUA ĐẠO CỤ** ở đầu màn chọn m
 | A D | bẻ lái |
 | Shift hoặc K + hướng | drift, nạp N2O (đua tốc độ) |
 | Space | xả N2O, hoặc dùng đạo cụ |
-| Q | đổi chỗ hai đạo cụ |
+| Q / E | hai kỹ năng riêng của máy bay (tác dụng khi đua ở `Scripts/Race/RaceSkills.cs`) |
+| F | đổi chỗ hai đạo cụ |
 | R | quay về giữa đường |
 
 Code nằm trong `Scripts/Race`: `RaceTrack` (hình dạng đường), `Racer` (cách bay, chỉ số), `RaceManager` (luật, đạo cụ, bot), `RaceHUD`, `RaceParts` (chỗ nối với game chính). Mỗi máy tự quyết định máy bay của mình có trúng đòn hay không. Kiểm thử: thêm `-mode 1` hoặc `-mode 2`.

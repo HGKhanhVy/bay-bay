@@ -20,6 +20,10 @@ namespace BayBay
         // --- Điều khiển ---
         public float steer;            // [-1, 1]
         public bool gas, gasDown, brake, drift, use, swap, reset;
+        public readonly bool[] skill = new bool[2];
+        /// Lúc kỹ năng dùng lại được, tính bằng Time.time.
+        public readonly float[] readyAt = new float[2];
+        public float CooldownLeft(int i) => Mathf.Max(0, readyAt[i] - Now);
 
         // --- Đường bay ---
         public float total, lat;       // quãng đường tính từ vạch xuất phát (âm là còn ở vạch chờ), độ lệch phải
@@ -32,7 +36,7 @@ namespace BayBay
         // --- Tăng tốc và đạo cụ ---
         public float gauge; public int nitros;
         public readonly RaceItem[] items = new RaceItem[2];
-        float nitroUntil, miniUntil, miniWindow, padUntil, startUntil, shieldUntil, spinUntil, ufoUntil, magnetUntil, dragUntil, inkUntil, safeUntil, scrapeAt, wrongFor;
+        float nitroUntil, miniUntil, miniWindow, padUntil, startUntil, shieldUntil, spinUntil, ufoUntil, magnetUntil, dragUntil, inkUntil, safeUntil, cloakUntil, skillSafeUntil, scrapeAt, wrongFor;
         float spinAngle, hop;
 
         // --- Kết quả ---
@@ -51,6 +55,7 @@ namespace BayBay
         public bool Ufo => Now < ufoUntil;
         public bool Inked => Now < inkUntil;
         public bool Magnet => Now < magnetUntil;
+        public bool Cloaked => Now < cloakUntil;
         public bool Boosted => Nitro || Mini || OnPad || Magnet;
         public bool MiniReady => !Drifting && Now < miniWindow;
         public bool WrongWay => wrongFor > .8f;
@@ -86,7 +91,7 @@ namespace BayBay
             else { spinAngle = Mathf.MoveTowards(Mathf.Repeat(spinAngle, 360), spinAngle % 360 > 180 ? 360 : 0, 700 * dt); if (spinAngle >= 360) spinAngle = 0; hop = Mathf.Lerp(hop, 0, 1 - Mathf.Exp(-5 * dt)); }
             camYaw = Mathf.LerpAngle(move, heading, .35f);
             Sync();
-            gasDown = use = swap = reset = false;
+            gasDown = use = swap = reset = skill[0] = skill[1] = false;
         }
 
         void Fly(float dt)
@@ -119,6 +124,7 @@ namespace BayBay
             speed = Mathf.MoveTowards(speed, want, accel * dt);
 
             if (control && use) RaceManager.I.Use(this);
+            for (int i = 0; i < 2; i++) if (control && skill[i]) RaceManager.I.UseSkill(this, i);
             if (swap && items[1] != RaceItem.None) (items[0], items[1]) = (items[1], items[0]);
             if (reset) { heading = move = Track.Yaw(total); lat = 0; speed = Mathf.Min(speed, 20); EndDrift(); miniWindow = 0; }
 
@@ -144,6 +150,7 @@ namespace BayBay
         float Limit()
         {
             float k = Nitro ? 1.38f : Magnet ? 1.3f : OnPad ? 1.26f : Mini ? 1.2f : 1;
+            if (Cloaked) k *= 1.06f;
             if (Ufo) k *= .5f;
             if (Now < dragUntil) k *= .8f;
             return top * k * RaceManager.I.Pace(this);
@@ -204,6 +211,25 @@ namespace BayBay
         public void StartBoost() { startUntil = Now + 1.3f; speed = top * .75f; RaceManager.I.Boosted(this, true); }
         public void StartShield() => shieldUntil = Now + 3;
         public void StartMagnet() => magnetUntil = Now + 2.2f;
+        // Kỹ năng riêng của máy bay
+        public void StartMini(float time) { miniUntil = Mathf.Max(miniUntil, Now + time); speed += 6; RaceManager.I.Boosted(this, false); }
+        public void StartCloak(float time) => cloakUntil = Now + time;
+        public void Guard(float time) => shieldUntil = Mathf.Max(shieldUntil, Now + time);
+        public void Dodge(float time) => safeUntil = Mathf.Max(safeUntil, Now + time);
+        public void Cleanse() => dragUntil = ufoUntil = inkUntil = 0;
+        /// Bị nhiễu: mất tàng hình, tắt tăng tốc và bay chậm lại. Trả về false nếu đỡ được.
+        public bool Jam(float time)
+        {
+            if (Shielded || Now < safeUntil || Now < skillSafeUntil) return false;
+            cloakUntil = nitroUntil = miniUntil = startUntil = 0; dragUntil = Now + time; skillSafeUntil = Now + SkillRest; return true;
+        }
+        /// Trúng kỹ năng của đối thủ. Sau đó được miễn kỹ năng một lúc để không bị đánh dồn.
+        public bool SkillSpin(float time)
+        {
+            if (Now < skillSafeUntil || !Spin(time)) return false;
+            cloakUntil = 0; skillSafeUntil = Now + time + SkillRest; return true;
+        }
+        const float SkillRest = 6;
         public void Drag() => dragUntil = Now + 2.2f;
         public void Ink() => inkUntil = Now + 5;
         public void Abduct() => ufoUntil = Now + 5;
@@ -230,7 +256,7 @@ namespace BayBay
         public void Write(BinaryWriter w)
         {
             w.Write(total); w.Half(lat); w.Half(heading); w.Half(move); w.Half(speed); w.Half(yawRate); w.Write(finish);
-            int f = (Drifting ? 1 : 0) | (Nitro ? 2 : 0) | (Mini ? 4 : 0) | (OnPad ? 8 : 0) | (Shielded ? 16 : 0) | (Spinning ? 32 : 0) | (Ufo ? 64 : 0) | (Inked ? 128 : 0) | (Magnet ? 256 : 0);
+            int f = (Drifting ? 1 : 0) | (Nitro ? 2 : 0) | (Mini ? 4 : 0) | (OnPad ? 8 : 0) | (Shielded ? 16 : 0) | (Spinning ? 32 : 0) | (Ufo ? 64 : 0) | (Inked ? 128 : 0) | (Magnet ? 256 : 0) | (Cloaked ? 512 : 0);
             w.Write((ushort)f);
         }
 
@@ -242,7 +268,7 @@ namespace BayBay
             speed = Mathf.Clamp(v, 0, 200); yawRate = Mathf.Clamp(y, -200, 200); if (fin > 0) finish = fin;
             Drifting = (f & 1) != 0;
             float Hold(int bit) => (f & bit) != 0 ? Now + .3f : 0;
-            nitroUntil = Hold(2); miniUntil = Hold(4); padUntil = Hold(8); shieldUntil = Hold(16); spinUntil = Hold(32); ufoUntil = Hold(64); inkUntil = Hold(128); magnetUntil = Hold(256);
+            nitroUntil = Hold(2); miniUntil = Hold(4); padUntil = Hold(8); shieldUntil = Hold(16); spinUntil = Hold(32); ufoUntil = Hold(64); inkUntil = Hold(128); magnetUntil = Hold(256); cloakUntil = Hold(512);
             if (!netSeen) { netSeen = true; total = netTotal; lat = netLat; heading = h; move = m; }
         }
 

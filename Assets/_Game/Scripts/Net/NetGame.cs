@@ -27,7 +27,7 @@ namespace BayBay
         public static bool IsClient => Online && (I.Rejoining || !I.link.isHost);
         public static bool IsHost => Online && !I.Rejoining && I.link.isHost;
 
-        const byte Version = 24; // Arena 960 m có thứ tự thùng và bộ sửa chữa khác bản 640 m.
+        const byte Version = 25; // Arena 960 m (đổi thứ tự thùng/bộ sửa chữa) + kỹ năng riêng khi đua.
         const int Seats = 6;
         const float SendEvery = 1 / 20f;
         enum Msg : byte { Hello, Refuse, Room, Pick, Swap, Start, World, Me, Skill, Kill, Pop, Bump, End, Feed, RaceWorld, RaceMe, RaceAct, RaceEnd, Ready, Back }

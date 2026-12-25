@@ -9,7 +9,7 @@ namespace BayBay
 {
     /// Luật đua: đếm ngược, thứ hạng, đạo cụ, về đích. Cảnh và sáu tay đua được tạo lúc bắt đầu.
     [DefaultExecutionOrder(-50)]
-    public class RaceManager : MonoBehaviour
+    public partial class RaceManager : MonoBehaviour
     {
         public static RaceManager I;
         public const int Laps = 2, SceneryLayer = 10;
@@ -30,7 +30,7 @@ namespace BayBay
 
         class Box { public Transform t; public float s, lat, back; }
         class Peel { public Transform t; public int id, owner; public float s, lat, born; }
-        class Shot { public Transform t; public Racer from, to; public float s, lat, age, time; }
+        class Shot { public Transform t; public Racer from, to; public float s, lat, age, time, spin = 1.2f; public bool skill; }
         readonly List<Box> boxes = new();
         readonly List<Peel> peels = new();
         readonly List<Shot> shots = new();
@@ -77,7 +77,7 @@ namespace BayBay
             }
             if (Clock > 0)
                 for (int i = 0; i < Racers.Count; i++) for (int j = 0; j < Racers.Count; j++)
-                    if (i != j && Racers[i].local) Racers[i].Bump(Racers[j], dt);
+                    if (i != j && Racers[i].local && !Racers[i].Cloaked && !Racers[j].Cloaked) Racers[i].Bump(Racers[j], dt);
             Rank();
             for (int i = later.Count - 1; i >= 0; i--) if (Time.time >= later[i].at) { var l = later[i]; later.RemoveAt(i); l.act(); }
             UpdateItems(dt);
@@ -192,7 +192,7 @@ namespace BayBay
             switch (it)
             {
                 case RaceItem.Missile: case RaceItem.Magnet:
-                    var t = ahead.FirstOrDefault(); if (t == null || t.total - r.total > 420) { Tell(r, "Chưa có đối thủ ở gần phía trước"); return; }
+                    var t = ahead.FirstOrDefault(o => !o.Cloaked); if (t == null || t.total - r.total > 420) { Tell(r, "Chưa có đối thủ ở gần phía trước"); return; }
                     mask = 1 << t.slot; break;
                 case RaceItem.Ink: case RaceItem.Lightning:
                     if (ahead.Length == 0) { Tell(r, "Không có đối thủ phía trước"); return; }
@@ -212,7 +212,9 @@ namespace BayBay
         public void Do(RaceAct a)
         {
             if (a.item == RaceAct.TakePeel) { RemovePeel(a.id); return; }
-            if (a.from >= Racers.Count || a.item >= Info.Length) return;
+            if (a.from >= Racers.Count) return;
+            if (a.item >= RaceAct.Skill && a.item < RaceAct.TakePeel) { DoSkill(a); return; }
+            if (a.item >= Info.Length) return;
             var r = Racers[a.from]; var it = (RaceItem)a.item; var hit = Racers.Where(o => (a.mask >> o.slot & 1) != 0).ToArray();
             if (it is RaceItem.Missile or RaceItem.Ink or RaceItem.Lightning or RaceItem.Ufo or RaceItem.Magnet)
                 HUD.I.Feed($"{r.plane.DisplayName}  dùng  {Info[a.item].name}", GameConfig.TeamColor(r.plane.team));
@@ -297,7 +299,8 @@ namespace BayBay
                 var d = p - m.t.position; if (m.age > dt * 2 && d.sqrMagnitude > .001f) m.t.rotation = Quaternion.LookRotation(d); m.t.position = p;
                 Fx.Smoke(p, new Color(.9f, .85f, .9f, .5f), 1, .5f);
                 if (k < 1) continue;
-                Fx.Explosion(p, 1.6f); Strike(m.to, 1.2f); Destroy(m.t.gameObject); shots.RemoveAt(i);
+                Fx.Explosion(p, m.skill ? 1.2f : 1.6f);
+                if (m.to.Cloaked && m.to.local) Tell(m.to, "Tàng hình: tên lửa mất dấu"); else if (m.skill) Hurt(m.to, m.spin); else Strike(m.to, m.spin); Destroy(m.t.gameObject); shots.RemoveAt(i);
             }
         }
         /// Vỏ chuối gần nhất phía trước, để bot né.
@@ -346,7 +349,7 @@ namespace BayBay
     /// Một lần dùng đạo cụ, gửi cho mọi máy trong phòng.
     public struct RaceAct
     {
-        public const byte TakePeel = 200;
+        public const byte TakePeel = 200, Skill = 100;
         public byte from, item, mask; public int id; public float s, lat;
         public void Write(BinaryWriter w) { w.Write(from); w.Write(item); w.Write(mask); w.Write(id); w.Write(s); w.Write(lat); }
         public static RaceAct Read(BinaryReader r)
@@ -359,7 +362,7 @@ namespace BayBay
     /// Tay đua máy: nhìn trước khúc cua, drift, xả N2O ở đoạn thẳng, dùng đạo cụ sau vài giây.
     public class RaceBot
     {
-        readonly Racer r; public readonly float skill; readonly float lane; float useAt = -1, wobble, tapAt = -1; bool started;
+        readonly Racer r; public readonly float skill; readonly float lane; float useAt = -1, skillAt, wobble, tapAt = -1; bool started;
         public RaceBot(Racer r) { this.r = r; var rnd = new System.Random(r.slot * 71 + r.plane.data.name.Length * 13 + Environment.TickCount); skill = Mathf.Lerp(.95f, 1, (float)rnd.NextDouble()); lane = Mathf.Lerp(-11, 11, (float)rnd.NextDouble()); wobble = (float)rnd.NextDouble() * 9; }
 
         public void Think(float dt)
@@ -381,6 +384,9 @@ namespace BayBay
             if (r.Inked) r.steer = Mathf.Clamp(r.steer + Mathf.Sin(Time.time * 5 + wobble) * .5f, -1, 1);
             if (r.MiniReady && tapAt < 0) tapAt = Time.time + (Random.value < .7f ? .15f : 9);
             if (!r.MiniReady) tapAt = -1; else if (Time.time > tapAt) { r.gasDown = true; tapAt = Time.time + 9; }
+
+            for (int i = 0; i < 2; i++) r.skill[i] = false;
+            if (Time.time > skillAt && !r.Finished && rm.Clock > 0) { skillAt = Time.time + Random.Range(.5f, 1.3f); int i = Random.Range(0, 2); if (Random.value < .5f && rm.WantsSkill(r, i)) r.skill[i] = true; }
 
             bool has = RaceManager.Items ? r.items[0] != RaceItem.None : r.nitros > 0;
             if (!has || r.Finished) { useAt = -1; return; }

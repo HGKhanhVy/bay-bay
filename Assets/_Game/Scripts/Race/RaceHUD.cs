@@ -15,10 +15,10 @@ namespace BayBay
             "Drift qua cua để nạp N2O, xả ở đoạn thẳng, về đích đầu tiên",
             "Bay qua hộp quà lấy đạo cụ, phá đối thủ và về đích đầu tiên",
         };
-        const string RaceKeys = "<b>W</b>   ga\n<b>A D</b>   bẻ lái\n<b>Shift</b> / <b>K</b> / chuột phải   drift\n<b>S</b>   phanh  (dùng phím mũi tên cũng được)\n<b>R</b>   quay về giữa đường\n<b>Esc</b>   tạm dừng\n";
+        const string RaceKeys = "<b>W</b>   ga\n<b>A D</b>   bẻ lái\n<b>Shift</b> / <b>K</b> / chuột phải   drift\n<b>S</b>   phanh\n<b>R</b>   quay về giữa đường\n<b>Q</b> / <b>E</b>   kỹ năng của máy bay\n<b>Esc</b>   tạm dừng\n";
         static string HelpFor(GameMode m) => "<size=30><b>Điều khiển</b></size>\n\n" + (m == GameMode.RaceSpeed
             ? RaceKeys + "<b>Space</b>   xả N2O (tối đa 2 bình)\n\nThả drift rồi nhấn lại <b>W</b> để phụt thêm một nhịp. Nhấn <b>W</b> đúng lúc \"BAY!\" để xuất phát nhanh."
-            : RaceKeys + "<b>Space</b>   dùng đạo cụ\n<b>Q</b>   đổi chỗ hai đạo cụ\n\nThả drift rồi nhấn lại <b>W</b> để phụt thêm một nhịp.");
+            : RaceKeys + "<b>Space</b>   dùng đạo cụ\n<b>F</b>   đổi chỗ hai đạo cụ\n\nThả drift rồi nhấn lại <b>W</b> để phụt thêm một nhịp.");
 
         readonly Image[] modeTabs = new Image[3];
         Text modeNote, helpText; string battleHelp; int modeSeen = -1;
@@ -46,7 +46,14 @@ namespace BayBay
             return $"Tốc độ     <b>{Bar(top)}</b>\nBẻ lái       <b>{Bar(turn)}</b>\nNạp N2O  <b>{Bar(charge)}</b>";
         }
 
+        static string RaceSkillNotes(PlaneData p)
+        {
+            string One(string key, SkillData s) { var (cd, note) = RaceManager.SkillInfo[s.id]; return $"<color=#FFC740><b>[{key}] {s.title}</b></color>  ({cd}s)\n{note}"; }
+            return One("Q", p.skill1) + "\n\n" + One("E", p.skill2);
+        }
+
         // ---------------- HUD lúc đua ----------------
+        readonly Image[] raceSkillFill = new Image[2]; readonly Text[] raceSkillKey = new Text[2];
         RectTransform race; Text rankText, lapText, clockText, speedText, bigText, toastText, tipText, closeText;
         Image gaugeFill, inkPane, nitroGlow; readonly Image[] slots = new Image[2], slotIcons = new Image[2]; Text slotName;
         readonly Text[] orderRows = new Text[6]; readonly Image[] orderBack = new Image[6];
@@ -80,7 +87,7 @@ namespace BayBay
                     float sz = i == 0 ? 116 : 84; slots[i] = Img(game, Vector2.zero, new Vector2(i == 0 ? 40 : 168, 40), Vector2.one * sz, Panel);
                     slotIcons[i] = Img(slots[i].transform, Mid, Vector2.zero, Vector2.one * (sz - 18), Color.white); slotIcons[i].type = Image.Type.Simple; slotIcons[i].preserveAspect = true;
                 }
-                slotName = Txt(game, Vector2.zero, new Vector2(42, 164), new Vector2(560, 40), "", 26, Color.white, TextAnchor.MiddleLeft, true);
+                slotName = Txt(game, Vector2.zero, new Vector2(42, 170), new Vector2(800, 40), "", 26, Color.white, TextAnchor.MiddleLeft, true);
             }
             else
             {
@@ -91,6 +98,12 @@ namespace BayBay
                     slots[i] = Img(game, Bottom, new Vector2(230 + i * 74, 28), Vector2.one * 66, Panel);
                     slotIcons[i] = Img(slots[i].transform, Mid, Vector2.zero, Vector2.one * 56, Color.white); slotIcons[i].type = Image.Type.Simple; slotIcons[i].sprite = RaceManager.Icon(RaceItem.N2O);
                 }
+            }
+            for (int i = 0; i < 2; i++)
+            {
+                float x = RaceManager.Items ? 280 : 40, y = 104 - i * 64;
+                raceSkillFill[i] = SlantBar(game, Vector2.zero, new Vector2(x, y), new Vector2(270, 54), new Color(.38f, .3f, .85f), new Color(.5f, .4f, 1));
+                raceSkillKey[i] = Txt(game, Vector2.zero, new Vector2(x + 22, y + 5), new Vector2(240, 44), "", 25, Color.white, TextAnchor.MiddleLeft, true);
             }
             bigText = Txt(game, Mid, new Vector2(0, 190), new Vector2(1200, 220), "", 170, Gold, TextAnchor.MiddleCenter, true);
             toastText = Txt(game, Mid, new Vector2(0, 290), new Vector2(1200, 60), "", 36, Color.white, TextAnchor.MiddleCenter, true);
@@ -147,19 +160,26 @@ namespace BayBay
                 for (int i = 0; i < 2; i++) { slotIcons[i].enabled = i < me.nitros; slots[i].color = i < me.nitros && Time.time % .6f < .3f && !me.Nitro ? new Color(.95f, .5f, .08f) : Panel; }
             }
 
+            for (int i = 0; i < 2; i++)
+            {
+                var s = me.plane.Skill(i); float wait = rm.SkillWait(me, i), full = RaceManager.SkillInfo[s.id].cooldown;
+                SetBar(raceSkillFill[i], me.CooldownLeft(i) > 0 ? 1 - wait / full : wait > 0 ? 0 : 1);
+                raceSkillKey[i].text = $"<color=#FFC740>{(wait > 0 ? Mathf.CeilToInt(wait).ToString() : i == 0 ? "Q" : "E")}</color>   {s.title}"; raceSkillKey[i].color = wait > 0 ? new Color(1, 1, 1, .55f) : Color.white;
+            }
+
             float c = rm.Clock; int n = Mathf.CeilToInt(-c);
             bigText.text = me.Finished ? $"HẠNG {me.rank}" : c < 0 ? (n <= 3 ? n.ToString() : "") : c < .9f ? "BAY!" : me.WrongWay ? "SAI CHIỀU" : "";
             bigText.fontSize = me.Finished || me.WrongWay ? 110 : 170;
             toastText.text = Time.time < toastUntil ? toastText.text : "";
-            tipText.text = !playing || me.Finished ? "" : c < 0 ? "W ga    A D bẻ lái    Shift, K hoặc chuột phải drift    Space " + (RaceManager.Items ? "đạo cụ" : "N2O") + "\nNhấn W đúng lúc \"BAY!\" để xuất phát nhanh"
-                : me.Spinning ? "TRÚNG ĐÒN!" : me.MiniReady ? "<color=#FFC740>Nhấn W!</color>" : me.Ufo ? "BỊ UFO KÉO" : !RaceManager.Items && me.nitros > 0 && !me.Nitro && c < 60 ? "Nhấn Space để xả N2O" : "";
+            tipText.text = !playing || me.Finished ? "" : c < 0 ? "W ga    A D bẻ lái    Shift, K hoặc chuột phải drift    Space " + (RaceManager.Items ? "đạo cụ" : "N2O") + "    Q E kỹ năng" + "\nNhấn W đúng lúc \"BAY!\" để xuất phát nhanh"
+                : me.Spinning ? "TRÚNG ĐÒN!" : me.MiniReady ? "<color=#FFC740>Nhấn W!</color>" : me.Ufo ? "BỊ UFO KÉO" : me.Cloaked ? "ĐANG TÀNG HÌNH" : !RaceManager.Items && me.nitros > 0 && !me.Nitro && c < 60 ? "Nhấn Space để xả N2O" : "";
             lockHint.SetActive(MouseLock.Supported && playing && !mm.MenuOpen && !MouseLock.Locked);
             closeText.text = NetGame.I.Rejoining ? "Mất kết nối, đang nối lại..." : rm.CloseAt > 0 && playing ? $"Kết thúc sau {Mathf.CeilToInt(Mathf.Max(0, rm.CloseAt - c))}" : "";
             inkA = Mathf.MoveTowards(inkA, me.Inked ? 1 : 0, Time.deltaTime * (me.Inked ? 6 : 1)); if (inkPane.gameObject.activeSelf != inkA > 0) inkPane.gameObject.SetActive(inkA > 0);
             if (inkA > 0) foreach (Transform t in inkPane.transform) t.GetComponent<Image>().color = new Color(.03f, .01f, .06f, inkA * .93f);
 
-            foreach (var (r, tag) in tags) tag.gameObject.SetActive(Vector3.Distance(r.Pos, Camera.main.transform.position) < 260 && Place(tag, r.Pos + Vector3.up * 5));
-            foreach (var (r, dot) in raceDots) dot.anchoredPosition = OnMap(r.Pos);
+            foreach (var (r, tag) in tags) tag.gameObject.SetActive(!rm.HiddenFromMe(r) && Vector3.Distance(r.Pos, Camera.main.transform.position) < 260 && Place(tag, r.Pos + Vector3.up * 5));
+            foreach (var (r, dot) in raceDots) { dot.anchoredPosition = OnMap(r.Pos); dot.gameObject.SetActive(!rm.HiddenFromMe(r)); }
             FeedFrame(-30);
             pause.gameObject.SetActive(mm.State == MatchState.Paused || mm.MenuOpen);
         }

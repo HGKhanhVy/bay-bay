@@ -217,7 +217,7 @@ namespace BayBay
             var p = mm.config.planes[i]; bool racing = MatchManager.Mode != GameMode.Battle;
             title.text = p.title; role.text = p.role; desc.text = p.description;
             stats.text = $"Máu  <b>{p.maxHp}</b>        Tốc độ  <b>{p.speed}</b>\nLinh hoạt  <b>{p.turn}</b>        Tầm bắn  <b>{p.range}</b>\nSát thương  <b>{p.damage}</b>  mỗi {p.fireInterval:0.##}s";
-            if (racing) { stats.text = RaceStats(p); skills.text = "Khi đua, súng và kỹ năng không chiến được tắt."; return; }
+            if (racing) { stats.text = RaceStats(p); skills.text = RaceSkillNotes(p); return; }
             skills.text = $"<color=#FFC740><b>[Q] {p.skill1.title}</b></color>  ({p.skill1.cooldown}s)\n{p.skill1.description}\n\n<color=#FFC740><b>[E] {p.skill2.title}</b></color>  ({p.skill2.cooldown}s)\n{p.skill2.description}";
         }
 
