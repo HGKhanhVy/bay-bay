@@ -261,5 +261,7 @@ namespace BayBay
 
         /// Người chơi rời phòng: máy chủ lái tiếp.
         public void TakeOver() { local = bot = true; }
+        /// Người chơi quay lại: theo gói tin của họ như trước.
+        public void GiveBack() { local = bot = false; finish = 0; steer = 0; netSeen = false; netAt = -9; }
     }
 }

@@ -30,6 +30,6 @@ Material:
     - _Spec: 0
     m_Colors:
     - _BaseColor: {r: 0, g: 0, b: 0, a: 1}
-    - _Emission: {r: 0.74247536, g: 2, b: 1.6296931, a: 2}
+    - _Emission: {r: 0.74247557, g: 2, b: 1.6296934, a: 2}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

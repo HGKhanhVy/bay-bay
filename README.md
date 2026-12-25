@@ -37,10 +37,10 @@ Arena dài 960 m theo trục X và rộng 320 m theo trục Z. Hai căn cứ cá
 
 Thời gian trong bảng là thời gian hồi chiêu. Phantom X có thể quét máy bay đang ẩn trong hình nón phía trước. Seraph ưu tiên đồng đội còn ít phần trăm máu nhất mỗi nhịp, tự hồi nếu không có đồng đội bị thương trong tầm. Inferno thu cánh khi tăng tốc, bung hết cánh và mở khoang bụng khi dùng Tận thế.
 
-Chơi mạng cần tất cả người chơi dùng giao thức 3 để cùng bố cục Arena và thứ tự thùng tiếp tế. Trạng thái phát hiện mục tiêu được đồng bộ cùng máu, khiên, làm chậm và tàng hình.
+Chơi mạng cần tất cả người chơi dùng cùng bản Arena 960 m (giao thức 24) để đồng bộ vị trí thùng tiếp tế và bộ sửa chữa.
 
 ## Chơi chung
-Một người bấm **TẠO PHÒNG** và gửi mã 4 số, người khác nhập mã rồi bấm **VÀO** (hoặc mở link web có đuôi `?phong=1234`). Tối đa 6 người, chỗ trống do bot bay. Chủ phòng thoát thì phòng đóng.
+Một người bấm **TẠO PHÒNG** và gửi mã 4 số, người khác nhập mã rồi bấm **VÀO** (hoặc mở link web có đuôi `?phong=1234`). Tối đa 6 người, chỗ trống do bot bay. Khách chọn máy bay xong thì bấm **SẴN SÀNG**; mọi khách sẵn sàng rồi chủ phòng mới bấm **BẮT ĐẦU** được. Chủ phòng thoát thì phòng đóng.
 
 - `Scripts/Net/RoomService.cs`: đổi mã 4 số thành kết nối (Unity Lobby + Relay). Project phải được liên kết Unity Cloud: Edit > Project Settings > Services.
 - `Scripts/Net/NetLink.cs`: gửi nhận gói tin (Unity Transport).
@@ -70,7 +70,7 @@ Code nằm trong `Scripts/Race`: `RaceTrack` (hình dạng đường), `Racer` (
 - Cảm giác camera: component `CameraRig` trên Main Camera.
 - Model, lệnh chạy ghi ở đầu mỗi file trong `BlenderSource`:
   - `build_fleet.py`: 8 máy bay và ảnh biểu tượng (file .blend từng chiếc ở `Fleet/`).
-  - `export_specialists.py` đọc ba file Blender của Phantom X, Seraph và Inferno Compact trong `Fleet/`. Từ thư mục gốc, chạy `blender -b --factory-startup --disable-autoexec -P BlenderSource/export_specialists.py` để xuất lại các FBX và ảnh chọn máy bay. `SpecialistRig.cs` điều khiển các bộ phận chuyển động trong game.
+- Phantom X, Seraph và Inferno do QuangHuy0310 làm. Model, màu, chỉ số được lấy lại từ bản web (`Models/Plane_*.prefab`), mã 6 kỹ năng viết lại theo mô tả; bộ phận chuyển động ở `Scripts/SpecialistRig.cs`.
   - `build_world.py`: vách đá, vòm đá, căn cứ.
   - `build_models.py`: thùng, mây, tên lửa, bộ sửa chữa.
   - `sky_kit.py`: bộ hàm dựng hình dùng chung.

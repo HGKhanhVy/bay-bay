@@ -1,9 +1,9 @@
 fileFormatVersion: 2
-guid: f7f83b1804c84c59a097add80737fc25
+guid: 1160ca34292ae184bbb4fae71543f19f
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 3326684791383670771
+      213: -6182518920641396402
     second: Inferno_0
   externalObjects: {}
   serializedVersion: 13
@@ -144,8 +144,8 @@ TextureImporter:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 384
-        height: 288
+        width: 256
+        height: 192
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -154,8 +154,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 3ff3e163132ca2e20800000000000000
-      internalID: 3326684791383670771
+      spriteID: e41c90e4cc7433aa0800000000000000
+      internalID: -6182518920641396402
       vertices: []
       indices: 
       edges: []

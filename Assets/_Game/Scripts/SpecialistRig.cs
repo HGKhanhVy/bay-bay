@@ -3,116 +3,97 @@ using UnityEngine;
 
 namespace BayBay
 {
-    /// Tái tạo chuyển động từ pivot Blender. Các giá trị dịch là mét trong model, trước scale của prefab.
-    sealed class SpecialistRig
+    /// Bộ phận chuyển động của Phantom X, Seraph và Inferno: mở khoang vũ khí, bung cánh, thả drone.
+    public class SpecialistRig
     {
+        enum Part { Door, Pod, PodLift, BombDoor, Rack, RackLift, Hatch, Array, ArrayLift, Wing, Rail, Segment, Drone, Elevon, BayDoor }
+        class Motion { public Transform t; public Part part; public Vector3 pos; public Quaternion rot; public float side; public int index; }
+
+        readonly Transform model;
+        readonly List<Motion> motions = new();
         readonly Dictionary<string, Transform> points = new();
-        readonly List<Part> parts = new();
-        readonly Transform visual;
-        float baysUntil, bellyUntil, wingsUntil, dronesUntil;
-        float bays, belly, wings, drones, flight;
+        float baysUntil, bellyUntil, wingsUntil, dronesUntil, bays, belly, wings, drones, flight;
+        PlaneController ward;
 
-        enum Motion { Door, Pod, PodLift, BombDoor, Rack, RackLift, Hatch, Array, ArrayLift, Wing, Drone, Rail, Segment, Bay, Elevon }
+        SpecialistRig(Transform model) => this.model = model;
 
-        readonly struct Part
+        /// Trả về null nếu máy bay không có bộ phận nào kiểu này.
+        public static SpecialistRig Find(Transform visual)
         {
-            public readonly Transform node;
-            public readonly Vector3 rest;
-            public readonly Motion motion;
-            public readonly int side, stage;
-
-            public Part(Transform t, Motion kind, int sign, int index = 0)
+            var rig = new SpecialistRig(visual);
+            foreach (var t in visual.GetComponentsInChildren<Transform>())
             {
-                node = t; rest = t.localPosition; motion = kind; side = sign; stage = index;
-            }
-        }
-
-        public SpecialistRig(Transform model)
-        {
-            visual = model;
-            foreach (var t in model.GetComponentsInChildren<Transform>())
-            {
-                points[t.name] = t;
-                if (t.name.StartsWith("Wing_Rail_"))
-                    parts.Add(new Part(t, Motion.Rail, t.name.StartsWith("Wing_Rail_L") ? -1 : 1));
-            }
-            void Add(string name, Motion motion, int side = 0, int stage = 0)
-            {
-                if (points.TryGetValue(name, out var t)) parts.Add(new Part(t, motion, side, stage));
-            }
-            for (int s = -1; s <= 1; s += 2)
-            {
-                string side = s < 0 ? "Left" : "Right", tag = s < 0 ? "L" : "R";
-                Add("Weapon_Door_" + side, Motion.Bay, s);
-                Add("Control_Surface_" + side, Motion.Elevon, s);
-                Add("Repair_Drone_" + side, Motion.Drone, s);
-                Add("Wing_Segment_" + tag, Motion.Segment, s);
-                Add("Missile_Door_" + side, Motion.Door, s);
-                Add("Missile_Pod_" + side, Motion.Pod, s);
-                Add("Pod_Lift_" + tag, Motion.PodLift, s);
-                Add("Bomb_Door_" + side, Motion.BombDoor, s);
-                Add("Salvo_Hatch_" + tag, Motion.Hatch, s);
-                for (int j = 0; j < 3; j++) Add($"Wing_Plane_{j+1}_{tag}", Motion.Wing, s, j);
-            }
-            Add("Cluster_Bomb_Rack", Motion.Rack);
-            Add("Cradle_Lift", Motion.RackLift);
-            Add("Salvo_Array", Motion.Array);
-            Add("Salvo_Lift", Motion.ArrayLift);
-        }
-
-        public Vector3 Origin(string name) => points.TryGetValue(name, out var t) ? t.position : visual.position;
-        public void Reset()
-        {
-            baysUntil = bellyUntil = wingsUntil = dronesUntil = 0;
-            bays = belly = wings = drones = flight = 0;
-            Animate(0, 0, 0);
-        }
-
-        public void OpenBays(float seconds, bool all = false)
-        {
-            baysUntil = Mathf.Max(baysUntil, Time.time + seconds);
-            if (all) bellyUntil = Time.time + seconds;
-        }
-
-        public void LaunchDrones(float seconds) => dronesUntil = Time.time + seconds;
-        public void ExpandWings(float seconds) => wingsUntil = Time.time + seconds;
-
-        public void Animate(float dt, float fold, float pitch)
-        {
-            float Slide(float amount, float until) => Mathf.MoveTowards(amount, Time.time < until ? 1 : 0, dt * 3.5f);
-            bays = Slide(bays, baysUntil);
-            belly = Slide(belly, bellyUntil);
-            drones = Slide(drones, dronesUntil);
-            wings = Slide(wings, wingsUntil);
-            flight = Mathf.MoveTowards(flight, Mathf.Max(wings, .55f * (1 - Mathf.Clamp01(fold))), dt * 2);
-            // Bản lề mở trước khi bệ nâng lên. Đóng theo thứ tự ngược.
-            float pod = Mathf.Clamp01(2 * bays - 1), rack = Mathf.Clamp01(2 * belly - 1);
-            foreach (var part in parts)
-            {
-                var t = part.node; int s = part.side, j = part.stage;
-                switch (part.motion)
+                rig.points[t.name] = t;
+                Part? p = t.name switch
                 {
-                    case Motion.Bay: t.localRotation = Quaternion.Euler(0, 0, 84 * s * bays); break;
-                    case Motion.Elevon: t.localRotation = Quaternion.Euler(-16 * Mathf.Clamp(pitch, -1, 1), 0, 0); break;
-                    case Motion.Drone: t.localPosition = part.rest + new Vector3(s * 1.677f, 1.996f, .826f) * drones; break;
-                    case Motion.Segment:
-                        t.localRotation = Quaternion.Euler(14 * wings, 0, 0);
-                        goto case Motion.Rail;
-                    case Motion.Rail: t.localPosition = part.rest + Vector3.right * (s * 1.402f * wings); break;
-                    case Motion.Wing: t.localPosition = part.rest + new Vector3(s * (1.704f + 1.907f * j), 0, -.811f * (j + 1)) * flight; break;
-                    case Motion.Door: t.localRotation = Quaternion.Euler(0, 0, -s * 107 * Mathf.Min(1, 2 * bays)); break;
-                    case Motion.Pod:
-                        t.localPosition = part.rest + Vector3.up * (.61712f * pod);
-                        t.localRotation = Quaternion.Euler(-24 * pod, 0, 0);
-                        break;
-                    case Motion.PodLift: t.localScale = Vector3.one + Vector3.up * (.61712f / .259f * pod); break;
-                    case Motion.BombDoor: t.localRotation = Quaternion.Euler(0, 0, s * 95 * Mathf.Min(1, 2 * belly)); break;
-                    case Motion.Rack: t.localPosition = part.rest + Vector3.down * (1.126f * rack); break;
-                    case Motion.RackLift: t.localScale = Vector3.one + Vector3.up * (1.126f / .12f * rack); break;
-                    case Motion.Hatch: t.localRotation = Quaternion.Euler(0, 0, -s * 105 * Mathf.Min(1, 2 * belly)); break;
-                    case Motion.Array: t.localPosition = part.rest + Vector3.up * (.613f * rack); break;
-                    case Motion.ArrayLift: t.localScale = Vector3.one + Vector3.up * (.613f / .06f * rack); break;
+                    var n when n.StartsWith("Missile_Door_") => Part.Door,
+                    var n when n.StartsWith("Missile_Pod_") => Part.Pod,
+                    var n when n.StartsWith("Pod_Lift_") => Part.PodLift,
+                    var n when n.StartsWith("Bomb_Door_") => Part.BombDoor,
+                    "Cluster_Bomb_Rack" => Part.Rack,
+                    "Cradle_Lift" => Part.RackLift,
+                    var n when n.StartsWith("Salvo_Hatch_") => Part.Hatch,
+                    "Salvo_Array" => Part.Array,
+                    "Salvo_Lift" => Part.ArrayLift,
+                    var n when n.StartsWith("Wing_Plane_") => Part.Wing,
+                    var n when n.StartsWith("Wing_Rail_") => Part.Rail,
+                    var n when n.StartsWith("Wing_Segment_") => Part.Segment,
+                    var n when n.StartsWith("Repair_Drone_") => Part.Drone,
+                    var n when n.StartsWith("Control_Surface_") => Part.Elevon,
+                    var n when n.StartsWith("Weapon_Door_") => Part.BayDoor,
+                    _ => null
+                };
+                if (p == null) continue;
+                bool left = t.name.EndsWith("Left") || t.name.EndsWith("_L") || t.name.Contains("_L_");
+                rig.motions.Add(new Motion { t = t, part = p.Value, pos = t.localPosition, rot = t.localRotation, side = left ? -1 : 1, index = p == Part.Wing ? t.name["Wing_Plane_".Length] - '1' : 0 });
+            }
+            return rig.motions.Count > 0 ? rig : null;
+        }
+
+        public Vector3 Origin(string name) => points.TryGetValue(name, out var t) ? t.position : model.position;
+        public void OpenBays(float time) => baysUntil = Time.time + time;
+        public void OpenBelly(float time) => bellyUntil = Time.time + time;
+        public void ExpandWings(float time) => wingsUntil = Time.time + time;
+        /// Drone rời thân, bay kèm máy bay được chữa.
+        public void LaunchDrones(PlaneController to, float time) { ward = to; dronesUntil = Time.time + time; }
+
+        public void Animate(float dt, float bank)
+        {
+            float Go(float v, float until, float speed) => Mathf.MoveTowards(v, Time.time < until ? 1 : 0, speed * dt);
+            bays = Go(bays, baysUntil, 5); belly = Go(belly, bellyUntil, 4); wings = Go(wings, wingsUntil, 3.5f); drones = Go(drones, dronesUntil, 2.5f);
+            flight += dt * 160;
+            // Cửa mở trước, giàn trượt ra sau.
+            float door = Mathf.SmoothStep(0, 1, bays * 2), slide = Mathf.SmoothStep(0, 1, bays * 2 - 1);
+            float hatch = Mathf.SmoothStep(0, 1, belly * 2), drop = Mathf.SmoothStep(0, 1, belly * 2 - 1), spread = Mathf.SmoothStep(0, 1, wings);
+            foreach (var m in motions)
+            {
+                Vector3 p = m.pos; float z = 0, x = 0;
+                switch (m.part)
+                {
+                    case Part.Door: z = -m.side * 105 * door; break;
+                    case Part.Hatch: z = -m.side * 110 * door; break;
+                    case Part.BayDoor: z = m.side * 95 * door; break;
+                    case Part.BombDoor: z = m.side * 100 * hatch; break;
+                    case Part.Pod: p.y += .95f * slide; break;
+                    case Part.PodLift: p.y += .5f * slide; break;
+                    case Part.Array: p.y += .7f * slide; break;
+                    case Part.ArrayLift: p.y += .35f * slide; break;
+                    case Part.Rack: p.y -= .95f * drop; break;
+                    case Part.RackLift: p.y -= .5f * drop; break;
+                    case Part.Wing: z = m.side * (1 - m.index) * 17 * spread; p.x += m.side * .15f * spread; break;
+                    case Part.Segment: p.x += m.side * 1.1f * spread; break;
+                    case Part.Rail: p.x += m.side * .55f * spread; break;
+                    case Part.Elevon: x = Mathf.Clamp(bank * m.side, -1, 1) * 14; break;
                 }
+                m.t.localPosition = p; m.t.localRotation = m.rot * Quaternion.Euler(x, 0, z);
+                if (m.part != Part.Drone || drones <= 0) continue;
+                var goal = ward ? ward : null;
+                var center = goal ? goal.Pos : model.position;
+                var orbit = center + Quaternion.Euler(0, flight + (m.side > 0 ? 180 : 0), 0) * Vector3.forward * 6 + Vector3.up * 2.5f;
+                float k = Mathf.SmoothStep(0, 1, drones);
+                m.t.position = Vector3.Lerp(m.t.position, orbit, k);
+                var look = center - m.t.position;
+                if (look.sqrMagnitude > .1f) m.t.rotation = Quaternion.Slerp(m.t.rotation, Quaternion.LookRotation(look), k);
             }
         }
     }

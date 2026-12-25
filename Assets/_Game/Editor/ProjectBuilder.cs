@@ -101,9 +101,8 @@ namespace BayBay.EditorTools
             // Màu sơn từng máy bay: <tên>_Pri là màu chính, _Sec là màu phụ
             foreach (var (n, a, b) in new[] { ("Falcon", "C62828", "20232B"), ("SaoBang", "E9EEF5", "1F5FD0"), ("ThietGiap", "6E7F3A", "D9A441"), ("UngNhan", "4A5072", "8C5BE8"), ("OngTho", "FFC21A", "2B2F3A"), ("BoNgua", "2FA84F", "C8F04A"), ("CuDem", "33385A", "7A58DC"), ("CaMap", "2C8FA5", "E6EDF0") })
             { Toon(n + "_Pri", a); Toon(n + "_Sec", b); }
-            Toon("PhantomX_Pri", "17151F"); Toon("PhantomX_Sec", "6427A8"); Toon("PhantomX_Light", "C060FF", 0, 50, 2);
-            Toon("Seraph_Pri", "EDF2F7"); Toon("Seraph_Sec", "35C9ED"); Toon("Seraph_Light", "A4FFE9", 0, 50, 2);
-            Toon("Inferno_Pri", "E85D17"); Toon("Inferno_Sec", "282A30"); Toon("Inferno_Light", "FFCC40", 0, 50, 2);
+            foreach (var (n, a, b, l, k) in new[] { ("PhantomX", "17151F", "6427A8", "C060FF", 2f), ("Seraph", "EDF2F7", "35C9ED", "A4FFE9", 2f), ("Inferno", "E85D17", "282A30", "FFCB59", 2f) })
+            { Toon(n + "_Pri", a); Toon(n + "_Sec", b); Toon(n + "_Light", l, 0, 50, k); }
             Mat("Cloud", "BayBay/Cloud", _ => { });
             Mat("FxGlow", "BayBay/Glow", _ => { });
             Mat("FxSmoke", "BayBay/Glow", m => { m.SetFloat("_Dst", 10); m.SetFloat("_Boost", 1); m.renderQueue = 3005; });
@@ -130,7 +129,9 @@ namespace BayBay.EditorTools
 
         static GameObject Model(string name, Transform parent)
         {
-            var g = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Root + $"Models/{name}.fbx"));
+            // Ba máy bay của QuangHuy lấy lại từ bản web nên lưu dạng prefab thay vì FBX.
+            var src = AssetDatabase.LoadAssetAtPath<GameObject>(Root + $"Models/{name}.prefab") ?? AssetDatabase.LoadAssetAtPath<GameObject>(Root + $"Models/{name}.fbx");
+            var g = (GameObject)PrefabUtility.InstantiatePrefab(src);
             g.name = "Model"; g.transform.SetParent(parent, false);
             return g;
         }
@@ -172,17 +173,14 @@ namespace BayBay.EditorTools
                     1120, 43, 86, 36, .15f, 240, 220, true, 20, 0,
                     S(SkillId.Missiles, "Tên lửa", 8, "Phóng 3 tên lửa bám theo mục tiêu đang khóa."), S(SkillId.Shield, "Khiên", 13, "Giảm 75% sát thương nhận vào trong 3,5 giây.")),
                 Plane("PhantomX", "Phantom X", "ST-03 • Phục kích", "Đột nhập sau đội hình, phá tàng hình và truy đuổi mục tiêu bị chậm.",
-                    810, 51, 107, 32, 0.26f, 275, 220, false, 0, 0,
-                    S(SkillId.PhaseShift, "Ẩn pha", 9, "Gỡ chậm, lướt rồi ẩn 3 giây. Bắn sẽ lộ diện."),
-                    S(SkillId.Disrupt, "Phá sóng", 10, "Quét nón 110 m, phá ẩn, gây 150 sát thương và làm chậm 2 giây."), 0.65f),
+                    810, 51, 107, 32, .26f, 275, 220, false, 0, 0,
+                    S(SkillId.PhaseShift, "Ẩn pha", 9, "Gỡ chậm, lướt rồi ẩn 3 giây. Bắn sẽ lộ diện."), S(SkillId.Disrupt, "Phá sóng", 10, "Quét nón 110 m, phá ẩn, gây 150 sát thương và làm chậm 2 giây."), .65f),
                 Plane("Seraph", "Seraph", "SP-06 • Hộ vệ", "Bay sát đội hình, điều drone cứu nguy và che chắn cho cả nhóm.",
-                    980, 44, 99, 46, 0.22f, 245, 210, true, 0, 0,
-                    S(SkillId.RepairLink, "Tiếp sức", 10, "Drone hồi 3 đợt, mỗi đợt 10% máu cho đồng đội yếu nhất trong 100 m."),
-                    S(SkillId.Sanctuary, "Thánh vực", 15, "Gỡ chậm và giảm 75% sát thương trong 2 giây cho cả đội gần bạn (75 m)."), 0.56f),
+                    980, 44, 99, 46, .22f, 245, 210, true, 0, 0,
+                    S(SkillId.RepairLink, "Tiếp sức", 10, "Drone hồi 3 đợt, mỗi đợt 10% máu cho đồng đội yếu nhất trong 100 m."), S(SkillId.Sanctuary, "Thánh vực", 15, "Gỡ chậm và giảm 75% sát thương trong 2 giây cho cả đội gần bạn (75 m)."), .56f),
                 Plane("Inferno", "Inferno", "BM-05 • Ném bom", "Máy bay hạng nặng. Bung cánh và mở toàn bộ khoang để ép địch rời vị trí.",
-                    1230, 39, 78, 49, 0.4f, 230, 230, false, 0, 0,
-                    S(SkillId.Volley, "Hỏa tiễn", 9, "Mở hai giàn, phóng 6 rốc-két theo cặp, nổ lan trong 9 m."),
-                    S(SkillId.Apocalypse, "Tận thế", 16, "Cảnh báo rồi dội 3 đợt nổ dọc hướng ngắm, mỗi đợt 180 sát thương."), 0.44f),
+                    1230, 39, 78, 49, .4f, 230, 230, false, 0, 0,
+                    S(SkillId.Volley, "Hỏa tiễn", 9, "Mở hai giàn, phóng 6 rốc-két theo cặp, nổ lan trong 9 m."), S(SkillId.Apocalypse, "Tận thế", 16, "Cảnh báo rồi dội 3 đợt nổ dọc hướng ngắm, mỗi đợt 180 sát thương."), .44f),
             };
             var missile = new GameObject("Missile"); Model("Missile", missile.transform); var missilePrefab = SavePrefab(missile);
             var cfg = Asset(Root + "Data/GameConfig.asset", ScriptableObject.CreateInstance<GameConfig>, out _);
@@ -194,7 +192,7 @@ namespace BayBay.EditorTools
             return cfg;
         }
 
-        static PlaneData Plane(string id, string title, string role, string desc, float hp, float speed, float turn, float dmg, float interval, float bs, float range, bool alt, float fold, float tilt, SkillData s1, SkillData s2, float modelScale = .7f)
+        static PlaneData Plane(string id, string title, string role, string desc, float hp, float speed, float turn, float dmg, float interval, float bs, float range, bool alt, float fold, float tilt, SkillData s1, SkillData s2, float scale = .7f)
         {
             var d = Asset(Root + $"Data/{id}.asset", ScriptableObject.CreateInstance<PlaneData>, out bool created);
             if (created)
@@ -204,7 +202,7 @@ namespace BayBay.EditorTools
             }
             d.icon = AssetDatabase.LoadAssetAtPath<Sprite>(Root + $"Icons/{id}.png");
             var g = new GameObject("Plane_" + id) { layer = Damageable.PlaneLayer };
-            var vis = new GameObject("Visual").transform; vis.SetParent(g.transform, false); Model("Plane_" + id, vis).transform.localScale = Vector3.one * modelScale;
+            var vis = new GameObject("Visual").transform; vis.SetParent(g.transform, false); Model("Plane_" + id, vis).transform.localScale = Vector3.one * scale;
             var rb = g.AddComponent<Rigidbody>(); rb.useGravity = false; rb.interpolation = RigidbodyInterpolation.Interpolate; rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
             rb.constraints = RigidbodyConstraints.FreezeRotation;
             var c = g.AddComponent<SphereCollider>(); c.radius = 2.7f;

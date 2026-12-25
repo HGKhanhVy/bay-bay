@@ -35,7 +35,8 @@ namespace BayBay
             float leave = float.Parse(Arg("-leave") ?? "9999");
             for (int round = 1; round <= int.Parse(Arg("-rounds") ?? "1"); round++)
             {
-                if (role == "host") { while (net.Humans < int.Parse(Arg("-humans") ?? "2")) yield return null; yield return new WaitForSeconds(2.5f); Shot("lobby"); yield return new WaitForSeconds(.5f); net.StartMatch(); }
+                if (role == "host") { while (net.Humans < int.Parse(Arg("-humans") ?? "2")) yield return null; yield return new WaitForSeconds(.5f); Shot("lobby_wait"); int g = net.Guests; bool early = net.AllReady; if (!early) { net.StartMatch(); Debug.Log($"NET early start blocked={!net.InMatch} ready={net.ReadyGuests}/{g}"); } else Debug.Log("NET everyone was ready already"); while (!net.AllReady) yield return null; Debug.Log($"NET all ready {net.ReadyGuests}/{net.Guests}"); yield return new WaitForSeconds(1); Shot("lobby"); yield return new WaitForSeconds(.5f); net.StartMatch(); }
+                else { float w = Time.unscaledTime + 2 + plane; while (net.InMatch || Time.unscaledTime < w) { if (MatchManager.I.State == MatchState.Playing) break; yield return null; } Shot("before_ready"); yield return new WaitForSeconds(.3f); net.SetReady(true); yield return new WaitForSeconds(.4f); Debug.Log($"NET ready={net.Ready}"); Shot("ready"); }
                 while (!(MatchManager.I && MatchManager.I.State == MatchState.Playing)) yield return null;
                 yield return null;
                 mm = MatchManager.I;
@@ -65,11 +66,12 @@ namespace BayBay
         /// Bot lái thay người chơi, ghi số liệu và chụp ảnh.
         IEnumerator RaceRun(string dir, string tag, float leave)
         {
-            yield return null; var rm = RaceManager.I; rm.Me.bot = true; Time.timeScale = NetGame.Online ? 1 : float.Parse(Arg("-speed") ?? "1"); int n = 0; float next = 0, sec = 0; int frames = 0; float real = Time.realtimeSinceStartup;
+            yield return null; var rm = RaceManager.I; rm.Me.bot = true; Time.timeScale = NetGame.Online ? 1 : float.Parse(Arg("-speed") ?? "1"); int n = 0; float next = 0, sec = 0, cut = float.Parse(Arg("-cut") ?? "9999"); int frames = 0; float real = Time.realtimeSinceStartup;
             foreach (var r in rm.Racers) Debug.Log($"RACE {r.slot} {r.plane.data.name} top={r.top:0.0} turn={r.turn:0.0} charge={r.charge:0.00} local={r.local} bot={r.bot}");
             while (rm && MatchManager.I.State == MatchState.Playing)
             {
                 frames++;
+                if (rm.Clock > cut) { cut = 9999; Debug.Log("NET cut"); NetGame.I.TestCut(); }
                 if (rm.Clock > leave) { NetGame.I.Leave(); yield return new WaitForSeconds(1); yield break; }
                 if (rm.Clock > next) { next += 7; ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, $"{tag}_{n++:00}.png")); }
                 if (rm.Clock > sec) { sec += .5f; Debug.Log($"RACEPOS {(DateTime.UtcNow - DateTime.UtcNow.Date).TotalSeconds:0.00} {rm.Clock:0.0} " + string.Join(" ", rm.Racers.Select(r => $"{r.total:0}/{r.lat:0}/{r.speed:0}{(r.Drifting ? "D" : "")}{(r.Nitro ? "N" : "")}{(r.Spinning ? "S" : "")}{(r.Ufo ? "U" : "")}"))); }
@@ -95,6 +97,30 @@ namespace BayBay
             mm.StartMatch(plane);
             mm.Player.GetComponent<PlayerInput>().enabled = false;
             mm.Player.gameObject.AddComponent<BotBrain>().lane = new Vector3(0, ArenaGrid.MidY, 0);
+            if (Arg("-skills") != null)
+            {
+                var me0 = mm.Player; me0.GetComponent<BotBrain>().enabled = false;
+                while (mm.Elapsed < 3) yield return null;
+                foreach (var p in PlaneController.Planes.Where(p => p != me0)) { p.GetComponent<BotBrain>().enabled = false; p.fire = false; }
+                {
+                    // Bắn thẳng vào căn cứ địch trong 2 giây để đo sát thương súng.
+                    var b = mm.redBase; float d0 = me0.DamageDealt; int fr = 0;
+                    me0.GetComponent<Rigidbody>().position = me0.transform.position = b.Pos - Vector3.right * 120;
+                    for (float t = 0; t < 2; t += Time.deltaTime) { me0.brake = true; me0.aimPoint = b.Pos; me0.fire = true; fr++; yield return null; }
+                    me0.fire = false; yield return new WaitForSeconds(.6f);
+                    Debug.Log($"GUN {me0.data.name} dealt={me0.DamageDealt - d0:0} expect={me0.data.damage * 2 / me0.data.fireInterval * (me0.data.alternateMuzzles ? 1 : 2):0} fps={fr / 2}");
+                }
+                for (int k = 0; k < 2; k++)
+                {
+                    var foe = PlaneController.Planes.First(p => p.team != me0.team); var ally = PlaneController.Planes.First(p => p.team == me0.team && p != me0);
+                    foe.GetComponent<Rigidbody>().position = foe.transform.position = me0.Pos + me0.Forward * 70; ally.TakeDamage(ally.Hp * .5f, null); me0.aimPoint = foe.Pos; me0.lockTarget = foe;
+                    float a = foe.Hp, b = ally.Hp; yield return null; yield return null; me0.UseSkill(k, true); Debug.Log($"SKILLNOW {me0.Skill(k).id} foe {a:0}->{foe.Hp:0} slow={foe.Slowed} dist={Vector3.Distance(foe.Pos, me0.Pos):0} shield={me0.Shielded}/{ally.Shielded} allydist={Vector3.Distance(ally.Pos, me0.Pos):0}");
+                    for (int s = 0; s < 4; s++) { yield return new WaitForSeconds(.4f); Shot($"skill{plane}_{k}{s}"); }
+                    yield return new WaitForSeconds(1.2f);
+                    Debug.Log($"SKILL {me0.data.name} {me0.Skill(k).id} foe {a:0}->{foe.Hp:0} slow={foe.Slowed} ally {b:0}->{ally.Hp:0} cloak={me0.Cloaked} shield={me0.Shielded}/{ally.Shielded}");
+                }
+                Application.Quit(); yield break;
+            }
             if (!fast)
                 foreach (var t in new[] { 1.5f, 4, 7, 9, 12, 16, 22, 30 })
                 {

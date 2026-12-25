@@ -12,11 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5f31d3af0c6f45841920dfdd86f8b190, type: 3}
   m_Name: Inferno
   m_EditorClassIdentifier: Assembly-CSharp::BayBay.PlaneData
-  title: "Inferno"
-  role: "BM-05 \u2022 N\u00e9m bom"
-  description: "M\u00e1y bay h\u1ea1ng n\u1eb7ng. Bung c\u00e1nh v\u00e0 m\u1edf to\u00e0n b\u1ed9 khoang \u0111\u1ec3 \u00e9p \u0111\u1ecbch r\u1eddi v\u1ecb tr\u00ed."
-  prefab: {fileID: 8618870479618320759, guid: 3e5d0993e4994fda9d07456cd677ce7d, type: 3}
-  icon: {fileID: 21300000, guid: f7f83b1804c84c59a097add80737fc25, type: 3}
+  title: Inferno
+  role: "BM-05 \u2022 N\xE9m bom"
+  description: "M\xE1y bay h\u1EA1ng n\u1EB7ng. Bung c\xE1nh v\xE0 m\u1EDF to\xE0n
+    b\u1ED9 khoang \u0111\u1EC3 \xE9p \u0111\u1ECBch r\u1EDDi v\u1ECB tr\xED."
+  prefab: {fileID: 2802246137421933399, guid: 82537d9715a0aee44adf79cded6e7d74, type: 3}
+  icon: {fileID: 21300000, guid: 1160ca34292ae184bbb4fae71543f19f, type: 3}
   maxHp: 1230
   speed: 39
   turn: 78
@@ -29,11 +30,13 @@ MonoBehaviour:
   wingTilt: 0
   skill1:
     id: 14
-    title: "H\u1ecfa ti\u1ec5n"
-    description: "M\u1edf hai gi\u00e0n, ph\u00f3ng 6 r\u1ed1c-k\u00e9t theo c\u1eb7p, n\u1ed5 lan trong 9 m."
+    title: "H\u1ECFa ti\u1EC5n"
+    description: "M\u1EDF hai gi\xE0n, ph\xF3ng 6 r\u1ED1c-k\xE9t theo c\u1EB7p,
+      n\u1ED5 lan trong 9 m."
     cooldown: 9
   skill2:
     id: 15
-    title: "T\u1eadn th\u1ebf"
-    description: "C\u1ea3nh b\u00e1o r\u1ed3i d\u1ed9i 3 \u0111\u1ee3t n\u1ed5 d\u1ecdc h\u01b0\u1edbng ng\u1eafm, m\u1ed7i \u0111\u1ee3t 180 s\u00e1t th\u01b0\u01a1ng."
+    title: "T\u1EADn th\u1EBF"
+    description: "C\u1EA3nh b\xE1o r\u1ED3i d\u1ED9i 3 \u0111\u1EE3t n\u1ED5 d\u1ECDc
+      h\u01B0\u1EDBng ng\u1EAFm, m\u1ED7i \u0111\u1EE3t 180 s\xE1t th\u01B0\u01A1ng."
     cooldown: 16

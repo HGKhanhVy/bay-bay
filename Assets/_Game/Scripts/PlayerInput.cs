@@ -17,18 +17,23 @@ namespace BayBay
         void Update()
         {
             var k = Keyboard.current; var m = Mouse.current;
-            if (k == null || m == null || !MatchManager.Playing || MatchManager.I.MenuOpen || FlightPointer.Waiting || !plane.Alive)
+            if (k == null || m == null || !MatchManager.Playing || MatchManager.I.MenuOpen || !plane.Alive)
             {
-                plane.steer = Vector2.zero; plane.strafe = 0; plane.fire = plane.boost = plane.brake = false; plane.lockTarget = null; plane.assist = false; ready = 0;
-                FlightPointer.Recenter();
-                Reticle = new Vector2(Screen.width, Screen.height) * .5f;
+                plane.steer = Vector2.zero; plane.strafe = 0; plane.fire = plane.boost = plane.brake = false; plane.lockTarget = null; ready = 0;
                 return;
             }
+            bool fresh = ready == 0;
             // Vừa xuất kích thì nhận lái từ từ, để chuột còn ở nút bấm không làm máy bay chúi mũi.
             ready = Mathf.MoveTowards(ready, 1, Time.deltaTime * .9f);
-            var position = m.position.ReadValue();
-            if (position == Vector2.zero) position = new Vector2(Screen.width, Screen.height) * .5f;
-            Reticle = FlightPointer.Aim(position);
+            var screen = new Vector2(Screen.width, Screen.height);
+            if (MouseLock.Locked)
+            {
+                // Chuột bị khóa thì vị trí đứng yên, tâm ngắm đi theo quãng di chuột. Vừa xuất kích thì về giữa màn hình.
+                if (fresh) Reticle = screen * .5f;
+                Reticle = Vector2.Min(Vector2.Max(Reticle + m.delta.ReadValue(), Vector2.zero), screen);
+            }
+            else Reticle = m.position.ReadValue();
+            if (Reticle == Vector2.zero) Reticle = new Vector2(Screen.width, Screen.height) * .5f; // chuột chưa di chuyển lần nào
             var v = (Reticle - new Vector2(Screen.width, Screen.height) * .5f) / (Screen.height * .46f);
             float mag = Mathf.Clamp01((v.magnitude - .05f) / .95f);
             plane.steer = v.normalized * (Mathf.Pow(mag, 1.25f) * ready * ready);
@@ -42,7 +47,7 @@ namespace BayBay
             plane.assist = plane.lockTarget && angle < AssistAngle;
             if (plane.assist) plane.aimPoint = Lead(plane, plane.lockTarget);
 
-            plane.fire = FlightPointer.Fire(m.leftButton.isPressed);
+            plane.fire = m.leftButton.isPressed;
             if (k.qKey.wasPressedThisFrame || m.rightButton.wasPressedThisFrame) plane.UseSkill(0);
             if (k.eKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame) plane.UseSkill(1);
         }
