@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f31d3af0c6f45841920dfdd86f8b190, type: 3}
+  m_Name: Seraph
+  m_EditorClassIdentifier: Assembly-CSharp::BayBay.PlaneData
+  title: "Seraph"
+  role: "SP-06 \u2022 H\u1ed9 v\u1ec7"
+  description: "Bay s\u00e1t \u0111\u1ed9i h\u00ecnh, \u0111i\u1ec1u drone c\u1ee9u nguy v\u00e0 che ch\u1eafn cho c\u1ea3 nh\u00f3m."
+  prefab: {fileID: 8618870479618320759, guid: a6dc6282b85d4202bee26c1379835129, type: 3}
+  icon: {fileID: 21300000, guid: 495a3de75e8142dca7ea76d98450bbbb, type: 3}
+  maxHp: 980
+  speed: 44
+  turn: 99
+  damage: 46
+  fireInterval: 0.22
+  bulletSpeed: 245
+  range: 210
+  alternateMuzzles: 1
+  wingFold: 0
+  wingTilt: 0
+  skill1:
+    id: 12
+    title: "Ti\u1ebfp s\u1ee9c"
+    description: "Drone h\u1ed3i 3 \u0111\u1ee3t, m\u1ed7i \u0111\u1ee3t 10% m\u00e1u cho \u0111\u1ed3ng \u0111\u1ed9i y\u1ebfu nh\u1ea5t trong 100 m."
+    cooldown: 10
+  skill2:
+    id: 13
+    title: "Th\u00e1nh v\u1ef1c"
+    description: "G\u1ee1 ch\u1eadm v\u00e0 gi\u1ea3m 75% s\u00e1t th\u01b0\u01a1ng trong 2 gi\u00e2y cho c\u1ea3 \u0111\u1ed9i g\u1ea7n b\u1ea1n (75 m)."
+    cooldown: 15

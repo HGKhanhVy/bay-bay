@@ -71,7 +71,19 @@ namespace BayBay
             else ShowPlane(Selected);
         }
 
-        void OnDestroy() { if (I == this) { I = null; ArenaGrid.I = null; } Time.timeScale = 1; }
+        void OnDestroy()
+        {
+            if (I != this) return;
+            FlightPointer.SetFlying(false);
+            I = null; ArenaGrid.I = null; Time.timeScale = 1;
+        }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused && State == MatchState.Playing && !MenuOpen) TogglePause();
+        }
+#endif
 
         public void ShowPlane(int index)
         {
@@ -105,7 +117,7 @@ namespace BayBay
                 }
             }
             HUD.I.OnMatchStart();
-            MouseLock.Set(true);
+            LockMouse(true);
         }
 
         // ---------------- Chơi chung ----------------
@@ -134,7 +146,7 @@ namespace BayBay
                 else p.MakeRemote();
             }
             HUD.I.OnMatchStart();
-            MouseLock.Set(true);
+            LockMouse(true);
         }
 
         static void AddBot(PlaneController p, int i) => p.gameObject.AddComponent<BotBrain>().lane = new Vector3(0, ArenaGrid.MidY, (i % 3 - 1) * 88);
@@ -180,7 +192,7 @@ namespace BayBay
         {
             var k = Keyboard.current;
             bool flying = State == MatchState.Playing && !MenuOpen && !Racing;
-            if (flying && MouseLock.JustLost(Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)) { TogglePause(); lostAt = Time.unscaledTime; }
+            if (flying && !FlightPointer.Poll()) { TogglePause(); lostAt = Time.unscaledTime; }
             // Trên web, Esc vừa nhả chuột vừa có thể được gửi tới game: chỉ tính một lần.
             else if (k != null && k.escapeKey.wasPressedThisFrame && Time.unscaledTime > lostAt + .4f) TogglePause();
             if (State == MatchState.Menu && showroom) SpinShowroom();
@@ -232,7 +244,7 @@ namespace BayBay
         {
             if (State == MatchState.Ended || NetGame.IsClient && !fromHost) return;
             MenuOpen = false;
-            MouseLock.Set(false); State = MatchState.Ended; Winner = winner; EndReason = reason;
+            LockMouse(false); State = MatchState.Ended; Winner = winner; EndReason = reason;
             NetGame.I?.OnEnd(winner, reason);
             bool win = Player && Player.team == winner;
             Sfx.PlayUI(win ? Sfx.Win : Sfx.Lose);
@@ -248,7 +260,7 @@ namespace BayBay
 
         public void Restart(bool samePlane)
         {
-            autoStart = samePlane; MouseLock.Set(false);
+            autoStart = samePlane; LockMouse(false);
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }
     }

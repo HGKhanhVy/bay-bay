@@ -18,19 +18,19 @@ namespace BayBay.EditorTools
         const string ScenePath = Root + "Scenes/Arena.unity";
         static readonly Dictionary<string, Material> mats = new();
 
-        // Nửa trên bên trái của bản đồ, ba phần còn lại đối xứng. # vách đá, C thùng tiếp tế, ~ mây. Mỗi ô 16x16 đơn vị.
+        // Góc phần tư trên bên trái của bản đồ, ba phần còn lại đối xứng. # vách đá, C thùng tiếp tế, ~ mây. Mỗi ô 16x16 đơn vị.
         static readonly string[] Map =
         {
-            "###.................",
-            "##..................",
-            "#......##......C....",
-            ".......##...~.......",
-            "......##.........#..",
-            ".....##...~..#......",
-            ".....#...#####......",
-            ".........####....~..",
-            "...........##....C..",
-            "....~..C............",
+            "###........##.................",
+            "##..........#..~..............",
+            "#......#..C....##.#......C....",
+            "......##......##..#...~.......",
+            "......#....~...............#..",
+            ".....#..........C...~.........",
+            ".....#....##.........###......",
+            "..........##...##..####....~..",
+            ".............~.............C..",
+            "....~..C......................",
         };
 
         [MenuItem("BayBay/Rebuild prefabs + scene")]
@@ -101,6 +101,9 @@ namespace BayBay.EditorTools
             // Màu sơn từng máy bay: <tên>_Pri là màu chính, _Sec là màu phụ
             foreach (var (n, a, b) in new[] { ("Falcon", "C62828", "20232B"), ("SaoBang", "E9EEF5", "1F5FD0"), ("ThietGiap", "6E7F3A", "D9A441"), ("UngNhan", "4A5072", "8C5BE8"), ("OngTho", "FFC21A", "2B2F3A"), ("BoNgua", "2FA84F", "C8F04A"), ("CuDem", "33385A", "7A58DC"), ("CaMap", "2C8FA5", "E6EDF0") })
             { Toon(n + "_Pri", a); Toon(n + "_Sec", b); }
+            Toon("PhantomX_Pri", "17151F"); Toon("PhantomX_Sec", "6427A8"); Toon("PhantomX_Light", "C060FF", 0, 50, 2);
+            Toon("Seraph_Pri", "EDF2F7"); Toon("Seraph_Sec", "35C9ED"); Toon("Seraph_Light", "A4FFE9", 0, 50, 2);
+            Toon("Inferno_Pri", "E85D17"); Toon("Inferno_Sec", "282A30"); Toon("Inferno_Light", "FFCC40", 0, 50, 2);
             Mat("Cloud", "BayBay/Cloud", _ => { });
             Mat("FxGlow", "BayBay/Glow", _ => { });
             Mat("FxSmoke", "BayBay/Glow", m => { m.SetFloat("_Dst", 10); m.SetFloat("_Boost", 1); m.renderQueue = 3005; });
@@ -168,6 +171,18 @@ namespace BayBay.EditorTools
                 Plane("CaMap", "Cá Mập", "Săn mồi", "Thân dày, hai giàn tên lửa. Bám mục tiêu không buông.",
                     1120, 43, 86, 36, .15f, 240, 220, true, 20, 0,
                     S(SkillId.Missiles, "Tên lửa", 8, "Phóng 3 tên lửa bám theo mục tiêu đang khóa."), S(SkillId.Shield, "Khiên", 13, "Giảm 75% sát thương nhận vào trong 3,5 giây.")),
+                Plane("PhantomX", "Phantom X", "ST-03 • Phục kích", "Đột nhập sau đội hình, phá tàng hình và truy đuổi mục tiêu bị chậm.",
+                    810, 51, 107, 32, 0.26f, 275, 220, false, 0, 0,
+                    S(SkillId.PhaseShift, "Ẩn pha", 9, "Gỡ chậm, lướt rồi ẩn 3 giây. Bắn sẽ lộ diện."),
+                    S(SkillId.Disrupt, "Phá sóng", 10, "Quét nón 110 m, phá ẩn, gây 150 sát thương và làm chậm 2 giây."), 0.65f),
+                Plane("Seraph", "Seraph", "SP-06 • Hộ vệ", "Bay sát đội hình, điều drone cứu nguy và che chắn cho cả nhóm.",
+                    980, 44, 99, 46, 0.22f, 245, 210, true, 0, 0,
+                    S(SkillId.RepairLink, "Tiếp sức", 10, "Drone hồi 3 đợt, mỗi đợt 10% máu cho đồng đội yếu nhất trong 100 m."),
+                    S(SkillId.Sanctuary, "Thánh vực", 15, "Gỡ chậm và giảm 75% sát thương trong 2 giây cho cả đội gần bạn (75 m)."), 0.56f),
+                Plane("Inferno", "Inferno", "BM-05 • Ném bom", "Máy bay hạng nặng. Bung cánh và mở toàn bộ khoang để ép địch rời vị trí.",
+                    1230, 39, 78, 49, 0.4f, 230, 230, false, 0, 0,
+                    S(SkillId.Volley, "Hỏa tiễn", 9, "Mở hai giàn, phóng 6 rốc-két theo cặp, nổ lan trong 9 m."),
+                    S(SkillId.Apocalypse, "Tận thế", 16, "Cảnh báo rồi dội 3 đợt nổ dọc hướng ngắm, mỗi đợt 180 sát thương."), 0.44f),
             };
             var missile = new GameObject("Missile"); Model("Missile", missile.transform); var missilePrefab = SavePrefab(missile);
             var cfg = Asset(Root + "Data/GameConfig.asset", ScriptableObject.CreateInstance<GameConfig>, out _);
@@ -179,7 +194,7 @@ namespace BayBay.EditorTools
             return cfg;
         }
 
-        static PlaneData Plane(string id, string title, string role, string desc, float hp, float speed, float turn, float dmg, float interval, float bs, float range, bool alt, float fold, float tilt, SkillData s1, SkillData s2)
+        static PlaneData Plane(string id, string title, string role, string desc, float hp, float speed, float turn, float dmg, float interval, float bs, float range, bool alt, float fold, float tilt, SkillData s1, SkillData s2, float modelScale = .7f)
         {
             var d = Asset(Root + $"Data/{id}.asset", ScriptableObject.CreateInstance<PlaneData>, out bool created);
             if (created)
@@ -189,7 +204,7 @@ namespace BayBay.EditorTools
             }
             d.icon = AssetDatabase.LoadAssetAtPath<Sprite>(Root + $"Icons/{id}.png");
             var g = new GameObject("Plane_" + id) { layer = Damageable.PlaneLayer };
-            var vis = new GameObject("Visual").transform; vis.SetParent(g.transform, false); Model("Plane_" + id, vis).transform.localScale = Vector3.one * .7f;
+            var vis = new GameObject("Visual").transform; vis.SetParent(g.transform, false); Model("Plane_" + id, vis).transform.localScale = Vector3.one * modelScale;
             var rb = g.AddComponent<Rigidbody>(); rb.useGravity = false; rb.interpolation = RigidbodyInterpolation.Interpolate; rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
             rb.constraints = RigidbodyConstraints.FreezeRotation;
             var c = g.AddComponent<SphereCollider>(); c.radius = 2.7f;
@@ -228,12 +243,15 @@ namespace BayBay.EditorTools
                 var g = (GameObject)PrefabUtility.InstantiatePrefab(pf, parent); g.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, yaw, 0)); return g;
             }
 
+            if (Map.Length * 2 != ArenaGrid.H || Map.Any(row => row.Length * 2 != ArenaGrid.W))
+                throw new System.InvalidOperationException("Kích thước Map phải bằng một phần tư lưới ArenaGrid.");
+
             var rnd = new System.Random(5); float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
             var map = new GameObject("Map").transform;
             void Rock(float x, float z, float h) { var g = Put(rocks[rnd.Next(4)], map, new Vector3(x + R(-1.5f, 1.5f), 0, z + R(-1.5f, 1.5f)), R(0, 360)); g.transform.localScale = new Vector3(1.12f, h, 1.12f); }
             for (int r = 0; r < ArenaGrid.H; r++) for (int c = 0; c < ArenaGrid.W; c++)
             {
-                char ch = Map[r < 10 ? r : 19 - r][c < 20 ? c : 39 - c];
+                char ch = Map[System.Math.Min(r, ArenaGrid.H - 1 - r)][System.Math.Min(c, ArenaGrid.W - 1 - c)];
                 float x = (c + .5f) * ArenaGrid.Cell - ArenaGrid.HalfX, z = ArenaGrid.HalfZ - (r + .5f) * ArenaGrid.Cell;
                 if (ch == '#') Rock(x, z, R(.92f, 1.2f));
                 else if (ch == 'C') Put(crate, map, new Vector3(x, R(24, 44), z));
@@ -252,12 +270,12 @@ namespace BayBay.EditorTools
                 Rock(sx * (hx + 7), sz * z, R(.8f, 1.25f)); Rock(sx * (hx + 26), sz * (z + 6), R(1, 1.5f));
             }
             // Dãy núi xa hai bên cửa hẻm
-            foreach (var (x, z, k) in new[] { (430f, 95f, 1.5f), (470f, -110f, 1.8f), (560f, 150f, 2.2f), (600f, -170f, 2.4f), (520f, 60f, .9f), (640f, 75f, 1.3f), (700f, -70f, 1.2f) }) foreach (int sx in new[] { -1, 1 })
+            foreach (var (x, z, k) in new[] { (110f, 95f, 1.5f), (150f, -110f, 1.8f), (240f, 150f, 2.2f), (280f, -170f, 2.4f), (200f, 60f, .9f), (320f, 75f, 1.3f), (380f, -70f, 1.2f) }) foreach (int sx in new[] { -1, 1 })
             {
-                var g = Model("Rock_" + rnd.Next(4), map); g.name = "FarRock"; g.transform.SetPositionAndRotation(new Vector3(x * sx, -12, z), Quaternion.Euler(0, R(0, 360), 0)); g.transform.localScale = new Vector3(3 * k, .75f * k, 3 * k);
+                var g = Model("Rock_" + rnd.Next(4), map); g.name = "FarRock"; g.transform.SetPositionAndRotation(new Vector3((hx + x) * sx, -12, z), Quaternion.Euler(0, R(0, 360), 0)); g.transform.localScale = new Vector3(3 * k, .75f * k, 3 * k);
             }
             // Vòm đá bắc ngang hẻm, cao hơn trần bay
-            foreach (var (x, z, yaw, k) in new[] { (-96f, 8f, 90f, 1.25f), (112f, -10f, 78f, 1.3f), (0f, 118f, 90f, 1.2f), (24f, -112f, 100f, 1.2f), (216f, 6f, 92f, 1.5f), (-212f, -4f, 88f, 1.5f) })
+            foreach (var (x, z, yaw, k) in new[] { (-96f, 8f, 90f, 1.25f), (112f, -10f, 78f, 1.3f), (0f, 118f, 90f, 1.2f), (24f, -112f, 100f, 1.2f), (216f, 6f, 92f, 1.5f), (-212f, -4f, 88f, 1.5f), (354f, 12f, 82f, 1.25f), (-354f, -12f, 98f, 1.25f) })
             {
                 var g = Model("Arch", map); g.name = "Arch"; g.transform.SetPositionAndRotation(new Vector3(x, 78, z), Quaternion.Euler(0, yaw, 0)); g.transform.localScale = Vector3.one * k;
             }
@@ -284,14 +302,14 @@ namespace BayBay.EditorTools
             var cam = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>(); cam.gameObject.AddComponent<AudioListener>(); cam.gameObject.AddComponent<CameraRig>();
             cam.fieldOfView = 62; cam.nearClipPlane = .5f; cam.farClipPlane = 1400; cam.clearFlags = CameraClearFlags.Skybox;
             cam.GetUniversalAdditionalCameraData().renderPostProcessing = true;
-            cam.transform.SetPositionAndRotation(new Vector3(-240, 40, 0), Quaternion.Euler(0, 90, 0));
+            cam.transform.SetPositionAndRotation(new Vector3(-ArenaGrid.SpawnX - 18, 40, 0), Quaternion.Euler(0, 90, 0));
 
             // Trận đấu
             var mm = new GameObject("MatchManager").AddComponent<MatchManager>(); mm.config = cfg;
-            mm.blueBase = Put(basePf, null, new Vector3(-272, 32, 0)).GetComponent<BaseCore>(); mm.blueBase.name = "Base_Blue"; mm.blueBase.team = Team.Blue;
-            mm.redBase = Put(basePf, null, new Vector3(272, 32, 0)).GetComponent<BaseCore>(); mm.redBase.name = "Base_Red"; mm.redBase.team = Team.Red;
+            mm.blueBase = Put(basePf, null, new Vector3(-ArenaGrid.BaseX, 32, 0)).GetComponent<BaseCore>(); mm.blueBase.name = "Base_Blue"; mm.blueBase.team = Team.Blue;
+            mm.redBase = Put(basePf, null, new Vector3(ArenaGrid.BaseX, 32, 0)).GetComponent<BaseCore>(); mm.redBase.name = "Base_Red"; mm.redBase.team = Team.Red;
             Transform[] Spawns(float x, string n) => new[] { 0, 30, -30 }.Select(z => { var t = new GameObject(n).transform; t.SetParent(mm.transform); t.position = new Vector3(x, ArenaGrid.MidY, z); return t; }).ToArray();
-            mm.blueSpawns = Spawns(-222, "Spawn_Blue"); mm.redSpawns = Spawns(222, "Spawn_Red");
+            mm.blueSpawns = Spawns(-ArenaGrid.SpawnX, "Spawn_Blue"); mm.redSpawns = Spawns(ArenaGrid.SpawnX, "Spawn_Red");
             new GameObject("HUD", typeof(RectTransform)).AddComponent<HUD>();
 
             EditorSceneManager.SaveScene(scene, ScenePath);

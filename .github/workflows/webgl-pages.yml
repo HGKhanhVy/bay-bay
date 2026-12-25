@@ -1,0 +1,155 @@
+name: Bay Bay WebGL and Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Serialize releases so a running Pages build is never interrupted by another push.
+concurrency:
+  group: bay-bay-webgl-pages
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      ready: ${{ steps.unity.outputs.ready }}
+    steps:
+      - name: Check Unity Personal secrets
+        id: unity
+        env:
+          HAS_EMAIL: ${{ secrets.UNITY_EMAIL != '' }}
+          HAS_PASSWORD: ${{ secrets.UNITY_PASSWORD != '' }}
+          HAS_LICENSE: ${{ secrets.UNITY_LICENSE != '' }}
+        run: |
+          missing=()
+          if [[ "$HAS_EMAIL" != true ]]; then missing+=(UNITY_EMAIL); fi
+          if [[ "$HAS_PASSWORD" != true ]]; then missing+=(UNITY_PASSWORD); fi
+          if [[ "$HAS_LICENSE" != true ]]; then missing+=(UNITY_LICENSE); fi
+          if (( ${#missing[@]} )); then
+            echo "::warning::Build skipped. Missing repository secrets: ${missing[*]}"
+            echo "### WebGL chưa được build" >> "$GITHUB_STEP_SUMMARY"
+            echo "Thêm ${missing[*]} tại [Actions secrets]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/settings/secrets/actions), sau đó chạy lại workflow trên main. Bản đang chơi được giữ nguyên." >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: setup
+    if: needs.setup.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Make room for the Unity WebGL editor on the temporary runner
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h /
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: Library
+          key: webgl-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/**') }}-${{ hashFiles('Assets/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            webgl-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/**') }}-
+
+      - name: Build the production Arena with Unity
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          cliVersion: v0.1.79
+          unityVersion: auto
+          targetPlatform: WebGL
+          versioning: None
+          buildMethod: BayBay.EditorTools.ProjectBuilder.BuildWeb
+          runAsHostUser: true
+
+      - name: Verify the files referenced by the BayBay loader
+        working-directory: Builds/Web
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("index.html").read_text(encoding="utf-8")
+          for suffix in (".loader.js", ".data.unityweb", ".framework.js.unityweb", ".wasm.unityweb"):
+              match = re.search(r'"(Build/[\w.-]+' + re.escape(suffix) + r')"', html)
+              if not match or not Path(match[1]).stat().st_size:
+                  raise SystemExit(f"Missing or empty WebGL file: {suffix}")
+          PY
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: webgl
+          path: Builds/Web/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: gh-pages
+          path: site
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: webgl
+          path: web
+
+      - name: Update gh-pages and verify the published revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          if [[ "$(gh api "$api/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then
+            echo "A newer commit is on main. Skipping this release." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          test -s web/index.html && test -d web/Build || exit 1
+          # Keep the existing README, CNAME and any other non-game files.
+          rm -rf site/Build site/StreamingAssets
+          cp -R web/index.html web/Build site/
+          if [[ -d web/StreamingAssets ]]; then cp -R web/StreamingAssets site/; fi
+          cd site
+          touch .nojekyll
+          git add -A
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "WebGL from ${GITHUB_SHA:0:12}"
+            git push origin HEAD:gh-pages
+          fi
+          revision=$(git rev-parse HEAD)
+          # GITHUB_TOKEN pushes do not trigger branch-based Pages builds automatically.
+          gh api --method POST "$api/pages/builds" --silent
+          for attempt in {1..60}; do
+            result=$(gh api "$api/pages/builds/latest" --jq '[.commit,.status] | join(" ")')
+            if [[ "$result" == "$revision built" ]]; then
+              echo "### [Chơi Bay Bay]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/deployments/github-pages) · $revision" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [[ "$result" == "$revision errored" ]]; then break; fi
+            sleep 10
+          done
+          echo "::error::Pages did not confirm deployment of $revision. Last result: $result"
+          exit 1

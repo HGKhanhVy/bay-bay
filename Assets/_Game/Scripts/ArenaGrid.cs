@@ -7,11 +7,13 @@ namespace BayBay
     public class ArenaGrid
     {
         public static ArenaGrid I;
-        public const int W = 40, H = 20;
+        public const int W = 60, H = 20;
         public const float Cell = 16;
         /// Khoảng độ cao bay được.
         public const float FloorY = 8, CeilY = 64, MidY = 34;
         public const float HalfX = W * Cell / 2, HalfZ = H * Cell / 2;
+
+        public const float BaseX = HalfX - 48, SpawnX = BaseX - 50;
 
         public readonly bool[] blocked = new bool[W * H];
         readonly float[] cost = new float[W * H], g = new float[W * H], f = new float[W * H];

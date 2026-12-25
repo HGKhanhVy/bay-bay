@@ -17,7 +17,27 @@ Mở `Assets/_Game/Scenes/Arena.unity`, bấm Play.
 | E / Space | kỹ năng 2 |
 | Esc | tạm dừng |
 
+Trên web, chuột được giữ trong vùng chơi khi bay. Nếu game yêu cầu, nhấp vào vùng chơi một lần để khóa chuột. Nhấn **Esc** để thả chuột và mở menu, chọn **Tiếp tục** để khóa lại. Khi đổi tab, trận chơi với bot tạm dừng, còn trận mạng vẫn tiếp diễn.
+
 Hết 5 phút thì so máu căn cứ, rồi so số lần hạ. Bắn vỡ thùng tiếp tế để hồi máu, bay vào mây để ẩn mình.
+
+## Bản đồ hẻm núi
+
+Arena dài 960 m theo trục X và rộng 320 m theo trục Z. Hai căn cứ cách nhau 864 m. Mỗi đội xuất phát trước căn cứ 50 m. Lưới tìm đường gồm 60 × 20 ô, mỗi ô 16 m. Trong `ProjectBuilder.cs`, mảng `Map` mô tả 30 × 10 ô ở góc trên bên trái rồi phản chiếu theo hai trục.
+
+![Sơ đồ Arena 960 × 320 m](Arena-960.png)
+
+## Ba máy bay mới
+
+| Chỉ số `-plane` | Máy bay | Q / chuột phải | E / Space |
+|---|---|---|---|
+| 8 | ST-03 Phantom X | Ẩn pha · 9 giây | Phá sóng · 10 giây |
+| 9 | SP-06 Seraph | Tiếp sức · 10 giây | Thánh vực · 15 giây |
+| 10 | BM-05 Inferno | Hỏa tiễn · 9 giây | Tận thế · 16 giây |
+
+Thời gian trong bảng là thời gian hồi chiêu. Phantom X có thể quét máy bay đang ẩn trong hình nón phía trước. Seraph ưu tiên đồng đội còn ít phần trăm máu nhất mỗi nhịp, tự hồi nếu không có đồng đội bị thương trong tầm. Inferno thu cánh khi tăng tốc, bung hết cánh và mở khoang bụng khi dùng Tận thế.
+
+Chơi mạng cần tất cả người chơi dùng giao thức 3 để cùng bố cục Arena và thứ tự thùng tiếp tế. Trạng thái phát hiện mục tiêu được đồng bộ cùng máu, khiên, làm chậm và tàng hình.
 
 ## Chơi chung
 Một người bấm **TẠO PHÒNG** và gửi mã 4 số, người khác nhập mã rồi bấm **VÀO** (hoặc mở link web có đuôi `?phong=1234`). Tối đa 6 người, chỗ trống do bot bay. Chủ phòng thoát thì phòng đóng.
@@ -50,6 +70,7 @@ Code nằm trong `Scripts/Race`: `RaceTrack` (hình dạng đường), `Racer` (
 - Cảm giác camera: component `CameraRig` trên Main Camera.
 - Model, lệnh chạy ghi ở đầu mỗi file trong `BlenderSource`:
   - `build_fleet.py`: 8 máy bay và ảnh biểu tượng (file .blend từng chiếc ở `Fleet/`).
+  - `export_specialists.py` đọc ba file Blender của Phantom X, Seraph và Inferno Compact trong `Fleet/`. Từ thư mục gốc, chạy `blender -b --factory-startup --disable-autoexec -P BlenderSource/export_specialists.py` để xuất lại các FBX và ảnh chọn máy bay. `SpecialistRig.cs` điều khiển các bộ phận chuyển động trong game.
   - `build_world.py`: vách đá, vòm đá, căn cứ.
   - `build_models.py`: thùng, mây, tên lửa, bộ sửa chữa.
   - `sky_kit.py`: bộ hàm dựng hình dùng chung.

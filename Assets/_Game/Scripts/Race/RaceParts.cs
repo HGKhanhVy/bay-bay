@@ -44,7 +44,7 @@ namespace BayBay
         }
 
         /// Đua chỉ dùng bàn phím nên không khóa chuột, chỉ ẩn đi.
-        void LockMouse(bool playing) { if (Racing) { MouseLock.Set(false); Cursor.visible = !playing; } else MouseLock.Set(playing); }
+        void LockMouse(bool playing) { if (Racing) { MouseLock.Set(false); Cursor.visible = !playing; } else FlightPointer.SetFlying(playing); }
 
         public void EndRace()
         {

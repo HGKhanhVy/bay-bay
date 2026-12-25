@@ -24,7 +24,7 @@ namespace BayBay
         public static bool IsClient => Online && !I.link.isHost;
         public static bool IsHost => Online && I.link.isHost;
 
-        const byte Version = 20; // tăng lên khi đổi cấu trúc gói tin
+        const byte Version = 21; // Race modes, 11 planes and the 960 m arena must match across peers.
         const int Seats = 6;
         const float SendEvery = 1 / 20f;
         enum Msg : byte { Hello, Refuse, Room, Pick, Swap, Start, World, Me, Skill, Kill, Pop, Bump, End, Feed, RaceWorld, RaceMe, RaceAct, RaceEnd }
@@ -160,7 +160,7 @@ namespace BayBay
         }
         void WriteRoom(BinaryWriter w) { w.Write((byte)MatchManager.Mode); foreach (var s in Room) { w.Write((short)s.peer); w.Write((byte)s.plane); w.Write(s.name); } }
         void ReadRoom(BinaryReader r) { MatchManager.Mode = (GameMode)Mathf.Clamp(r.ReadByte(), 0, 2); foreach (var s in Room) { s.peer = r.ReadInt16(); s.plane = PlaneIndex(r.ReadByte()); s.name = Clean(r.ReadString()); } Revision++; }
-        static int PlaneIndex(int i) => Mathf.Clamp(i, 0, MatchManager.I ? MatchManager.I.config.planes.Length - 1 : 7);
+        static int PlaneIndex(int i) => Mathf.Clamp(i, 0, MatchManager.I ? MatchManager.I.config.planes.Length - 1 : 10);
 
         /// Chủ phòng bấm bắt đầu: chỗ trống giao cho bot rồi cả phòng cùng vào trận.
         public void StartMatch()

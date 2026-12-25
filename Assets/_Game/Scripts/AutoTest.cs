@@ -9,7 +9,7 @@ using UnityEngine.InputSystem.LowLevel;
 namespace BayBay
 {
     /// Kiểm thử tự động (chỉ có trong development build):
-    /// BayBay.exe -autotest <thư mục ảnh> [-plane 0..7] [-fast 1]
+    /// BayBay.exe -autotest <thư mục ảnh> [-plane 0..10] [-fast 1]
     public class AutoTest : MonoBehaviour
     {
         static string Arg(string n) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, n); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }

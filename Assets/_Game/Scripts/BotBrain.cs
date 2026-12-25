@@ -101,6 +101,12 @@ namespace BayBay
                 if (me.CooldownLeft(i) > 0 || Random.value < .45f) continue;
                 bool use = me.Skill(i).id switch
                 {
+                    SkillId.PhaseShift => (retreating || Time.time < jinkUntil) && d < 145,
+                    SkillId.Disrupt => !me.Cloaked && los && d < 105 && Ahead(target.Pos, .87f),
+                    SkillId.RepairLink => AllyHurt() || me.Hp < me.maxHp * .68f,
+                    SkillId.Sanctuary => d < 115 && !me.Shielded && (AllyHurt() || me.Hp < .72f * me.maxHp),
+                    SkillId.Volley => los && d < 195 && Ahead(target.Pos, .88f) || hitBase,
+                    SkillId.Apocalypse => los && d < 150 && d > 30 && Ahead(target.Pos, .94f) || hitBase,
                     SkillId.Dash => (retreating && d < 130) || Time.time < jinkUntil,
                     SkillId.Missiles => los && d < 200 && Ahead(target.Pos, .8f),
                     SkillId.Barrage => los && d < 170 && Ahead(target.Pos, .95f) || hitBase,
@@ -113,7 +119,10 @@ namespace BayBay
                     SkillId.Mines => target && d < 90 && !Ahead(target.Pos, -.3f),
                     _ => false
                 };
-                if (use) me.UseSkill(i);
+                if (!use) continue;
+                if (me.Skill(i).id is SkillId.Disrupt or SkillId.Volley or SkillId.Apocalypse)
+                    me.aimPoint = hitBase ? Foe.Pos : PlayerInput.Lead(me, target);
+                me.UseSkill(i);
             }
         }
 
@@ -197,6 +206,7 @@ namespace BayBay
         void AimAndFire()
         {
             me.fire = false;
+            if (me.Cloaked && me.Skill(0).id == SkillId.PhaseShift) return;
             if (target && target.Alive)
             {
                 float d = Vector3.Distance(target.Pos, me.Pos);

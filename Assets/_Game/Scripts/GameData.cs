@@ -4,7 +4,7 @@ using UnityEngine;
 namespace BayBay
 {
     public enum Team { Blue, Red }
-    public enum SkillId { Dash, Missiles, Shield, BombRun, RailShot, Cloak, HealPulse, Emp, Barrage, Mines }
+    public enum SkillId { Dash, Missiles, Shield, BombRun, RailShot, Cloak, HealPulse, Emp, Barrage, Mines, PhaseShift, Disrupt, RepairLink, Sanctuary, Volley, Apocalypse }
 
     [Serializable]
     public class SkillData

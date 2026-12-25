@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f31d3af0c6f45841920dfdd86f8b190, type: 3}
+  m_Name: Inferno
+  m_EditorClassIdentifier: Assembly-CSharp::BayBay.PlaneData
+  title: "Inferno"
+  role: "BM-05 \u2022 N\u00e9m bom"
+  description: "M\u00e1y bay h\u1ea1ng n\u1eb7ng. Bung c\u00e1nh v\u00e0 m\u1edf to\u00e0n b\u1ed9 khoang \u0111\u1ec3 \u00e9p \u0111\u1ecbch r\u1eddi v\u1ecb tr\u00ed."
+  prefab: {fileID: 8618870479618320759, guid: 3e5d0993e4994fda9d07456cd677ce7d, type: 3}
+  icon: {fileID: 21300000, guid: f7f83b1804c84c59a097add80737fc25, type: 3}
+  maxHp: 1230
+  speed: 39
+  turn: 78
+  damage: 49
+  fireInterval: 0.4
+  bulletSpeed: 230
+  range: 230
+  alternateMuzzles: 0
+  wingFold: 0
+  wingTilt: 0
+  skill1:
+    id: 14
+    title: "H\u1ecfa ti\u1ec5n"
+    description: "M\u1edf hai gi\u00e0n, ph\u00f3ng 6 r\u1ed1c-k\u00e9t theo c\u1eb7p, n\u1ed5 lan trong 9 m."
+    cooldown: 9
+  skill2:
+    id: 15
+    title: "T\u1eadn th\u1ebf"
+    description: "C\u1ea3nh b\u00e1o r\u1ed3i d\u1ed9i 3 \u0111\u1ee3t n\u1ed5 d\u1ecdc h\u01b0\u1edbng ng\u1eafm, m\u1ed7i \u0111\u1ee3t 180 s\u00e1t th\u01b0\u01a1ng."
+    cooldown: 16

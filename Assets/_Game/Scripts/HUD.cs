@@ -31,7 +31,7 @@ namespace BayBay
         Text timer, blueKills, redKills, hpText, respawn, status, title, role, desc, skills, stats;
         float hurtA, lastHp, lockSize;
         RectTransform reticle, noseDot, bracket, leadDot;
-        Text lockText;
+        Text lockText, pointerHint;
         RectTransform solo, lobby;
         InputField codeInput;
         GameObject startBtn, statusBox, dragHint, lockHint;
@@ -301,10 +301,11 @@ namespace BayBay
 
             status = Txt(game, Bottom, new Vector2(0, 60), new Vector2(700, 40), "", 28, Gold, TextAnchor.MiddleCenter, true);
             respawn = Txt(game, Mid, new Vector2(0, 90), new Vector2(900, 120), "", 48, Color.white, TextAnchor.MiddleCenter, true);
-            var lh = Img(game, Mid, new Vector2(0, -190), new Vector2(520, 52), Panel);
-            Txt(lh.transform, Mid, Vector2.zero, new Vector2(510, 48), "Bấm chuột để khóa chuột vào game", 26, Gold, TextAnchor.MiddleCenter, true);
-            lockHint = lh.gameObject; lockHint.SetActive(false);
             BuildAim();
+            var lh = Img(game, Mid, new Vector2(0, -190), new Vector2(840, 76), Panel);
+            lockHint = lh.gameObject; lockHint.SetActive(false);
+            pointerHint = Txt(lh.transform, Mid, Vector2.zero, new Vector2(830, 72), "", 24, Gold, TextAnchor.MiddleCenter, true);
+            pointerHint.raycastTarget = false;
 
             foreach (var p in PlaneController.Planes) if (!p.IsPlayer) AddBar(p, 74, p.DisplayName);
             foreach (var c in new[] { mm.redBase, mm.blueBase })
@@ -451,9 +452,11 @@ namespace BayBay
                 skillKey[i].enabled = cd <= 0;
                 skillCd[i].text = cd > 0 ? Mathf.CeilToInt(cd).ToString() : "";
             }
-            bool playing = mm.State == MatchState.Playing;
-            UpdateAim(p, playing); UpdateBeacons(p);
-            lockHint.SetActive(MouseLock.Supported && playing && !mm.MenuOpen && !MouseLock.Locked);
+            bool playing = mm.State == MatchState.Playing && !mm.MenuOpen;
+            pointerHint.text = !playing ? "" : FlightPointer.Waiting ? "Nhấp vào game để khóa chuột và lái máy bay"
+                : FlightPointer.Unavailable ? "Chưa khóa được chuột. Nhấn Esc rồi chọn Tiếp tục để thử lại." : "";
+            lockHint.SetActive(pointerHint.text.Length > 0);
+            UpdateAim(p, playing && !FlightPointer.Waiting); UpdateBeacons(p);
             status.text = !p.Alive || !playing ? "" : p.Slowed ? "BỊ LÀM CHẬM" : p.Cloaked ? "ĐANG TÀNG HÌNH" : p.InCloud ? "ẨN TRONG MÂY" : p.Shielded ? "KHIÊN" : "";
             respawn.text = p.Alive || !playing ? "" : $"Bị bắn hạ\n<size=32>Hồi sinh sau {Mathf.CeilToInt(Mathf.Max(0, p.RespawnAt - Time.time))}</size>";
             if (p.Hp < lastHp - 1) hurtA = Mathf.Min(.28f, hurtA + .1f);
