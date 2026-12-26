@@ -32,6 +32,7 @@ namespace BayBay
             if (NetGame.IsHost) NetGame.I.OnDamage(this, source, amount);
             Hp -= amount;
             if (source) source.DamageDealt += amount;
+            if (source && source.IsPlayer) FlightOverlay.Hit();
             if (HUD.I && source && source.IsPlayer) HUD.I.Popup(Pos, Mathf.RoundToInt(amount).ToString(), new Color(1, .9f, .35f));
             else if (HUD.I && this is PlaneController { IsPlayer: true }) HUD.I.Popup(Pos, "-" + Mathf.RoundToInt(amount), new Color(1, .35f, .3f));
             if (Hp <= 0) Die(source);

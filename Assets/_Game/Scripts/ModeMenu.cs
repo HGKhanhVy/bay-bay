@@ -45,6 +45,7 @@ namespace BayBay
             BuildHangar();
             BuildLobby();
             BuildHeader();
+            BuildMix();
             wasJoined = NetGame.I.Joined;
             SetStep(wasJoined ? MenuStep.Room : MenuStep.Modes);
             if (!wasJoined) JoinFromLink();
@@ -117,6 +118,7 @@ namespace BayBay
                 Flat(stripe); stripe.gameObject.AddComponent<Slant>().skew = .32f;
             }
             Txt(brand.transform, left, new Vector2(72, 0), new Vector2(190, 60), "<i>BAY BAY</i>", 36, Color.white, TextAnchor.MiddleLeft, true);
+            BtnSmall(bar, left, new Vector2(266,0), new Vector2(145,52), "Cài đặt", Glass, () => mixPanel.gameObject.SetActive(true), 21);
             var back = BtnSmall(bar, left, Vector2.zero, new Vector2(206, 56), "Quay lại", Glass, Back, 22);
             backButton = back.gameObject; backLabel = back.GetComponentInChildren<Text>();
 
@@ -148,6 +150,7 @@ namespace BayBay
         {
             muted = !muted;
             AudioListener.volume = muted ? 0 : 1;
+            PlayerPrefs.SetInt("Muted",muted?1:0);
             muteBtnTxt.text = muted ? "Bật âm" : "Tắt âm";
         }
 
@@ -204,6 +207,7 @@ namespace BayBay
         void SetStep(MenuStep next)
         {
             step = next;
+            Sfx.Hangar(step!=MenuStep.Modes);
             bool modes = step == MenuStep.Modes, choosing = step == MenuStep.Aircraft;
             modeSky.SetActive(modes);
             modeScreen.gameObject.SetActive(modes);
@@ -217,6 +221,7 @@ namespace BayBay
             heading.text = "Chọn chế độ";
             context.gameObject.SetActive(!modes);
             helpOverlay.gameObject.SetActive(false);
+            mixPanel.gameObject.SetActive(false);
             statusBox.SetActive(false);
             if (choosing) ApplyFilter(0);
             ShowMode();

@@ -1,0 +1,116 @@
+using UnityEngine;
+
+namespace BayBay
+{
+    public partial class PlaneController
+    {
+        public float FlightSpeed=>speed;
+        public (string motor,float pitch) SoundProfile {get;private set;}
+        Color exhaust;
+        bool burning,closePass,phase,guard;
+        float sparkAt,smokeAt,phaseAmount;
+        MaterialPropertyBlock phaseBlock;
+        void ChangePhase(bool cloaked)
+        {
+            float target=cloaked?1:0;
+            if(phaseAmount==target)return;
+            phaseAmount=Mathf.MoveTowards(phaseAmount,target,Time.deltaTime*4);
+            phaseBlock??=new MaterialPropertyBlock();
+            phaseBlock.SetFloat("_Phase",phaseAmount);
+            foreach(var mesh in renderers)mesh.SetPropertyBlock(phaseAmount==0?null:phaseBlock);
+        }
+        void ConfigureFlight()
+        {
+            SoundProfile=data.name switch{
+                "SaoBang"=>("Cruise",1.24f), "XichUng"=>("Cruise",1.11f),
+                "ThietGiap"=>("HeavyFan",.76f),"UngNhan"=>("Cruise",.94f),
+                "OngTho"=>("Fan",1.23f),"BoNgua"=>("Fan",1.47f),
+                "CuDem"=>("Flux",.73f),"CaMap"=>("HeavyFan",1.14f),
+                "PhantomX"=>("Flux",1.28f),"Seraph"=>("Fan",.94f),
+                "Inferno"=>("HeavyFan",.88f),_=>("Cruise",1f)
+            };
+            exhaust=data.name switch{
+                "PhantomX"=>new Color(.69f,.28f,1),"Seraph"=>new Color(.23f,1,.91f),
+                "Inferno"=>new Color(1,.45f,.08f),_=>Color.Lerp(GameConfig.TeamColor(team),Color.white,.37f)
+            };
+        }
+        void FlightFeedback()
+        {
+            if(!shown || !Alive || !MatchManager.Playing)return;
+            bool drift=racer!=null && racer.Drifting, cloak=racer!=null?racer.Cloaked:Cloaked;
+            bool shield=racer!=null?racer.Shielded:Shielded;
+            var col=drift?Color.Lerp(new Color(1,.39f,.04f),Color.cyan,racer.gauge):Boosting?new Color(.21f,.89f,1):exhaust;
+            if(!IsPlayer && MatchManager.I.Player)
+            {
+                float d=(MatchManager.I.Player.Pos-Pos).sqrMagnitude;
+                if(d<425 && !closePass && !cloak && Vector3.Dot(Forward,MatchManager.I.Player.Forward)<.8f)
+                {Sfx.Play("Fly",Pos,.55f);closePass=true;}
+                if(d>1600)closePass=false;
+                if(d>90000)return;
+            }
+            if(guard && !shield){Fx.Spark(Pos,Color.cyan,13,7);Sfx.Play("Break",Pos,.32f);}
+            guard=shield;
+            ChangePhase(cloak);
+            if(phase && !cloak){Fx.Ring(Pos,exhaust,8,.3f); Sfx.Play("Phase",Pos,.35f);}
+            phase=cloak;
+            if(racer==null && Boosting && !burning)Fx.Ring(Pos-Forward*3,col,7,.42f);
+            burning=Boosting;
+            float bank=Mathf.Clamp01(Mathf.Abs(yawRate/data.turn));
+            if(cloak)col=new Color(.67f,.32f,1);
+            foreach(var trail in trails)
+            {
+                var tint=col; tint.a=drift?.9f:Boosting?.69f:.06f+bank*.45f;
+                trail.startColor=tint; tint.a=0; trail.endColor=tint;
+                trail.startWidth=drift?.84f:Boosting?.62f:.26f+bank*.32f;
+                trail.time=Boosting?.74f:.41f;
+            }
+            if(Time.time>=sparkAt)
+            {
+                sparkAt=Time.time+(Sfx.Quality==2?.028f:Sfx.Quality==1?.052f:.1f)*(IsPlayer?1:2);
+                foreach(var f in flames)
+                {
+                    Fx.Flash(f.position,col,Boosting?1.85f:.82f);
+                    if(Boosting && Sfx.Quality>0)Fx.Streak(f.position,-Forward*8,col,.22f,.16f);
+                }
+                if(drift || bank>.66f || cloak)
+                    foreach(var t in trails)
+                        if(drift || cloak)Fx.Streak(t.transform.position,-Forward*6,cloak?exhaust:col,.24f,.29f);
+                        else if(Sfx.Quality>0)Fx.Smoke(t.transform.position,new Color(.9f,.97f,1,.19f),1,.68f);
+            }
+            if(racer==null && Hp<maxHp*.27f && Time.time>=smokeAt)
+            {
+                smokeAt=Time.time+.09f; Fx.Smoke(Pos-Forward*3,new Color(.13f,.09f,.13f,.58f),1,1.3f);
+                Fx.Streak(Pos-Forward*2,-Forward*4,Color.yellow,.21f,.24f);
+            }
+        }
+        public void SkillFeedback(SkillId id)
+        {
+            var violet=new Color(.68f,.2f,1);var mint=new Color(.22f,1,.85f);
+            string sound=id switch {
+                SkillId.Missiles=>"Rocket",SkillId.Shield=>"Shield",SkillId.BombRun=>"Door",
+                SkillId.RailShot=>"Rail",SkillId.Cloak=>"Cloak",SkillId.HealPulse=>"Heal",
+                SkillId.Emp=>"Emp",SkillId.Barrage=>"Volley",SkillId.Mines=>"Mine",
+                SkillId.PhaseShift=>"Phase",SkillId.Disrupt=>"Disrupt",SkillId.RepairLink=>"Drone",
+                SkillId.Sanctuary=>"Sanctuary",SkillId.Volley=>"Slam",SkillId.Apocalypse=>"Charge",_=>"Dash"};
+            Sfx.Play(sound,Pos,IsPlayer?.74f:.48f);
+            switch(id)
+            {
+                case SkillId.PhaseShift:case SkillId.Cloak:
+                    Fx.Pulse(Pos,violet,6,.3f); Fx.Spark(Pos,violet,19,6);break;
+                case SkillId.Disrupt:case SkillId.Emp:
+                    Fx.Halo(transform,violet,5,.45f);break;
+                case SkillId.Sanctuary:case SkillId.RepairLink:case SkillId.HealPulse:
+                    Fx.Halo(rig?.Point("Sanctuary_Origin")??transform,mint,id==SkillId.Sanctuary?8:5,1.55f);
+                    Fx.Spark(Pos,mint,15,5);break;
+                case SkillId.Volley:case SkillId.Apocalypse:case SkillId.BombRun:
+                    Fx.Flash(Pos+Forward*3,new Color(1,.36f,.05f),3);
+                    Sfx.Play("Door",Pos,.65f);break;
+                case SkillId.RailShot:case SkillId.Barrage:case SkillId.Missiles:
+                    foreach(var m in muzzles) Fx.Flash(m.position,exhaust,2);break;
+                case SkillId.Mines: Fx.Spark(Pos-Forward*4,Color.yellow,9,5);break;
+                case SkillId.Dash: Fx.Streak(Pos,-Forward*15,exhaust,.6f,.31f);break;
+                case SkillId.Shield: Fx.Halo(transform,Color.cyan,5,.6f);break;
+            }
+        }
+    }
+}

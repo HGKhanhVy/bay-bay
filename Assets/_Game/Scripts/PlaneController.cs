@@ -92,7 +92,7 @@ namespace BayBay
 
         public void Setup(Team t, Vector3 spawn, string displayName, bool player)
         {
-            team = t; DisplayName = displayName; IsPlayer = player; spawnPoint = spawn; name = displayName;
+            team = t; ConfigureFlight(); DisplayName = displayName; IsPlayer = player; spawnPoint = spawn; name = displayName;
             Fx.Tint(visual, t, true);
             var points = visual.GetComponentsInChildren<Transform>();
             trails = points.Where(p => p.name.StartsWith("Wing_Trail")).Select(p => Fx.Trail(p)).ToArray();
@@ -109,6 +109,7 @@ namespace BayBay
         void Spawn()
         {
             Hp = maxHp; Energy = 1; exhausted = false;
+            phase=burning=guard=closePass=false;
             transform.position = spawnPoint; rb.position = spawnPoint;
             heading = team == Team.Blue ? 90 : -90; pitch = yawRate = pitchRate = 0; speed = CruiseSpeed;
             rb.linearVelocity = Forward * speed;
@@ -137,6 +138,7 @@ namespace BayBay
             shieldFx.SetActive(Shielded || Protected && Time.time % .3f < .18f);
             var pt = MatchManager.I.Player;
             SetShown(!pt || VisibleTo(pt.team));
+            FlightFeedback();
 
             if (fire && MatchManager.Playing && Time.time >= nextFire) Shoot();
             if (Slowed && Random.value < dt * 20) Fx.Spark(Pos, new Color(.6f, .5f, 1), 1, 3);
@@ -187,8 +189,6 @@ namespace BayBay
                 float s = flameSize[i];
                 flames[i].localScale = new Vector3(s * .62f, s * .62f, s * 5.2f * thrust * Random.Range(.85f, 1.15f));
             }
-            float a = Mathf.Clamp01(Mathf.Abs(yawRate) / data.turn * .7f + Mathf.Abs(strafe) * .4f + (Boosting ? .6f : .08f));
-            foreach (var t in trails) t.startColor = new Color(1, .96f, .9f, a);
         }
 
         void FixedUpdate()
@@ -215,7 +215,7 @@ namespace BayBay
             Fx.Spark(c.GetContact(0).point, new Color(1, .7f, .3f), enter ? 8 : 1, 8);
             if (!enter || into < .4f || Time.time < nextBump) return;
             nextBump = Time.time + 1;
-            Sfx.Play(Sfx.Heavy, Pos, .5f);
+            Sfx.Play("Crash", Pos, .5f);
             if (NetGame.IsClient) NetGame.I.Bump(); else TakeDamage(maxHp * .04f, null);
         }
 
@@ -268,9 +268,9 @@ namespace BayBay
             {
                 var origin = muzzles[(data.alternateMuzzles ? muzzleIndex++ : i) % muzzles.Count].position;
                 Projectile.Fire(this, team, origin, AimDir(origin), data.damage, data.bulletSpeed + speed, data.range);
-                if (shown) Fx.Flash(origin, GameConfig.TeamColor(team), 1.1f);
+                if (shown) { Fx.Flash(origin, exhaust, 1.1f); Fx.Streak(origin,Forward*12,exhaust,.28f,.065f); }
             }
-            Sfx.Play(data.damage > 100 ? Sfx.Heavy : Sfx.Shoot, Pos, IsPlayer ? .3f : .2f);
+            Sfx.Play(data.damage > 100 ? "Cannon" : data.skill1.id is SkillId.PhaseShift or SkillId.RepairLink ? "Plasma" : Sfx.Shoot, Pos, IsPlayer ? .3f : .2f);
         }
 
         void Reveal() { revealUntil = Time.time + 1; cloakUntil = 0; protectUntil = 0; }
@@ -287,6 +287,7 @@ namespace BayBay
             readyAt[i] = Time.time + s.cooldown; skillAt = Time.time;
             NetGame.I?.OnSkill(this, i);
             var color = GameConfig.TeamColor(team);
+            SkillFeedback(s.id);
             switch (s.id)
             {
                 case SkillId.Dash:
@@ -294,13 +295,13 @@ namespace BayBay
                     dashUntil = Time.time + .32f; dashSpin = strafe > 0 ? -360 : 360;
                     slowUntil = 0; protectUntil = Mathf.Max(protectUntil, Time.time + .35f);
                     Fx.Ring(Pos, color, 9, .35f);
-                    Sfx.Play(Sfx.Dash, Pos, .6f);
+
                     break;
                 case SkillId.Missiles:
                     Reveal();
                     for (int m = -1; m <= 1; m++)
                         Projectile.FireMissile(this, Pos, Facing * Quaternion.Euler(-6, m * 24, 0) * Vector3.forward, 95, 120, 330, 8, 2.6f, MissileTarget);
-                    Sfx.Play(Sfx.Heavy, Pos, .6f);
+
                     break;
                 case SkillId.Barrage:
                     Reveal();
@@ -309,7 +310,7 @@ namespace BayBay
                 case SkillId.Shield:
                     shieldUntil = Time.time + 3.5f;
                     Fx.Ring(Pos, color, 10, .4f);
-                    Sfx.Play(Sfx.Heal, Pos, .5f);
+
                     break;
                 case SkillId.BombRun:
                     Reveal();
@@ -323,13 +324,13 @@ namespace BayBay
                     cloakUntil = Time.time + 5;
                     revealUntil = 0;
                     Fx.Smoke(Pos, new Color(.75f, .7f, 1, .6f), 14, 2);
-                    Sfx.Play(Sfx.Dash, Pos, .5f);
+
                     break;
                 case SkillId.HealPulse:
                     foreach (var p in Planes)
                         if (p.team == team && p.Alive && Vector3.Distance(p.Pos, Pos) < 90) p.Heal(p.maxHp * .28f);
                     Fx.Pulse(Pos, new Color(.35f, 1, .45f), 90, .7f);
-                    Sfx.Play(Sfx.Heal, Pos, .7f);
+
                     break;
                 case SkillId.Emp:
                     Reveal();
@@ -337,18 +338,18 @@ namespace BayBay
                         if (p.team != team && p.Alive && !p.Shielded && !p.Protected && Vector3.Distance(p.Pos, Pos) < 65) p.slowUntil = Time.time + 2.5f;
                     Explode(Pos, 60, 120, team, this);
                     Fx.Pulse(Pos, new Color(.65f, .45f, 1), 65, .55f);
-                    Sfx.Play(Sfx.Laser, Pos, .7f);
+
                     break;
                 case SkillId.Mines:
                     for (int m = 0; m < 4; m++) Mine.Drop(this, Pos - Forward * 6, Facing * new Vector3((m - 1.5f) * 9, (m % 2 * 2 - 1) * 5, -16));
-                    Sfx.Play(Sfx.Heavy, Pos, .5f);
+
                     break;
                 case SkillId.PhaseShift:
                     dashDir = (Forward + Quaternion.Euler(0, heading, 0) * Vector3.right * (strafe * 1.4f)).normalized;
                     dashUntil = Time.time + .32f; dashSpin = strafe > 0 ? -360 : 360;
                     slowUntil = 0; revealUntil = 0; cloakUntil = Time.time + 3.3f;
                     Fx.Ring(Pos, new Color(.6f, .2f, 1), 9, .35f); Fx.Smoke(Pos, new Color(.55f, .3f, 1, .6f), 14, 2);
-                    Sfx.Play(Sfx.Dash, Pos, .6f);
+
                     break;
                 case SkillId.Disrupt:
                     Reveal(); rig?.OpenBays(1);
@@ -362,7 +363,7 @@ namespace BayBay
                     foreach (var p in Planes)
                         if (p.team == team && p.Alive && Vector3.Distance(p.Pos, Pos) < 75) { p.slowUntil = 0; p.shieldUntil = Mathf.Max(p.shieldUntil, Time.time + 2); }
                     Fx.Pulse(rig?.Origin("Sanctuary_Origin") ?? Pos, new Color(.45f, 1, .9f), 75, .7f);
-                    Sfx.Play(Sfx.Heal, Pos, .7f);
+
                     break;
                 case SkillId.Volley:
                     Reveal(); rig?.OpenBays(1.6f); rig?.ExpandWings(1.8f);
@@ -395,7 +396,7 @@ namespace BayBay
             }
             for (int i = 1; i <= 4; i++) Fx.Ring(Pos + f * (reach * i / 4), violet, reach * i / 4 * .53f, .2f + i * .08f);
             foreach (var n in new[] { "Disruptor_L", "Disruptor_R" }) { var o = rig?.Origin(n) ?? Pos; Fx.Beam(o, o + f * reach, violet); }
-            Sfx.Play(Sfx.Laser, Pos, .7f);
+
         }
 
         /// Drone chữa ba đợt, mỗi đợt chọn lại đồng đội yếu nhất ở gần. Không ai cần thì chữa cho mình.
@@ -412,8 +413,9 @@ namespace BayBay
                 if (!Alive) yield break;
                 if (weak && weak.Alive)
                 {
+                    if (weak != this && weak.Hp<weak.maxHp && IsPlayer && i==0) Sfx.PlayUI("Assist",.42f);
                     weak.Heal(weak.maxHp * .1f);
-                    foreach (var n in new[] { "Drone_Beam_L", "Drone_Beam_R" }) Fx.Beam(rig?.Origin(n) ?? Pos, weak.Pos, cyan);
+                    foreach (var n in new[] { "Drone_Beam_L", "Drone_Beam_R" }) Fx.Beam(rig?.Origin(n) ?? Pos, weak.Pos, cyan, rig?.Point(n), weak.transform);
                     Fx.Ring(weak.Pos, cyan, 8, .35f);
                     Sfx.Play(Sfx.Heal, weak.Pos, .45f);
                 }
@@ -431,7 +433,7 @@ namespace BayBay
                     var o = rig?.Origin(n) ?? Pos;
                     Projectile.FireMissile(this, o, AimDir(o), 85, 150, 270, 9, 1.2f, MissileTarget);
                 }
-                Sfx.Play(Sfx.Heavy, Pos, .5f);
+                Sfx.Play("Rocket", Pos, .52f);
                 yield return new WaitForSeconds(.2f);
             }
         }
@@ -441,8 +443,8 @@ namespace BayBay
             const float r = 22; float reach = 118;
             if (Physics.Raycast(origin, dir, out var wall, reach, ObstacleMask)) reach = wall.distance;
             Vector3 At(int i) => origin + dir * Mathf.Min(reach, 42 + i * 38);
-            for (int i = 0; i < 3; i++) Fx.Ring(At(i), new Color(1, .25f, .05f), r, .75f + i * .28f);
-            Sfx.Play(Sfx.Heavy, Pos, .6f);
+            for (int i = 0; i < 3; i++) Fx.Warning(At(i), r, .75f + i * .28f);
+            Sfx.Play("Slam", Pos, .6f);
             yield return new WaitForSeconds(.75f);
             for (int i = 0; i < 3; i++)
             {
@@ -460,7 +462,7 @@ namespace BayBay
                 var spread = Random.insideUnitCircle * 7;
                 var origin = Pos + Facing * new Vector3(i % 2 == 0 ? 2.2f : -2.2f, .8f, 0);
                 Projectile.FireMissile(this, origin, Quaternion.AngleAxis(spread.x, Vector3.up) * Quaternion.AngleAxis(spread.y, Facing * Vector3.right) * AimDir(origin), 48, 150, 260, 6, .9f, MissileTarget);
-                Sfx.Play(Sfx.Shoot, Pos, .4f);
+                Sfx.Play("Burst", Pos, .4f);
                 yield return new WaitForSeconds(.08f);
             }
         }
@@ -468,7 +470,7 @@ namespace BayBay
         IEnumerator BombRun(Vector3 origin, Vector3 dir)
         {
             const float r = 15;
-            for (int i = 0; i < 6; i++) Fx.Ring(origin + dir * (32 + i * 20), new Color(1, .5f, .1f), r, .4f + i * .1f);
+            for (int i = 0; i < 6; i++) Fx.Warning(origin + dir * (32 + i * 20), r, .4f + i * .1f);
             yield return new WaitForSeconds(.35f);
             for (int i = 0; i < 6; i++)
             {
@@ -496,7 +498,7 @@ namespace BayBay
             }
             Fx.Beam(a, Pos + f * len, GameConfig.TeamColor(team));
             Fx.Spark(Pos + f * len, GameConfig.TeamColor(team), 12, 7);
-            Sfx.Play(Sfx.Laser, Pos, .8f);
+            Sfx.Play("Crack", Pos, .38f);
         }
 
         public void Heal(float amount)
@@ -511,7 +513,7 @@ namespace BayBay
         public override void TakeDamage(float amount, PlaneController source)
         {
             if (Protected || NetGame.IsClient) return;
-            if (Shielded) amount *= .25f;
+            if (Shielded) { amount *= .25f; Fx.Halo(transform,Color.cyan,4.5f,.19f); Sfx.Play("Shatter",Pos,.33f); }
             base.TakeDamage(amount, source);
             if (IsPlayer) CameraRig.Shake(.15f);
         }

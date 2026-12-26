@@ -84,7 +84,7 @@ namespace BayBay
             steer = new Vector2(racer.Spinning ? 0 : racer.steer, 0); strafe = racer.Drifting ? racer.steer * .4f : 0; brake = racer.brake && !racer.Boosted; fire = false;
             Boosting = racer.Boosted; yawRate = Mathf.Clamp(racer.yawRate * 1.3f, -data.turn, data.turn); pitchRate = 0;
             speed = data.speed * BoostFactor * racer.speed / (racer.top * 1.38f) * (racer.Nitro ? 1.35f : 1);
-            Animate(dt); shieldFx.SetActive(racer.Shielded); SetShown(!RaceManager.I.HiddenFromMe(racer));
+            Animate(dt); shieldFx.SetActive(racer.Shielded); SetShown(!RaceManager.I.HiddenFromMe(racer)); FlightFeedback();
             if (shown && racer.Drifting && Random.value < dt * 40) Fx.Spark(Pos - CamFacing * Vector3.forward * 2 + Vector3.down, racer.Slip > 0 ? new Color(.4f, .9f, 1) : new Color(1, .7f, .3f), 1, 4);
         }
     }

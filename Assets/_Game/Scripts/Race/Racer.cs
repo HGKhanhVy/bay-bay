@@ -167,7 +167,7 @@ namespace BayBay
             if (RaceManager.Items) return;     // đua đạo cụ: N2O lấy từ hộp
             gauge += v;
             if (gauge < 1) return;
-            if (nitros < MaxNitro) { nitros++; gauge -= 1; if (plane.IsPlayer) Sfx.PlayUI(Sfx.Heal); } else gauge = 1;
+            if (nitros < MaxNitro) { nitros++; gauge -= 1; if (plane.IsPlayer) Sfx.PlayUI("Full"); } else gauge = 1;
         }
 
         void Walls()
@@ -181,7 +181,7 @@ namespace BayBay
             if (into <= 0) return;
             float hit = Mathf.Sin(into * Mathf.Deg2Rad);
             // Quệt nhẹ thì trượt theo vách, đâm thẳng thì mất nhiều tốc độ.
-            if (Now > scrapeAt) { speed *= 1 - hit * .75f; scrapeAt = Now + .35f; Fx.Spark(Pos + RaceTrack.RightOf(Track.Forward(total)) * (side * 3), new Color(1, .7f, .3f), 8, 8); if (hit > .3f) { Sfx.Play(Sfx.Heavy, Pos, .5f); if (plane.IsPlayer) CameraRig.Shake(hit * .4f); } }
+            if (Now > scrapeAt) { speed *= 1 - hit * .75f; scrapeAt = Now + .35f; Fx.Spark(Pos + RaceTrack.RightOf(Track.Forward(total)) * (side * 3), new Color(1, .7f, .3f), 8, 8); if (hit > .3f) { Sfx.Play("Crash", Pos, .5f); if (plane.IsPlayer) CameraRig.Shake(hit * .4f); } }
             else if (Random.value < .3f) Fx.Spark(Pos + RaceTrack.RightOf(Track.Forward(total)) * (side * 3), new Color(1, .7f, .3f), 1, 6);
             speed = Mathf.Max(speed - speed * .25f * Time.deltaTime, 0);
             move = along - side * (back ? -1 : 1) * 2;

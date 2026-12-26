@@ -74,6 +74,7 @@ namespace BayBay
             }
             transform.position += dir * step;
             left -= step;
+            if (missile) Fx.Flash(transform.position-dir,Color.yellow,.85f);
             if (missile) Fx.Smoke(transform.position - dir * 1.5f, new Color(.95f, .85f, .85f, .5f), 1, .6f);
             if (left <= 0) { if (missile) Impact(null); else Release(); }
         }
@@ -91,6 +92,7 @@ namespace BayBay
                 }
             }
             if (!target) return;
+            if (target.IsPlayer && (target.Pos-transform.position).sqrMagnitude<10000) Sfx.PlayUI("Incoming");
             dir = Vector3.RotateTowards(dir, (target.Pos - transform.position).normalized, turn * Time.deltaTime, 0);
             transform.rotation = Quaternion.LookRotation(dir);
         }

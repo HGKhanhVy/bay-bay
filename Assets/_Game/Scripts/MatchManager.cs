@@ -248,6 +248,7 @@ namespace BayBay
         {
             kills[victim.team == Team.Blue ? 1 : 0]++;
             if (killer) killer.Kills++;
+            Sfx.Kill(victim,killer);
             NetGame.I?.OnKill(victim, killer);
             HUD.I.Feed((killer ? killer.DisplayName : "Căn cứ") + "  hạ  " + victim.DisplayName, GameConfig.TeamColor(victim.team == Team.Blue ? Team.Red : Team.Blue));
         }

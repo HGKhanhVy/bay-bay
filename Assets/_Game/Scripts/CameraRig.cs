@@ -41,8 +41,9 @@ namespace BayBay
                 float wantTilt = PlayerInput.FreeLooking ? 0 : -p.steer.x * (lookAim ? 5 : 7);
                 tilt = Mathf.Lerp(tilt, wantTilt, 1 - Mathf.Exp(-6 * dt));
                 float k = 1 - Mathf.Exp(-3.5f * dt);
-                dist = Mathf.Lerp(dist, distance + (p.Boosting ? 2.5f : p.brake ? -3 : 0), k);
-                cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, p.Boosting ? boostFov : fov, k);
+                bool finish=mm.Racing && RaceManager.I && RaceManager.I.Me.Finished;
+                dist = Mathf.Lerp(dist, distance + (finish ? 4 : p.Boosting ? 2.5f : p.brake ? -3 : 0), k);
+                cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, finish ? 52 : p.Boosting ? boostFov : fov, k);
             }
             else rot = Quaternion.Euler(12, rot.eulerAngles.y + 14 * dt, 0); // bị hạ: lượn quanh chỗ rơi
             wasAlive = p.Alive;

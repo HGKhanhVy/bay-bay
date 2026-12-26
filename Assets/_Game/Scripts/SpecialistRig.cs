@@ -50,6 +50,7 @@ namespace BayBay
             return rig.motions.Count > 0 ? rig : null;
         }
 
+        public Transform Point(string name) => points.TryGetValue(name, out var t) ? t : model;
         public Vector3 Origin(string name) => points.TryGetValue(name, out var t) ? t.position : model.position;
         public void OpenBays(float time) => baysUntil = Time.time + time;
         public void OpenBelly(float time) => bellyUntil = Time.time + time;

@@ -99,14 +99,14 @@ namespace BayBay
         {
             var g = Instantiate(MatchManager.I.config.missileModel).transform; g.localScale = Vector3.one * 2; Fx.Tint(g, r.plane.team);
             shots.Add(new Shot { t = g, from = r, to = to, s = r.total, lat = r.lat, time = Mathf.Clamp(Ahead(r, to) / 130, .8f, 2.4f), spin = spin, skill = true });
-            Sfx.Play(Sfx.Heavy, r.Pos, .5f);
+            Sfx.Play("Rocket", r.Pos, .5f); if(to==Me)Sfx.PlayUI("Incoming");
         }));
 
         /// Vùng nổ trên mặt đường; mỗi máy tự xét những chiếc mình lái lúc nổ.
         void Blast(Racer r, float s, float lat, float along, float wide, float delay, float spin, float size)
         {
             var p = Track.Point(s, lat);
-            Fx.Ring(p, new Color(1, .35f, .08f), Mathf.Min(along, wide), delay);
+            Fx.Warning(p, Mathf.Min(along, wide), delay);
             later.Add((r, Time.time + delay, () =>
             {
                 Fx.Explosion(p, size);
@@ -121,20 +121,21 @@ namespace BayBay
             var data = r.plane.data; var title = data.skill1.id == id ? data.skill1.title : data.skill2.title;
             if (r == Me || hit.Contains(Me) || id == SkillId.Apocalypse) HUD.I.Feed($"{r.plane.DisplayName}  dùng  {title}", color);
             r.plane.RaceSkillPose(id, hit.Length > 0 ? hit[0].plane : r.plane);
+            r.plane.SkillFeedback(id);
             switch (id)
             {
                 case SkillId.Dash:
                     if (r.local) { r.StartMini(1.2f); r.Dodge(.8f); }
-                    Fx.Ring(r.Pos, color, 9, .35f); Sfx.Play(Sfx.Dash, r.Pos, .6f); break;
+                    Fx.Ring(r.Pos, color, 9, .35f); break;
                 case SkillId.PhaseShift:
                     if (r.local) { r.StartMini(.9f); r.Dodge(.6f); r.StartCloak(2.5f); }
-                    Fx.Smoke(r.Pos, new Color(.55f, .3f, 1, .6f), 14, 2); Sfx.Play(Sfx.Dash, r.Pos, .6f); break;
+                    Fx.Smoke(r.Pos, new Color(.55f, .3f, 1, .6f), 14, 2); break;
                 case SkillId.Cloak:
                     if (r.local) r.StartCloak(4);
-                    Fx.Smoke(r.Pos, new Color(.75f, .7f, 1, .6f), 14, 2); Sfx.Play(Sfx.Dash, r.Pos, .5f); break;
+                    Fx.Smoke(r.Pos, new Color(.75f, .7f, 1, .6f), 14, 2); break;
                 case SkillId.Shield:
                     if (r.local) r.Guard(3.5f);
-                    Fx.Ring(r.Pos, color, 10, .4f); Sfx.Play(Sfx.Heal, r.Pos, .5f); break;
+                    Fx.Ring(r.Pos, color, 10, .4f); break;
                 case SkillId.Missiles: case SkillId.Barrage: case SkillId.Volley:
                     for (int k = 0; k < hit.Length; k++)
                     {
@@ -145,7 +146,7 @@ namespace BayBay
                 case SkillId.RailShot:
                     var f = Quaternion.Euler(0, Track.Yaw(r.total), 0) * Vector3.forward; Vector3 from = r.Pos;
                     foreach (var o in hit) { Fx.Beam(from, o.Pos, color); Fx.Spark(o.Pos, Color.white, 14, 9); from = o.Pos; Hurt(o, 1); }
-                    Fx.Beam(from, from + f * 60, color); Sfx.Play(Sfx.Laser, r.Pos, .8f); break;
+                    Fx.Beam(from, from + f * 60, color); break;
                 case SkillId.Emp: case SkillId.Disrupt:
                     var violet = new Color(.68f, .35f, 1);
                     if (id == SkillId.Emp) Fx.Pulse(r.Pos, violet, 60, .55f);
@@ -155,28 +156,28 @@ namespace BayBay
                         Fx.Spark(o.Pos, violet, 12, 8);
                         if (o.local && o.Jam(2)) Tell(o, "Bị nhiễu, máy bay chậm lại!");
                     }
-                    Sfx.Play(Sfx.Laser, r.Pos, .7f); break;
+                    break;
                 case SkillId.HealPulse: case SkillId.RepairLink: case SkillId.Sanctuary:
                     var green = new Color(.4f, 1, .7f); Fx.Pulse(r.Pos, green, 45, .6f);
                     foreach (var o in hit.Append(r))
                     {
-                        if (o != r) Fx.Beam(r.Pos, o.Pos, green);
+                        if (o != r) Fx.Beam(r.Pos, o.Pos, green, r.plane.transform, o.plane.transform);
                         if (!o.local || o.Finished) continue;
                         o.Cleanse();
                         if (id == SkillId.Sanctuary) o.Guard(2.5f); else o.StartMini(id == SkillId.HealPulse ? 1.5f : 1.8f);
                         if (o != r) Tell(o, $"{r.plane.DisplayName} tiếp sức cho bạn");
                     }
-                    Sfx.Play(Sfx.Heal, r.Pos, .7f); break;
+                    break;
                 case SkillId.Mines:
                     for (int k = 0; k < 3; k++) DropMine(a.id + k * 8, a.from, a.s - 12, Mathf.Clamp(a.lat + (k - 1) * 11, -18, 18));
-                    Sfx.Play(Sfx.Heavy, r.Pos, .5f); break;
+                    break;
                 case SkillId.BombRun:
                     for (int k = 0; k < 6; k++) Blast(r, a.s + 50 + k * 24, a.lat, 12, 9, .45f + k * .1f, 1, 1.6f);
-                    Sfx.Play(Sfx.Heavy, r.Pos, .6f); break;
+                    break;
                 case SkillId.Apocalypse:
                     for (int k = 0; k < 3; k++) Blast(r, a.s + 110 + k * 65, 0, 22, RaceTrack.Half, 1 + k * .3f, 1.2f, 3.2f);
                     if (Foe(r, Me) && Ahead(r, Me) > 0 && Ahead(r, Me) < 160) HUD.I.RaceToast("Bom sắp dội xuống, bật khiên hoặc phanh lại!");
-                    Sfx.Play(Sfx.Heavy, r.Pos, .7f); break;
+                    break;
             }
         }
 

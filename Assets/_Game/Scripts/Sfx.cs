@@ -1,50 +1,183 @@
-using System;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Audio;
 
 namespace BayBay
 {
-    /// Âm thanh tạm, tổng hợp bằng code. Thay bằng AudioClip thật khi có.
-    public static class Sfx
+    // One scene-owned set of voices. No gameplay random numbers are consumed by the mixer.
+    public sealed class Sfx : MonoBehaviour
     {
-        public static AudioClip Shoot, Heavy, Laser, Boom, Hit, Dash, Heal, Click, Win, Lose;
-        static AudioSource src;
-        const int Rate = 22050;
-
+        public const string Heavy="Heavy", Shoot="Shoot", Boom="Boom", Hit="Hit",
+            Heal="Heal", Click="Click", Win="Win", Lose="Lose";
+        static Sfx current;
+        static readonly string[] busNames={"Music","Flight","World","Interface"};
+        readonly float[] gain=new float[4];
+        readonly AudioMixerGroup[] buses=new AudioMixerGroup[4];
+        readonly Dictionary<string,AudioClip> clips=new();
+        readonly Dictionary<(string,bool),float> next=new();
+        readonly Dictionary<string,int> variant=new();
+        readonly Dictionary<string,AudioClip[]> choices=new();
+        readonly System.Random random=new();
+        readonly AudioSource[] voices=new AudioSource[18], decks=new AudioSource[2], motors=new AudioSource[6];
+        readonly float[] priority=new float[18];
+        SoundBank bank;
+        int deck, rank, lap, streak;
+        float alert, duck;
+        bool boosting, braking, drifting, locked, finished;
+        string track, menu="Hub";
+        public static int Quality { get; private set; }
+        public static void SetQuality(int q) { Quality=Mathf.Clamp(q,0,2); PlayerPrefs.SetInt("FxLevel",Quality); }
+        public static int Level(int i)=>Mathf.RoundToInt(current.gain[i]*100);
+        public static void SetLevel(int i,int level)
+        {
+            current.gain[i]=Mathf.Clamp01(level*.01f);
+            PlayerPrefs.SetFloat("Volume"+i,current.gain[i]);
+        }
+        public static void Hangar(bool show) => current.menu=show?"Hangar":"Hub";
         public static void Init(GameObject host)
         {
-            src = host.AddComponent<AudioSource>(); src.spatialBlend = 0; src.playOnAwake = false;
-            if (Shoot) return;
-            var rnd = new System.Random(3); float lp = 0;
-            float Noise(float k) => lp += ((float)rnd.NextDouble() * 2 - 1 - lp) * k;
-            float Sin(float ph) => Mathf.Sin(ph * Mathf.PI * 2);
-            // Tần số quét f0->f1: pha là tích phân.
-            float Sweep(float t, float d, float f0, float f1) => Sin(f0 * t + (f1 - f0) * t * t / (2 * d));
-            Shoot = Make(.09f, t => (Sweep(t, .09f, 1100, 350) * .5f + Noise(.5f) * .4f) * (1 - t / .09f));
-            Heavy = Make(.22f, t => (Sweep(t, .22f, 420, 70) * .7f + Noise(.3f) * .6f) * Mathf.Pow(1 - t / .22f, 2));
-            Laser = Make(.45f, t => (Sweep(t, .45f, 1900, 120) * .5f + Sweep(t, .45f, 950, 60) * .4f) * Mathf.Pow(1 - t / .45f, 1.5f));
-            Boom = Make(.7f, t => (Noise(.12f) * 2.2f + Sweep(t, .7f, 110, 35) * .6f) * Mathf.Pow(1 - t / .7f, 2.5f));
-            Hit = Make(.05f, t => Noise(.8f) * (1 - t / .05f) * .7f);
-            Dash = Make(.3f, t => Noise(.1f + t) * Mathf.Sin(t / .3f * Mathf.PI) * 1.2f);
-            Heal = Make(.45f, t => Sin((t < .13f ? 523 : t < .26f ? 659 : 784) * t) * .4f * (1 - t / .45f));
-            Click = Make(.05f, t => Sin(900 * t) * .4f * (1 - t / .05f));
-            Win = Make(1.1f, t => Sin((t < .18f ? 523 : t < .36f ? 659 : t < .54f ? 784 : 1047) * t) * .45f * (1 - t / 1.1f));
-            Lose = Make(1.1f, t => Sin((t < .3f ? 392 : t < .6f ? 330 : 262) * t) * .45f * (1 - t / 1.1f));
+            current=host.AddComponent<Sfx>();
+            current.Initialize();
         }
-
-        static AudioClip Make(float dur, Func<float, float> f)
+        void Initialize()
         {
-            var d = new float[(int)(dur * Rate)];
-            for (int i = 0; i < d.Length; i++) d[i] = Mathf.Clamp(f(i / (float)Rate), -1, 1);
-            var c = AudioClip.Create("sfx", d.Length, 1, Rate, false); c.SetData(d, 0);
-            return c;
+            Quality=Mathf.Clamp(PlayerPrefs.GetInt("FxLevel",Application.platform==RuntimePlatform.WebGLPlayer?1:2),0,2);
+            AudioListener.volume=PlayerPrefs.GetInt("Muted",0)==1?0:1;
+            bank=Resources.Load<SoundBank>("FlightBank");
+            foreach(var clip in bank.clips) clips.Add(clip.name,clip);
+            foreach(var pair in clips)
+                if(clips.TryGetValue(pair.Key+"_1",out var b) && clips.TryGetValue(pair.Key+"_2",out var c))
+                    choices.Add(pair.Key,new[]{pair.Value,b,c});
+            for(int i=0;i<4;i++)
+            {
+                gain[i]=PlayerPrefs.GetFloat("Volume"+i,1);
+                if(Application.platform!=RuntimePlatform.WebGLPlayer)
+                {
+                    var groups=bank.mixer.FindMatchingGroups("Master/"+busNames[i]);
+                    if(groups.Length>0) buses[i]=groups[0];
+                }
+            }
+            for(int i=0;i<2;i++) decks[i]=Source(0,true);
+            for(int i=0;i<motors.Length;i++) motors[i]=Source(1,true);
+            for(int i=0;i<voices.Length;i++) voices[i]=Source(i<4?3:2,false);
+            Debug.Log($"Bay Bay audio: {clips.Count} clips, FX level {Quality}");
         }
-
-        public static void Play(AudioClip c, Vector3 pos, float vol)
+        AudioSource Source(int bus,bool loop)
         {
-            var p = MatchManager.I ? MatchManager.I.Player : null;
-            if (p) vol *= Mathf.Clamp01(1.2f - Vector3.Distance(p.Pos, pos) / 210);
-            if (vol > .02f) src.PlayOneShot(c, vol * .6f);
+            var g=new GameObject(busNames[bus]); g.transform.SetParent(transform,false);
+            var a=g.AddComponent<AudioSource>();
+            a.playOnAwake=false; a.loop=loop; a.volume=0; a.outputAudioMixerGroup=buses[bus];
+            a.dopplerLevel=0; a.rolloffMode=AudioRolloffMode.Linear; a.minDistance=24; a.maxDistance=275;
+            return a;
         }
-        public static void PlayUI(AudioClip c) => src.PlayOneShot(c, .6f);
+        public static void Play(string cue,Vector3 pos,float vol) => current.Fire(cue,pos,vol,false);
+        public static void PlayUI(string cue,float vol=.75f)=>current.Fire(cue,default,vol,true);
+        void Fire(string cue,Vector3 pos,float vol,bool ui)
+        {
+            var p=MatchManager.I.Player;
+            float d=ui||!p?0:Vector3.Distance(pos,p.Pos);
+            bool spatial=d>9;
+            if(spatial) vol*=Mathf.Clamp01(1-(d-9)/240);
+            vol*=ui?gain[3]*bank.interfaceGain:gain[2]*bank.effects;
+            float now=Time.unscaledTime;
+            if(vol<.012f || next.TryGetValue((cue,spatial),out var until)&&now<until) return;
+            int best=-1;
+            float score=vol+(spatial?0:.25f);
+            for(int i=ui?0:4;i<(ui?4:voices.Length);i++)
+            {
+                if(!voices[i].isPlaying){best=i;break;}
+                if(priority[i]<score){best=i;score=priority[i];}
+            }
+            if(best<0) return;
+            next[(cue,spatial)]=now+(cue=="Incoming"?1.8f:cue=="Fly"?.85f:cue=="Tick"?.095f:.045f);
+            var clip=clips[cue];
+            if(!ui && choices.TryGetValue(cue,out var takes))
+            {
+                variant.TryGetValue(cue,out int v);
+                clip=takes[v]; variant[cue]=(v+1)%takes.Length;
+            }
+            bool important=cue is Win or Lose or "Incoming" or "Frag" or "Lap";
+            if(important) duck=now+(cue is Win or Lose?4:1);
+            priority[best]=important?2:vol+(spatial?0:.25f);
+            var a=voices[best]; a.Stop(); a.transform.position=pos;
+            a.spatialBlend=spatial?.87f:0; a.clip=clip; a.volume=vol;
+            a.pitch=ui?1:.96f+(float)random.NextDouble()*.08f;
+            a.Play();
+        }
+        void Music(string name,float target,float dt)
+        {
+            if(name!=track)
+            {
+                deck=1-deck; track=name;
+                var a=decks[deck]; a.Stop(); a.clip=clips[name]; a.volume=0; a.Play();
+            }
+            for(int i=0;i<2;i++){
+                var a=decks[i];
+                float v=i==deck?target*gain[0]*bank.music*(Time.unscaledTime<duck?.32f:1):0;
+                a.volume=Mathf.MoveTowards(a.volume,v,dt*.58f);
+                if(i!=deck && a.volume==0 && a.isPlaying)a.Stop();
+            }
+        }
+        void Motor(int i,string id,float vol,float pitch,float dt)
+        {
+            var a=motors[i];
+            if(vol>0 && (!a.isPlaying || a.clip!=clips[id])) { a.clip=clips[id]; a.Play(); }
+            a.volume=Mathf.Lerp(a.volume,vol*gain[1]*bank.engines,1-Mathf.Exp(-9*dt));
+            a.pitch=Mathf.Lerp(a.pitch,pitch,1-Mathf.Exp(-6*dt));
+            if(vol==0 && a.volume<.001f && a.isPlaying) a.Stop();
+        }
+        public static void Kill(PlaneController victim,PlaneController killer)
+        {
+            if(victim.IsPlayer) current.streak=0;
+            if(killer && killer.IsPlayer && victim!=killer) PlayUI(++current.streak>1?"WinTone":"Frag");
+        }
+        void LateUpdate()
+        {
+            var mm=MatchManager.I; var p=mm.Player;
+            float dt=Time.unscaledDeltaTime;
+            var r=mm.Racing && RaceManager.I?RaceManager.I.Me:null;
+            bool final=r!=null && r.Lap==RaceManager.Laps;
+            string theme=mm.State==MatchState.Menu?menu:!mm.Racing?"Battle":final?"Sprint":RaceManager.Items?"Party":"Race";
+            Music(theme,mm.State==MatchState.Ended?0:mm.State==MatchState.Paused?.26f:1,dt);
+            if(!MatchManager.Playing || !p || !p.Alive || (r!=null && r.Finished))
+            {
+                for(int i=0;i<motors.Length;i++)Motor(i,"Idle",0,1,dt);
+                if(r!=null && r.Finished && !finished){finished=true; Fx.Finish(p);}
+                boosting=braking=drifting=locked=false;
+                return;
+            }
+            float speed=Mathf.Clamp01(r!=null?r.speed/r.top:p.FlightSpeed/p.CruiseSpeed);
+            float turn=Mathf.Clamp01(Mathf.Abs(p.steer.x));
+            float power=p.Boosting?1:0;
+            bool drift=r!=null && r.Drifting;
+            var profile=p.SoundProfile;
+            float rpm=(.78f+.37f*speed+power*.17f)*profile.pitch;
+            Motor(0,"Idle",.44f-speed*.26f,rpm,dt);
+            Motor(1,profile.motor,speed*.59f,rpm,dt);
+            Motor(2,"Wind",speed*speed*(.33f+.15f*turn),.78f+speed*.36f,dt);
+            Motor(3,"Burn",power*.69f,profile.pitch,dt);
+            Motor(4,"Skid",drift?.49f:.12f*turn*speed,1+turn*.22f,dt);
+            Motor(5,"Hiss",p.brake?.23f:power*.18f,.75f+speed*.25f,dt);
+            if(boosting!=p.Boosting)
+            {
+                if(p.Boosting){if(r==null)Play("Dash",p.Pos,.67f); CameraRig.Shake(.17f);}
+                else Play("Rush",p.Pos,.36f);
+            }
+            if(p.brake && !braking) Play("Brake",p.Pos,.39f);
+            if(drift && !drifting) Play("Drift",p.Pos,.5f);
+            if(!locked && p.lockTarget && p.assist) PlayUI("Lock",.32f);
+            locked=p.lockTarget && p.assist;
+            boosting=p.Boosting; braking=p.brake; drifting=drift;
+            if(r==null)
+            {
+                if(p.Hp<p.maxHp*.25f && Time.time>alert){PlayUI("Alarm");alert=Time.time+3;}
+            }
+            else
+            {
+                if(final && lap!=r.Lap) PlayUI("Lap");
+                if(r.rank<rank && RaceManager.I.Clock>2)PlayUI("Pass",.47f);
+                rank=r.rank; lap=r.Lap;
+            }
+        }
     }
 }

@@ -55,6 +55,7 @@ namespace BayBay
             var s = gameObject.AddComponent<CanvasScaler>(); s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; s.referenceResolution = new Vector2(1920, 1080); s.matchWidthOrHeight = .5f;
             gameObject.AddComponent<GraphicRaycaster>();
             canvas = (RectTransform)transform;
+            Full("Slipstream",canvas).gameObject.AddComponent<FlightOverlay>().raycastTarget=false;
             if (!FindAnyObjectByType<EventSystem>())
                 new GameObject("EventSystem", typeof(EventSystem)).AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
         }
@@ -216,7 +217,7 @@ namespace BayBay
                 var border = Img(hangarScreen, Bottom, new Vector2((i - (count - 1) / 2f) * step, 24), new Vector2(step - 10, 146), Edge);
                 border.raycastTarget = true;
                 var select = border.gameObject.AddComponent<Button>(); select.targetGraphic = border;
-                select.onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); Pick(k); });
+                select.onClick.AddListener(() => { Sfx.PlayUI("Select"); Pick(k); });
                 var inner = Img(border.transform, Mid, Vector2.zero, new Vector2(step - 16, 140), Panel);
                 var ic = Img(inner.transform, Top, new Vector2(0, -10), new Vector2(step - 24, 92), Color.white);
                 ic.sprite = p.icon; ic.type = Image.Type.Simple; ic.preserveAspect = true;

@@ -91,7 +91,7 @@ namespace BayBay
 
         void Countdown(float was)
         {
-            for (int n = -3; n <= 0; n++) if (was < n && Clock >= n && lastBeep < n) { lastBeep = n; Sfx.PlayUI(n == 0 ? Sfx.Win : Sfx.Click); }
+            for (int n = -3; n <= 0; n++) if (was < n && Clock >= n && lastBeep < n) { lastBeep = n; Sfx.PlayUI(n == 0 ? "Start" : "Bell"); }
         }
 
         /// Người chơi bấm ga sát lúc "BAY!" thì được phụt xuất phát.
@@ -126,7 +126,8 @@ namespace BayBay
         public void Boosted(Racer r, bool big)
         {
             Fx.Ring(r.Pos, big ? new Color(.4f, .9f, 1) : new Color(1, .7f, .3f), big ? 10 : 7, .35f);
-            Sfx.Play(Sfx.Dash, r.Pos, big ? .7f : .45f);
+            if(big && !r.Nitro)Fx.Halo(r.plane.transform,Color.cyan,5,.58f);
+            Sfx.Play(big ? r.Nitro ? "Nitro" : "Shock" : "Mini", r.Pos, big ? .7f : .45f);
         }
 
         /// Điểm đội Xanh và đội Đỏ. Đua tốc độ cộng điểm theo hạng, đua đạo cụ thì đội có người về nhất thắng.
@@ -221,31 +222,33 @@ namespace BayBay
             switch (it)
             {
                 case RaceItem.N2O: if (r.local) r.StartNitro(); break;
-                case RaceItem.Shield: if (r.local) r.StartShield(); Sfx.Play(Sfx.Heal, r.Pos, .5f); break;
+                case RaceItem.Shield: if (r.local) r.StartShield(); Sfx.Play("Shield", r.Pos, .5f); break;
                 case RaceItem.Magnet:
                     if (r.local) r.StartMagnet();
                     foreach (var o in hit) { if (o.local) o.Drag(); Fx.Beam(r.Pos, o.Pos, new Color(1, .4f, .9f)); }
-                    Sfx.Play(Sfx.Laser, r.Pos, .4f); break;
+                    Sfx.Play("Magnet", r.Pos, .4f); break;
                 case RaceItem.Missile:
                     foreach (var o in hit)
                     {
                         var g = Instantiate(MatchManager.I.config.missileModel).transform; g.localScale = Vector3.one * 2.2f;
                         shots.Add(new Shot { t = g, from = r, to = o, s = r.total, lat = r.lat, time = Mathf.Clamp((o.total - r.total) / 130, .7f, 2.6f) });
+                        if (o == Me) Sfx.PlayUI("Incoming");
                         if (o == Me) HUD.I.RaceToast("Tên lửa đang bám theo bạn!");
                     }
-                    Sfx.Play(Sfx.Heavy, r.Pos, .6f); break;
+                    Sfx.Play("Rocket", r.Pos, .6f); break;
                 case RaceItem.Banana: DropPeel(a); break;
                 case RaceItem.Ink:
+                    Sfx.Play("Ink",r.Pos,.65f);
                     foreach (var o in hit) { if (o.local) o.Ink(); Fx.Smoke(o.Pos, new Color(.05f, .02f, .1f, .8f), 10, 2); }
                     break;
                 case RaceItem.Lightning:
                     foreach (var o in hit)
                     {
                         var v = o; if (o == Me) HUD.I.RaceToast("Sấm sét sắp đánh xuống!");
-                        later.Add((v, Time.time + .7f, () => { Fx.Beam(v.Pos + Vector3.up * 70, v.Pos, new Color(.7f, .85f, 1)); Fx.Flash(v.Pos, new Color(.7f, .85f, 1), 12); Sfx.Play(Sfx.Laser, v.Pos, .8f); Strike(v, 1.5f); }));
+                        later.Add((v, Time.time + .7f, () => { Fx.Beam(v.Pos + Vector3.up * 70, v.Pos, new Color(.7f, .85f, 1)); Fx.Flash(v.Pos, new Color(.7f, .85f, 1), 12); Sfx.Play("Thunder", v.Pos, .8f); Strike(v, 1.5f); }));
                     }
                     break;
-                case RaceItem.Ufo: foreach (var o in hit) { if (o.local) o.Abduct(); if (o == Me) HUD.I.RaceToast("UFO đang kéo bạn chậm lại!"); } break;
+                case RaceItem.Ufo: Sfx.Play("Ufo",r.Pos,.65f); foreach (var o in hit) { if (o.local) o.Abduct(); if (o == Me) HUD.I.RaceToast("UFO đang kéo bạn chậm lại!"); } break;
             }
         }
 
@@ -261,7 +264,7 @@ namespace BayBay
             var g = new GameObject("Banana", typeof(MeshFilter), typeof(MeshRenderer)); g.GetComponent<MeshFilter>().sharedMesh = peelMesh ? peelMesh : peelMesh = BananaMesh(); g.GetComponent<MeshRenderer>().sharedMaterial = yellow;
             float s = a.s - 9; g.transform.position = Track.Point(s, a.lat); g.transform.localScale = Vector3.one * 2.3f;
             peels.Add(new Peel { t = g.transform, id = a.id, owner = a.from, s = s, lat = a.lat, born = Time.time });
-            Sfx.Play(Sfx.Click, g.transform.position, .8f);
+            Sfx.Play("Mine", g.transform.position, .8f);
         }
         void RemovePeel(int id) { int i = peels.FindIndex(p => p.id == id); if (i < 0) return; Fx.Spark(peels[i].t.position, new Color(1, .85f, .2f), 10, 7); Destroy(peels[i].t.gameObject); peels.RemoveAt(i); }
 
@@ -278,7 +281,7 @@ namespace BayBay
                 {
                     if (Mathf.Abs(Along(r.total, b.s)) > 4.5f || Mathf.Abs(r.lat - b.lat) > 4.6f) continue;
                     b.back = Time.time + 2.5f; Fx.Spark(b.t.position, new Color(1, .8f, .3f), 12, 8);
-                    if (r.local && !r.Finished) { r.Give(Roll(r)); if (r == Me) Sfx.PlayUI(Sfx.Heal); }
+                    if (r.local && !r.Finished) { r.Give(Roll(r)); if (r == Me) { Sfx.PlayUI("Pickup"); Fx.Halo(r.plane.transform,Color.yellow,5,.36f); } }
                     break;
                 }
             }
@@ -298,6 +301,7 @@ namespace BayBay
                 var p = Track.Point(Mathf.Lerp(m.s, m.to.total, k), Mathf.Lerp(m.lat, m.to.lat, k * k), Mathf.Sin(k * Mathf.PI) * 4 - 1);
                 var d = p - m.t.position; if (m.age > dt * 2 && d.sqrMagnitude > .001f) m.t.rotation = Quaternion.LookRotation(d); m.t.position = p;
                 Fx.Smoke(p, new Color(.9f, .85f, .9f, .5f), 1, .5f);
+                Fx.Flash(p,Color.yellow,.84f);
                 if (k < 1) continue;
                 Fx.Explosion(p, m.skill ? 1.2f : 1.6f);
                 if (m.to.Cloaked && m.to.local) Tell(m.to, "Tàng hình: tên lửa mất dấu"); else if (m.skill) Hurt(m.to, m.spin); else Strike(m.to, m.spin); Destroy(m.t.gameObject); shots.RemoveAt(i);

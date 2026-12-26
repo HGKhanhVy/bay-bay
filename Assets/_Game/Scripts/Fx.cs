@@ -4,7 +4,7 @@ using UnityEngine;
 namespace BayBay
 {
     /// Hiệu ứng hình ảnh. Hạt dùng chung vài ParticleSystem (Emit) nên không cần pool.
-    public class Fx : MonoBehaviour
+    public partial class Fx : MonoBehaviour
     {
         const float K = 2.6f; // tỉ lệ hạt theo kích thước thế giới
         static Fx I;
@@ -18,6 +18,7 @@ namespace BayBay
             I = new GameObject("Fx").AddComponent<Fx>();
             I.transform.SetParent(parent);
             I.glow = I.Create("Glow", config.fxGlow, 1, 0);
+            I.Prepare();
             I.smoke = I.Create("Smoke", config.fxSmoke, .4f, 1.6f);
         }
 
@@ -26,7 +27,7 @@ namespace BayBay
             var go = new GameObject(n); go.transform.SetParent(transform);
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var m = ps.main; m.simulationSpace = ParticleSystemSimulationSpace.World; m.maxParticles = 3000; m.playOnAwake = false;
+            var m = ps.main; m.simulationSpace = ParticleSystemSimulationSpace.World; m.maxParticles = 1800; m.playOnAwake = false;
             var e = ps.emission; e.enabled = false;
             var sh = ps.shape; sh.enabled = false;
             var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.EaseInOut(0, s0, 1, s1));
@@ -40,53 +41,28 @@ namespace BayBay
         }
 
         static void Emit(ParticleSystem ps, Vector3 pos, Vector3 vel, Color c, float size, float life) =>
-            ps.Emit(new ParticleSystem.EmitParams { position = pos, velocity = vel * K, startColor = c, startSize = size * K, startLifetime = life, rotation = Random.value * 360 }, 1);
+            ps.Emit(new ParticleSystem.EmitParams { position = pos, velocity = vel * K, startColor = c, startSize = size * K, startLifetime = life, rotation = Sample(0,360) }, 1);
 
         public static void Flash(Vector3 pos, Color c, float size) => Emit(I.glow, pos, Vector3.zero, c, size, .08f);
 
         public static void Spark(Vector3 pos, Color c, int count, float speed)
         {
-            for (int i = 0; i < count; i++) Emit(I.glow, pos, Random.onUnitSphere * (speed * Random.Range(.4f, 1)), c, Random.Range(.25f, .55f), Random.Range(.2f, .45f));
+            for (int i = 0; i < (Sfx.Quality == 0 ? (count+1)/2 : count); i++) Emit(I.glow, pos, Scatter() * (speed * Sample(.4f, 1)), c, Sample(.25f, .55f), Sample(.2f, .45f));
         }
 
         public static void Smoke(Vector3 pos, Color c, int count, float size)
         {
-            for (int i = 0; i < count; i++) Emit(I.smoke, pos + Random.insideUnitSphere * size * .4f * K, Random.insideUnitSphere * size * 1.5f, c, size * Random.Range(.6f, 1.2f), Random.Range(.4f, .9f));
+            for (int i = 0; i < (Sfx.Quality == 0 ? (count+1)/2 : count); i++) Emit(I.smoke, pos + Scatter()*Sample(0,1) * size * .4f * K, Scatter()*Sample(0,1) * size * 1.5f, c, size * Sample(.6f, 1.2f), Sample(.4f, .9f));
         }
 
         public static void Explosion(Vector3 pos, float size)
         {
             Emit(I.glow, pos, Vector3.zero, new Color(1, .85f, .5f), size * 5, .18f);
-            for (int i = 0; i < 12; i++) Emit(I.glow, pos, Random.onUnitSphere * size * 5, new Color(1, Random.Range(.3f, .7f), .1f), size * Random.Range(.7f, 1.4f), Random.Range(.25f, .5f));
+            for (int i = 0; i < 12; i++) Emit(I.glow, pos, Scatter() * size * 5, new Color(1, Sample(.3f, .7f), .1f), size * Sample(.7f, 1.4f), Sample(.25f, .5f));
             Smoke(pos, new Color(.25f, .24f, .27f, .7f), 9, size * 1.3f);
             Ring(pos, new Color(1, .7f, .3f), size * 7, .35f);
-            Sfx.Play(Sfx.Boom, pos, Mathf.Clamp(size * .5f, .3f, 1));
-        }
-
-        // ---------------- Hình phẳng ----------------
-        // Có thể được gọi từ callback vật lý nên không dùng DestroyImmediate.
-        static void NoCollider(GameObject g) { var c = g.GetComponent<Collider>(); c.enabled = false; Destroy(c); }
-
-        static GameObject Quad(string n, Material mat)
-        {
-            var q = GameObject.CreatePrimitive(PrimitiveType.Quad); q.name = n;
-            NoCollider(q);
-            var r = q.GetComponent<Renderer>(); r.material = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            q.transform.rotation = Quaternion.Euler(90, 0, 0);
-            return q;
-        }
-
-        public static void Ring(Vector3 pos, Color c, float radius, float time)
-        {
-            var q = Quad("Ring", cfg.fxRing); q.transform.SetParent(I.transform); q.transform.position = pos; q.transform.rotation = Camera.main.transform.rotation;
-            I.StartCoroutine(I.Animate(q.GetComponent<Renderer>(), c, time, t => q.transform.localScale = Vector3.one * (radius * 2 * Mathf.Sqrt(t))));
-        }
-
-        /// Mặt cầu năng lượng nở ra (hồi máu, EMP).
-        public static void Pulse(Vector3 pos, Color c, float radius, float time)
-        {
-            var b = ShieldBubble(I.transform, Team.Blue, 1); b.transform.position = pos; b.SetActive(true);
-            I.StartCoroutine(I.Animate(b.GetComponent<Renderer>(), c, time, t => b.transform.localScale = Vector3.one * (radius * 2 * Mathf.Sqrt(t))));
+            Fireball(pos,size);
+            Sfx.Play(size < 1.8f ? "Burst" : Sfx.Boom, pos, Mathf.Clamp(size * .5f, .3f, 1));
         }
 
         /// Luồng phụt động cơ.
@@ -111,24 +87,6 @@ namespace BayBay
             return s.transform;
         }
 
-        public static void Beam(Vector3 a, Vector3 b, Color c)
-        {
-            var lr = new GameObject("Beam").AddComponent<LineRenderer>(); lr.transform.SetParent(I.transform);
-            lr.material = cfg.fxLine; lr.positionCount = 2; lr.SetPosition(0, a); lr.SetPosition(1, b);
-            I.StartCoroutine(I.Animate(lr, c, .35f, t => lr.widthMultiplier = 5 * (1 - t)));
-        }
-
-        IEnumerator Animate(Renderer r, Color c, float time, System.Action<float> step)
-        {
-            var m = r.material;
-            for (float t = 0; t < 1; t += Time.deltaTime / time)
-            {
-                step(Mathf.Max(.01f, t)); m.color = new Color(c.r, c.g, c.b, c.a * (1 - t * t));
-                yield return null;
-            }
-            Destroy(m); Destroy(r.gameObject);
-        }
-
         public static TrailRenderer Trail(Transform point)
         {
             var tr = new GameObject("Trail").AddComponent<TrailRenderer>();
@@ -137,16 +95,6 @@ namespace BayBay
             tr.startColor = new Color(1, .96f, .9f, .1f); tr.endColor = new Color(1, .9f, .8f, 0);
             tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return tr;
-        }
-
-        public static GameObject ShieldBubble(Transform parent, Team t, float size)
-        {
-            var s = GameObject.CreatePrimitive(PrimitiveType.Sphere); s.name = "Shield"; NoCollider(s);
-            s.transform.SetParent(parent, false); s.transform.localScale = Vector3.one * size;
-            var r = s.GetComponent<Renderer>(); r.material = cfg.fxGlow; r.material.SetFloat("_Mode", 3); r.material.color = GameConfig.TeamColor(t);
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            s.SetActive(false);
-            return s;
         }
 
         /// Đổi vật liệu "Team" của model sang màu phe.

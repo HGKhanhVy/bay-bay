@@ -63,6 +63,25 @@ Chọn **ĐUA TỐC ĐỘ** hoặc **ĐUA ĐẠO CỤ** ở đầu màn chọn m
 
 Code nằm trong `Scripts/Race`: `RaceTrack` (hình dạng đường), `Racer` (cách bay, chỉ số), `RaceManager` (luật, đạo cụ, bot), `RaceHUD`, `RaceParts` (chỗ nối với game chính). Mỗi máy tự quyết định máy bay của mình có trúng đòn hay không. Kiểm thử: thêm `-mode 1` hoặc `-mode 2`.
 
+## Âm thanh và hiệu ứng
+
+Trong Hub, mở **Cài đặt** để chỉnh nhạc nền, động cơ và gió, hiệu ứng, giao diện và cảnh báo. Mỗi lần bấm tăng hoặc giảm 10%. Nút **Tắt âm** giữ nguyên mức của từng nhóm. Các lựa chọn được lưu bằng PlayerPrefs trên thiết bị. Chọn VFX **Thấp** để giảm tia lửa và vệt tốc độ. WebGL mặc định **Vừa**, Windows mặc định **Cao**.
+
+### Chỉnh âm thanh
+
+- Các bản thu gốc được tạo riêng cho Bay Bay bằng Sound, sau đó cắt, phối lớp, cân mức và tạo đoạn lặp. Các clip dùng trong Unity ở `Assets/_Game/Resources/Sound`. SFX mono, nhạc stereo, WAV PCM 16 bit 32 kHz. `Editor/SoundImport.cs` cấu hình nén khi nhập.
+- Giữ tên và file `.meta` khi thay âm thanh. Khi thêm âm thanh mới, kéo clip vào danh sách **Clips** trong `Resources/FlightBank.asset`. Dùng cùng tên cơ sở kèm hậu tố `_1` và `_2` cho bộ ba biến thể. Gọi `Sfx.Play("Rocket", position, .5f)` trong thế giới hoặc `Sfx.PlayUI("Pickup")` cho người chơi hiện tại.
+- `Scripts/Sfx.cs` dành 14 nguồn cho âm thanh trong thế giới, 4 cho giao diện, 6 lớp động cơ và 2 nguồn chuyển nhạc. Các mức âm lượng áp dụng ngay tại nguồn để hỗ trợ WebGL. Windows định tuyến thêm qua `Resources/Flight.mixer`.
+- Các bản nhạc lặp gồm Hub, Hangar, Battle, Race, Party và Sprint. Win và Lose là đoạn kết ngắn. Nhạc tự giảm khi có cảnh báo tên lửa hoặc thông báo quan trọng.
+- Trên trình duyệt, bấm vào game để kích hoạt âm thanh nếu trình duyệt chặn tự phát.
+
+### Chỉnh hiệu ứng
+
+- `Scripts/FlightEffects.cs` chứa cấu hình động cơ, màu phụt, vệt cánh và phản hồi 16 loại kỹ năng. Hai chế độ đua và không chiến đều gọi `SkillFeedback` khi thực hiện kỹ năng. Các hiệu ứng chạy tại máy chơi, không cần thêm gói tin mạng.
+- `Scripts/Fx.cs` và `Scripts/FxPool.cs` dùng Particle System chung và tái sử dụng các vòng, tia, cầu xung kích, cảnh báo và hào quang. Tối đa 72 đối tượng trong nhóm tái sử dụng. `Resources/BlastAtlas.png` chứa 16 khung cầu lửa theo thứ tự hàng ngang.
+- `Shaders/Glow.shader` vẽ khiên, vệt sáng và các vòng năng lượng. `Shaders/Toon.shader` nhận tham số `_Phase` để hiện trạng thái tàng hình. `Scripts/FlightOverlay.cs` vẽ vệt tốc độ và dấu báo bắn trúng.
+- Sau khi chạy BuildTest, thử `Builds/Test/BayBay.exe -autotest C:/Temp/BayQA -plane 10 -skills 1` với thư mục ảnh đã tạo. Dùng chỉ số 0–10 cho từng máy bay. Thay `-skills 1` bằng `-mode 1` hoặc `-mode 2` để chạy đua.
+
 ## Chỉnh ở đâu
 - `Assets/_Game/Data/*.asset`: chỉ số từng máy bay, luật trận (`GameConfig`).
 - `Assets/_Game/Prefabs`: máy bay, đá, thùng, mây, căn cứ.
@@ -88,7 +107,7 @@ Gọi `ProjectBuilder.BuildTest`, sau đó chạy `BayBay.exe -autotest <thư m�
 Bot tự chơi hết trận, chụp ảnh và ghi thống kê vào log. Thêm `-fast 1` để bỏ qua chụp ảnh.
 
 ## Bản web
-Menu **BayBay > Build Web** xuất ra `Builds/Web` (khoảng 14 MB). Đây là web tĩnh, tải nguyên thư mục lên GitHub Pages, itch.io, Netlify... đều chạy, không cần cấu hình thêm.
+Menu **BayBay > Build Web** xuất ra `Builds/Web`. Đây là web tĩnh, tải nguyên thư mục lên GitHub Pages, itch.io, Netlify... đều chạy, không cần cấu hình thêm.
 Không mở trực tiếp `index.html` bằng cách bấm đúp được, phải chạy qua máy chủ web, ví dụ `npx serve Builds/Web`.
 Trang tải game nằm ở `Assets/WebGLTemplates/BayBay/index.html`.
 

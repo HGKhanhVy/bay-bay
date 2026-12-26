@@ -323,7 +323,7 @@ namespace BayBay
                 {
                     var pos = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()); float a = r.ReadSingle();
                     HUD.I.Popup(pos, Mathf.RoundToInt(a).ToString(), a > 0 ? new Color(1, .9f, .35f) : new Color(1, .35f, .3f));
-                    if (a < 0) CameraRig.Shake(.15f);
+                    if (a < 0) CameraRig.Shake(.15f); else if (a>0) FlightOverlay.Hit();
                     break;
                 }
                 case Msg.End: { var w = (Team)r.ReadByte(); string why = r.ReadString(); mm.ReadWorld(r); mm.End(w, why, true); break; }
