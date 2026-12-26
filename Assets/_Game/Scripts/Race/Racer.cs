@@ -99,12 +99,18 @@ namespace BayBay
             bool control = !Spinning;
             float s = control ? Mathf.Clamp(steer, -1, 1) : 0, best = Limit();
 
-            // Bấm ga đúng lúc sau khi thả drift: phụt một nhịp ngắn.
-            if (control && gasDown && Now < miniWindow) { miniUntil = Now + MiniTime; miniWindow = 0; speed += 6; RaceManager.I.Boosted(this, false); }
-
             // Drift
             if (!Drifting && control && drift && Mathf.Abs(s) > .25f && speed > top * .5f) { Drifting = true; driftDir = s > 0 ? 1 : -1; driftTime = 0; }
             if (Drifting && (!drift || !control || speed < top * .35f)) EndDrift();
+            // Nhận cả lúc nhả drift và bấm W/Space trong cùng khung hình.
+            if (control && gasDown && MiniReady)
+            {
+                use = false; // Ưu tiên nhịp miễn phí, giữ lại bình N2O hoặc đạo cụ.
+                miniUntil = Now + MiniTime;
+                miniWindow = 0;
+                speed += 6;
+                RaceManager.I.Boosted(this, false);
+            }
             float rate = Drifting ? driftDir * Mathf.Lerp(30, 118, (s * driftDir + 1) / 2) : s * turn * Mathf.Lerp(1.5f, 1, speed / top);
             if (Now < tangledUntil) rate *= .65f;
             yawRate = Mathf.Lerp(yawRate, rate, 1 - Mathf.Exp(-(Drifting ? 7 : 9) * dt));

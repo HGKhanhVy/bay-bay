@@ -55,14 +55,30 @@ namespace BayBay
             for (int i = 0; i < (Sfx.Quality == 0 ? (count+1)/2 : count); i++) Emit(I.smoke, pos + Scatter()*Sample(0,1) * size * .4f * K, Scatter()*Sample(0,1) * size * 1.5f, c, size * Sample(.6f, 1.2f), Sample(.4f, .9f));
         }
 
-        public static void Explosion(Vector3 pos, float size)
+        public static void Explosion(Vector3 pos, float size) => Explosion(pos,size,null);
+
+        internal static void Explosion(Vector3 pos, float size, AircraftFX fx)
         {
-            Emit(I.glow, pos, Vector3.zero, new Color(1, .85f, .5f), size * 5, .18f);
+            if(fx!=null)
+            {
+                Wave(fx,pos,I.eye.transform.rotation,size*6,.62f);
+                Spark(pos,fx.Edge,19,22);
+            }
+            Emit(I.glow, pos, Vector3.zero, fx?.Core ?? new Color(1, .85f, .5f), size * 5, .18f);
             for (int i = 0; i < 12; i++) Emit(I.glow, pos, Scatter() * size * 5, new Color(1, Sample(.3f, .7f), .1f), size * Sample(.7f, 1.4f), Sample(.25f, .5f));
             Smoke(pos, new Color(.25f, .24f, .27f, .7f), 9, size * 1.3f);
-            Ring(pos, new Color(1, .7f, .3f), size * 7, .35f);
+            Ring(pos, fx?.Edge ?? new Color(1, .7f, .3f), size * 7, .35f);
             Fireball(pos,size);
-            Sfx.Play(size < 1.8f ? "Burst" : Sfx.Boom, pos, Mathf.Clamp(size * .5f, .3f, 1));
+            Sfx.Play(fx?.Break ?? (size < 1.8f ? "Burst" : Sfx.Boom), pos, Mathf.Clamp(size * .5f, .3f, 1));
+        }
+
+        MaterialPropertyBlock jetTint;
+        internal static void PaintJet(Renderer renderer, Color c)
+        {
+            var jetTint=I.jetTint ??= new MaterialPropertyBlock();
+            jetTint.SetColor("_BaseColor",c);
+            jetTint.SetColor("_Emission",c*2.1f);
+            renderer.SetPropertyBlock(jetTint);
         }
 
         /// Luồng phụt động cơ.

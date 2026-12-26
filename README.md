@@ -54,10 +54,11 @@ Chọn **ĐUA TỐC ĐỘ** hoặc **ĐUA ĐẠO CỤ** ở đầu màn chọn m
 | Phím | Tác dụng |
 |---|---|
 | W | ga |
-| Shift / S | thắng |
+| S / ↓ | phanh |
 | A D | bẻ lái |
-| K hoặc chuột phải + hướng | drift, nạp N2O (đua tốc độ) |
-| Space | tăng tốc: phụt lúc xuất phát, phụt sau khi thả drift, xả N2O; hoặc dùng đạo cụ |
+| Shift trái/phải, K hoặc chuột phải | giữ khi bẻ lái để drift và nạp N2O (đua tốc độ) |
+| W hoặc Space | nhấn đúng lúc BAY! hoặc trong 0,7 giây sau khi thả drift dài hơn 0,4 giây để tăng tốc miễn phí |
+| Space | ngoài hai thời điểm trên, xả bình N2O hoặc dùng đạo cụ |
 | Q / E | hai kỹ năng riêng của máy bay (tác dụng khi đua ở `Scripts/Race/RaceSkills.cs`) |
 | F | đổi chỗ hai đạo cụ |
 | R | quay về giữa đường |

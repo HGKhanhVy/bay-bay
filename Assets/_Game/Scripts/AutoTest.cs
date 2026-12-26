@@ -17,6 +17,44 @@ namespace BayBay
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot() { if (Arg("-autotest") != null) DontDestroyOnLoad(new GameObject("AutoTest", typeof(AutoTest))); }
 
+        // -flightkeys 1 -mode 0|1|2: exercise the actual player controllers in a Windows development build.
+        IEnumerator CheckFlightKeys(MatchManager mm)
+        {
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            keyboard.MakeCurrent();
+            mouse.MakeCurrent();
+            while (mm.Racing && RaceManager.I.Clock < .45f) yield return null;
+            var plane = mm.Player;
+            var racer = mm.Racing ? RaceManager.I.Me : null;
+            bool Steering() => racer != null ? racer.gas && racer.steer > 0 : plane.boost && plane.strafe > 0;
+            bool Idle() => racer != null ? !racer.gas && racer.steer == 0 && !racer.drift && !racer.brake :
+                !plane.fire && !plane.boost && !plane.brake && plane.strafe == 0;
+            void Press()
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W, Key.D, Key.K));
+                InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left));
+            }
+            Press();
+            yield return new WaitForSeconds(.1f);
+            bool moved = Steering();
+            mm.SendMessage("OnApplicationFocus", false);
+            yield return null;
+            bool cleared = Idle() && !FlightKeys.Enabled;
+            mm.SendMessage("OnApplicationFocus", true);
+            yield return null;
+            bool clean = Idle() && FlightKeys.Enabled;
+            Press();
+            yield return new WaitForSeconds(.1f);
+            bool resumed = Steering();
+            mm.TogglePause();
+            yield return null;
+            bool paused = Idle() && !FlightKeys.Enabled;
+            mm.TogglePause();
+            Debug.Log($"KEYCHECK {MatchManager.Mode} moved={moved} cleared={cleared} clean={clean} resumed={resumed} paused={paused}");
+            Application.Quit(moved && cleared && clean && resumed && paused ? 0 : 1);
+        }
+
         // -flightcheck 1 trên sân trống với mục tiêu đứng yên.
         IEnumerator FlightCheck(PlaneController p)
         {
@@ -151,6 +189,12 @@ namespace BayBay
             int mode = int.Parse(Arg("-mode") ?? "0"); NetGame.I.SetMode((GameMode)mode); yield return null;
             HUD.I.Pick(plane);
             yield return new WaitForSeconds(1);
+            if (Arg("-flightkeys") != null)
+            {
+                mm.StartMatch(plane);
+                yield return CheckFlightKeys(mm);
+                yield break;
+            }
             if (mode > 0) { Shot($"race{mode}_menu"); yield return new WaitForSeconds(.5f); mm.StartMatch(plane); yield return RaceRun(dir, "race" + mode, 9999); yield return new WaitForSeconds(1); Application.Quit(); yield break; }
             if (!fast) { Shot("0_menu"); yield return new WaitForSeconds(.5f); }
             mm.StartMatch(plane);

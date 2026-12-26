@@ -374,6 +374,7 @@ namespace BayBay
         int typedAt = -9;
         void Update()
         {
+            TickSummon();
             var net = NetGame.I;
             if (!menu || !net || mm.State != MatchState.Menu) return;
             FitMenu();

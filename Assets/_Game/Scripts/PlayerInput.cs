@@ -39,11 +39,11 @@ namespace BayBay
 
         void Update()
         {
-            var k = Keyboard.current; var m = Mouse.current;
+            var k = FlightKeys.Read(); var m = Mouse.current;
             var screen = new Vector2(Screen.width, Screen.height);
             Reticle = screen * .5f;
 
-            if (k == null || m == null || !MatchManager.Playing || MatchManager.I.MenuOpen || !plane.Alive)
+            if (!FlightKeys.Enabled || m == null || !MatchManager.Playing || MatchManager.I.MenuOpen || !plane.Alive)
             {
                 Active = false; FreeLooking = false; Pinned = false; wasFreeLook = false; pinnedTarget = null;
                 plane.steer = Vector2.zero; plane.strafe = 0; plane.fire = plane.boost = plane.brake = false; plane.lockTarget = null; plane.assist = false; ready = 0;
@@ -62,7 +62,7 @@ namespace BayBay
             ready = Mathf.MoveTowards(ready, 1, Time.deltaTime * 2.5f);
 
             // Chuyển đổi chế độ nhìn tự do (giữ C): giữ nguyên đường bay hiện tại khi xoay camera quan sát.
-            FreeLooking = k.cKey.isPressed;
+            FreeLooking = k.Held(Key.C);
             if (FreeLooking && !wasFreeLook) { flightYaw = AimYaw; flightPitch = AimPitch; }
             wasFreeLook = FreeLooking;
 
@@ -95,13 +95,13 @@ namespace BayBay
             float dp = targetPitch - plane.Pitch;
             plane.steer = new Vector2(Mathf.Clamp(dy / 24f, -1f, 1f), Mathf.Clamp(dp / 18f, -1f, 1f)) * (ready * ready);
 
-            plane.strafe = (k.dKey.isPressed || k.rightArrowKey.isPressed ? 1 : 0) - (k.aKey.isPressed || k.leftArrowKey.isPressed ? 1 : 0);
-            plane.boost = k.wKey.isPressed || k.upArrowKey.isPressed || k.leftShiftKey.isPressed;
-            plane.brake = k.sKey.isPressed || k.downArrowKey.isPressed;
+            plane.strafe = (k.Held(Key.D) || k.Held(Key.RightArrow) ? 1 : 0) - (k.Held(Key.A) || k.Held(Key.LeftArrow) ? 1 : 0);
+            plane.boost = k.Held(Key.W) || k.Held(Key.UpArrow) || k.Held(Key.LeftShift);
+            plane.brake = k.Held(Key.S) || k.Held(Key.DownArrow);
 
             // Khóa mục tiêu bằng tâm giữa màn hình hoặc ghim thủ công bằng Tab / chuột giữa.
             var ray = Camera.main.ScreenPointToRay(Reticle);
-            if (k.tabKey.wasPressedThisFrame || m.middleButton.wasPressedThisFrame) pinnedTarget = CycleTarget(ray);
+            if (k.Pressed(Key.Tab) || m.middleButton.wasPressedThisFrame) pinnedTarget = CycleTarget(ray);
             if (pinnedTarget && !ValidTarget(pinnedTarget, plane.data.range + 140)) pinnedTarget = null;
             Pinned = pinnedTarget;
 
@@ -120,8 +120,8 @@ namespace BayBay
             plane.aimPoint = plane.assist ? Lead(plane, plane.lockTarget) : ray.GetPoint(plane.data.range);
 
             plane.fire = m.leftButton.isPressed;
-            if (k.qKey.wasPressedThisFrame || m.rightButton.wasPressedThisFrame) plane.UseSkill(0);
-            if (k.eKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame) plane.UseSkill(1);
+            if (k.Pressed(Key.Q) || m.rightButton.wasPressedThisFrame) plane.UseSkill(0);
+            if (k.Pressed(Key.E) || k.Pressed(Key.Space)) plane.UseSkill(1);
         }
 
         /// Điểm đón đầu mục tiêu đang bay.

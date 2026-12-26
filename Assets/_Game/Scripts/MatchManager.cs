@@ -82,12 +82,14 @@ namespace BayBay
 #if UNITY_WEBGL && !UNITY_EDITOR
         void OnApplicationFocus(bool focused)
         {
-            if (!focused && State == MatchState.Playing && !MenuOpen) TogglePause();
+            if (!focused && State == MatchState.Playing && !MenuOpen)
+                TogglePause();
         }
 #else
         void OnApplicationFocus(bool focused)
         {
-            if (focused && State == MatchState.Playing && !MenuOpen) MouseLock.Set(true);
+            if (State != MatchState.Playing || MenuOpen) return;
+            MouseLock.Set(focused);
         }
 #endif
 

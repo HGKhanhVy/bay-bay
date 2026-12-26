@@ -36,10 +36,38 @@
     if (navigator.keyboard && navigator.keyboard.unlock) { try { navigator.keyboard.unlock(); } catch (e) { } }
     if (document.fullscreenElement && document.exitFullscreen) { try { const p = document.exitFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) { } }
   };
+  // Read physical positions even when Telex/IME changes key, keyCode or composition.
+  const codes = ["KeyW","KeyA","KeyS","KeyD","KeyQ","KeyE","KeyF","KeyR",
+    "KeyK","KeyC","Space","Tab","ArrowUp","ArrowLeft","ArrowDown","ArrowRight","ShiftLeft","ShiftRight"];
+  const keys = { held: 0, pressed: 0 };
+  const releaseKeys = () => { keys.held = keys.pressed = 0; };
+  const typing = e => e.target instanceof HTMLElement &&
+    (e.target.isContentEditable || e.target.matches("input,textarea,select"));
+  addEventListener("keydown", e => {
+    if (!playing || document.hidden || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    const index = codes.indexOf(e.code);
+    if (index < 0) return;
+    e.preventDefault();
+    const bit = 1 << index;
+    if (!e.repeat && !(keys.held & bit)) {
+      keys.held |= bit;
+      keys.pressed |= bit;
+    }
+  }, true);
+  addEventListener("keyup", e => {
+    const index = codes.indexOf(e.code);
+    if (index >= 0) keys.held &= ~(1 << index);
+  }, true);
+  addEventListener("blur", releaseKeys);
+  addEventListener("pagehide", releaseKeys);
+  document.addEventListener("visibilitychange", releaseKeys);
+  document.addEventListener("pointerlockchange", () => { if (!document.pointerLockElement) releaseKeys(); });
   window.bayBay = {
+    keys,
     play(on) {
+      if (!on || !playing) releaseKeys();
       playing = on;
-      if (on) { this.full(true); grab(); }
+      if (on) { canvas.focus(); this.full(true); grab(); }
       else { if (document.pointerLockElement) document.exitPointerLock(); unfull(); }
     },
     full(force) {
@@ -60,8 +88,6 @@
   window.requestAnimationFrame = f => { queue.set(++nextId, f); if (!armed) { armed = true; raf(t => { armed = false; flush(t); }); } return nextId; };
   window.cancelAnimationFrame = id => { queue.delete(id); };
   try { const w = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 33)"], { type: "text/javascript" }))); w.onmessage = () => { if (queue.size && (document.hidden || performance.now() - last > 500)) flush(performance.now()); }; } catch (e) { }
-  // Chỉ chặn khi đang bay; ở menu thì để yên, không thì gõ tên bị mất dấu cách.
-  addEventListener("keydown", e => { if (!playing) return; if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault(); });
   const fail = e => { msg.textContent = "Không tải được game: " + (e && e.message || e) + ". Hãy thử Chrome hoặc Edge bản mới."; };
   const s = document.createElement("script");
   s.src = "Build/{{{ LOADER_FILENAME }}}";

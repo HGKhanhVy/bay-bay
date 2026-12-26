@@ -122,6 +122,15 @@ namespace BayBay
 
         public void Boosted(Racer r, bool big)
         {
+            var fx=r.plane.Signature;
+            if(fx!=null)
+            {
+                if(!r.plane.Shown || r.Cloaked)return;
+                Fx.Wave(fx,r.Pos,r.plane.Facing,big?10:7,.4f,!big);
+                if(big && !r.Nitro)Fx.Halo(r.plane.transform,fx.Edge,5,.58f);
+                Sfx.Play(big?fx.Boost:fx.Mini,r.Pos,big?.7f:.45f);
+                return;
+            }
             Fx.Ring(r.Pos, big ? new Color(.4f, .9f, 1) : new Color(1, .7f, .3f), big ? 10 : 7, .35f);
             if(big && !r.Nitro)Fx.Halo(r.plane.transform,Color.cyan,5,.58f);
             Sfx.Play(big ? r.Nitro ? "Nitro" : "Shock" : "Mini", r.Pos, big ? .7f : .45f);

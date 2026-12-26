@@ -5,7 +5,7 @@ namespace BayBay
 {
     public partial class Fx
     {
-        enum Shape { Ring, Pulse, Beam, Marker, Halo, Gate }
+        enum Shape { Ring, Pulse, Beam, Marker, Halo, Gate, Wave }
         sealed class Effect
         {
             public Renderer renderer;
@@ -13,7 +13,7 @@ namespace BayBay
             public LineRenderer line;
             public Shape shape;
             public Color tint;
-            public float elapsed,duration,size;
+            public float elapsed,duration,size,spin;
             public bool active;
         }
         readonly List<Effect> pool=new();
@@ -69,11 +69,16 @@ namespace BayBay
         Effect Allocate(Shape shape)
         {
             var e=new Effect{shape=shape};
-            if(shape==Shape.Beam)
+            if(shape is Shape.Beam or Shape.Wave)
             {
-                var lr=new GameObject("Beam").AddComponent<LineRenderer>();
+                var lr=new GameObject(shape.ToString()).AddComponent<LineRenderer>();
                 lr.transform.SetParent(transform,false); lr.sharedMaterial=cfg.fxLine; lr.positionCount=2;
                 lr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                if(shape==Shape.Wave)
+                {
+                    lr.loop=true; lr.useWorldSpace=false;
+                    lr.alignment=LineAlignment.TransformZ;
+                }
                 e.line=lr; e.renderer=lr;
             }
             else e.renderer=MeshNode(transform,shape.ToString(),shape==Shape.Pulse?sphere:quad,
@@ -86,7 +91,10 @@ namespace BayBay
             Effect e=null;
             foreach(var item in I.pool) if(!item.active && item.shape==shape){e=item;break;}
             if(e==null){
-                if(I.pool.Count>=72)return null;
+                // Reserve the original 72 slots for gameplay cues.
+                int waves=0;
+                foreach(var item in I.pool) if(item.shape==Shape.Wave) waves++;
+                if(shape==Shape.Wave ? waves>=10 : I.pool.Count-waves>=72)return null;
                 e=I.Allocate(shape);
             }
             e.active=e.renderer.enabled=true; e.elapsed=0; e.tint=color; e.duration=duration;
@@ -117,7 +125,13 @@ namespace BayBay
                     float radius=e.size*Mathf.Sqrt(Mathf.Max(.003f,t));
                     if(e.shape==Shape.Marker){radius=e.size*(1-.88f*t);c.a=e.tint.a;}
                     if(e.shape==Shape.Halo)radius=e.size*(1+.08f*Mathf.Sin(t*12));
-                    if(e.shape==Shape.Gate)radius=e.size;
+                    if(e.shape==Shape.Wave)
+                    {
+                        e.node.Rotate(0,0,e.spin*Time.deltaTime);
+                        radius*=.5f;
+                        c.a*=.78f*(1-t);
+                    }
+                    else if(e.shape==Shape.Gate)radius=e.size;
                     else if(e.shape!=Shape.Pulse)e.node.rotation=eye.transform.rotation;
                     e.node.localScale=Vector3.one*(2*radius);
                 }

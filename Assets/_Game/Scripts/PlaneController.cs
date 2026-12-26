@@ -100,7 +100,9 @@ namespace BayBay
             foreach (var p in points.Where(p => p.name.StartsWith("Engine_Exhaust")))
             {
                 exhaustPorts.Add(p);
-                flames.Add(Fx.Flame(visual, p.position, t));
+                var flame=Fx.Flame(visual, p.position, t);
+                flames.Add(flame);
+                if(Signature!=null) Fx.PaintJet(flame.GetComponent<Renderer>(),Signature.Core);
                 flameSize.Add(p.name.EndsWith("C") ? .95f : p.name.EndsWith("2") ? .4f : .6f);
             }
             renderers = renderers.Concat(flames.Select(f => (Renderer)f.GetComponent<MeshRenderer>())).ToArray();
@@ -195,7 +197,8 @@ namespace BayBay
                     flames[i].position = exhaustPorts[i].position;
                     s *= .56f;
                 }
-                flames[i].localScale = new Vector3(s * .62f, s * .62f, s * 5.2f * thrust * Random.Range(.85f, 1.15f));
+                float radius=s*.62f*(Signature?.Width ?? 1);
+                flames[i].localScale = new Vector3(radius, radius, s * 5.2f * (Signature?.Length ?? 1) * thrust * Random.Range(.85f, 1.15f));
             }
         }
 
@@ -279,7 +282,7 @@ namespace BayBay
                 Projectile.Fire(this, team, origin, AimDir(origin), data.damage, data.bulletSpeed + speed, data.range);
                 if (shown) { Fx.Flash(origin, exhaust, 1.1f); Fx.Streak(origin,Forward*12,exhaust,.28f,.065f); }
             }
-            Sfx.Play(data.damage > 100 ? "Cannon" : data.skill1.id is SkillId.PhaseShift or SkillId.RepairLink ? "Plasma" : Sfx.Shoot, Pos, IsPlayer ? .3f : .2f);
+            Sfx.Play(Signature?.Gun ?? (data.damage > 100 ? "Cannon" : data.skill1.id is SkillId.PhaseShift or SkillId.RepairLink ? "Plasma" : Sfx.Shoot), Pos, IsPlayer ? .3f : .2f);
         }
 
         void Reveal() { revealUntil = Time.time + 1; cloakUntil = 0; protectUntil = 0; }
@@ -534,7 +537,7 @@ namespace BayBay
             Deaths++;
             float respawn = MatchManager.I.config.respawnSeconds + Mathf.Min(7, MatchManager.I.Elapsed / 30);
             RespawnAt = Time.time + respawn;
-            Fx.Explosion(Pos, 2.6f);
+            Fx.Explosion(Pos, 2.6f, Signature);
             shieldFx.SetActive(false);
             SetShown(false);
             col.enabled = false;

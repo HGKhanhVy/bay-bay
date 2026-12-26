@@ -31,6 +31,7 @@ namespace BayBay
         /// Vào lúc điều khiển máy bay thì ẩn và khóa chuột; ở bảng chọn thì trả chuột lại.
         public static void Set(bool playing)
         {
+            FlightKeys.SetFlying(playing);
             Cursor.visible = !playing; held = false;
             if (playing) Ask(); else Free();
         }

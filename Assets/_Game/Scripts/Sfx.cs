@@ -70,6 +70,23 @@ namespace BayBay
             a.dopplerLevel=0; a.rolloffMode=AudioRolloffMode.Linear; a.minDistance=24; a.maxDistance=275;
             return a;
         }
+        // Isolate the five overlapping reveal layers so skipping never stops unrelated UI audio.
+        readonly AudioSource[] summonVoices = new AudioSource[5];
+        internal static void Summon(int layer, string cue, float volume)
+        {
+            var s = current;
+            var voice = s.summonVoices[layer] ??= s.Source(3, false);
+            voice.Stop();
+            voice.clip = s.clips[cue];
+            voice.volume = volume * s.gain[3] * s.bank.interfaceGain;
+            voice.Play();
+        }
+
+        internal static void StopSummon()
+        {
+            foreach (var voice in current.summonVoices) if (voice) voice.Stop();
+        }
+
         public static void Play(string cue,Vector3 pos,float vol) => current.Fire(cue,pos,vol,false);
         public static void PlayUI(string cue,float vol=.75f)=>current.Fire(cue,default,vol,true);
         void Fire(string cue,Vector3 pos,float vol,bool ui)
@@ -89,7 +106,7 @@ namespace BayBay
                 if(priority[i]<score){best=i;score=priority[i];}
             }
             if(best<0) return;
-            next[(cue,spatial)]=now+(cue=="Incoming"?1.8f:cue=="Fly"?.85f:cue=="Tick"?.095f:.045f);
+            next[(cue,spatial)]=now+(cue=="Incoming"?1.8f:cue.EndsWith("Fly",System.StringComparison.Ordinal)?.85f:cue=="Tick"?.095f:.045f);
             var clip=clips[cue];
             if(!ui && choices.TryGetValue(cue,out var takes))
             {
@@ -151,20 +168,21 @@ namespace BayBay
             float power=p.Boosting?1:0;
             bool drift=r!=null && r.Drifting;
             var profile=p.SoundProfile;
+            var fx=p.Signature;
             float rpm=(.78f+.37f*speed+power*.17f)*profile.pitch;
             Motor(0,"Idle",.44f-speed*.26f,rpm,dt);
             Motor(1,profile.motor,speed*.59f,rpm,dt);
             Motor(2,"Wind",speed*speed*(.33f+.15f*turn),.78f+speed*.36f,dt);
-            Motor(3,"Burn",power*.69f,profile.pitch,dt);
-            Motor(4,"Skid",drift?.49f:.12f*turn*speed,1+turn*.22f,dt);
+            Motor(3,fx?.Burn ?? "Burn",power*.69f,profile.pitch,dt);
+            Motor(4,fx?.Skid ?? "Skid",drift?.49f:.12f*turn*speed,1+turn*.22f,dt);
             Motor(5,"Hiss",p.brake?.23f:power*.18f,.75f+speed*.25f,dt);
             if(boosting!=p.Boosting)
             {
-                if(p.Boosting){if(r==null)Play("Dash",p.Pos,.67f); CameraRig.Shake(.17f);}
-                else Play("Rush",p.Pos,.36f);
+                if(p.Boosting){if(r==null)Play(fx?.Boost ?? "Dash",p.Pos,.67f); CameraRig.Shake(.17f);}
+                else Play(fx?.Mini ?? "Rush",p.Pos,.36f);
             }
             if(p.brake && !braking) Play("Brake",p.Pos,.39f);
-            if(drift && !drifting) Play("Drift",p.Pos,.5f);
+            if(drift && !drifting) Play(fx?.Drift ?? "Drift",p.Pos,.5f);
             if(!locked && p.lockTarget && p.assist) PlayUI("Lock",.32f);
             locked=p.lockTarget && p.assist;
             boosting=p.Boosting; braking=p.brake; drifting=drift;

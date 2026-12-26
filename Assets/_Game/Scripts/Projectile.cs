@@ -25,6 +25,12 @@ namespace BayBay
             p.Init(owner, team, pos, dir, damage, speed, range, 0);
             p.transform.localScale = damage > 100 ? new Vector3(.62f, .62f, 9) : new Vector3(.4f, .4f, 5);
             p.body.sharedMaterial = MatchManager.I.config.GlowMat(team);
+            if(owner && owner.Signature!=null)
+            {
+                p.transform.localScale=owner.Signature.Bolt;
+                Fx.PaintJet(p.body,Color.Lerp(GameConfig.TeamColor(team),owner.Signature.Core,.56f));
+            }
+            else p.body.SetPropertyBlock(null);
         }
 
         public static void FireMissile(PlaneController owner, Vector3 pos, Vector3 dir, float damage, float speed, float range, float blast, float turn, PlaneController target)
@@ -110,8 +116,9 @@ namespace BayBay
             else
             {
                 if (d) d.TakeDamage(damage, owner);
-                Fx.Spark(pos, GameConfig.TeamColor(team), 6, 6);
-                Sfx.Play(Sfx.Hit, pos, .25f);
+                var fx=owner ? owner.Signature : null;
+                Fx.Spark(pos, fx?.Edge ?? GameConfig.TeamColor(team), 6, 6);
+                Sfx.Play(fx?.Hit ?? Sfx.Hit, pos, .25f);
             }
             Release();
         }

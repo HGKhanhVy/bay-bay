@@ -6,7 +6,9 @@ namespace BayBay
     {
         public float FlightSpeed=>speed;
         public (string motor,float pitch) SoundProfile {get;private set;}
+        internal AircraftFX Signature { get; private set; }
         Color exhaust;
+        bool wasDrifting;
         public float CameraClearance { get; private set; }
         bool burning,closePass,phase,guard;
         float sparkAt,smokeAt,phaseAmount;
@@ -19,24 +21,21 @@ namespace BayBay
             phaseBlock??=new MaterialPropertyBlock();
             phaseBlock.SetFloat("_Phase",phaseAmount);
             foreach(var mesh in renderers)mesh.SetPropertyBlock(phaseAmount==0?null:phaseBlock);
+            if(phaseAmount==0 && Signature!=null)
+                foreach(var flame in flames) Fx.PaintJet(flame.GetComponent<Renderer>(),exhaust);
         }
         void ConfigureFlight()
         {
             CameraClearance=data.name switch { "Anvil"=>3.6f, "Mirage"=>3.1f, "Kite"=>2.25f, _=>0 };
-            SoundProfile=data.name switch{
-                "Kite"=>("Cruise",1.38f),"Anvil"=>("HeavyFan",.66f),"Mirage"=>("Flux",1.15f),
+            Signature=AircraftFX.Find(data.name);
+            SoundProfile=Signature!=null ? (Signature.Motor,Signature.Pitch) : data.name switch{
                 "SaoBang"=>("Cruise",1.24f), "XichUng"=>("Cruise",1.11f),
                 "ThietGiap"=>("HeavyFan",.76f),"UngNhan"=>("Cruise",.94f),
                 "OngTho"=>("Fan",1.23f),"BoNgua"=>("Fan",1.47f),
                 "CuDem"=>("Flux",.73f),"CaMap"=>("HeavyFan",1.14f),
-                "PhantomX"=>("Flux",1.28f),"Seraph"=>("Fan",.94f),
-                "Inferno"=>("HeavyFan",.88f),_=>("Cruise",1f)
+                _=>("Cruise",1f)
             };
-            exhaust=data.name switch{
-                "Kite"=>Color.yellow,"Anvil"=>Color.cyan,"Mirage"=>Rose,
-                "PhantomX"=>new Color(.69f,.28f,1),"Seraph"=>new Color(.23f,1,.91f),
-                "Inferno"=>new Color(1,.45f,.08f),_=>Color.Lerp(GameConfig.TeamColor(team),Color.white,.37f)
-            };
+            exhaust=Signature?.Core ?? Color.Lerp(GameConfig.TeamColor(team),Color.white,.37f);
         }
         void FlightFeedback()
         {
@@ -48,7 +47,7 @@ namespace BayBay
             {
                 float d=(MatchManager.I.Player.Pos-Pos).sqrMagnitude;
                 if(d<425 && !closePass && !cloak && Vector3.Dot(Forward,MatchManager.I.Player.Forward)<.8f)
-                {Sfx.Play("Fly",Pos,.55f);closePass=true;}
+                {Sfx.Play(Signature?.Fly ?? "Fly",Pos,.55f);closePass=true;}
                 if(d>1600)closePass=false;
                 if(d>90000)return;
             }
@@ -57,7 +56,15 @@ namespace BayBay
             ChangePhase(cloak);
             if(phase && !cloak){Fx.Ring(Pos,exhaust,8,.3f); Sfx.Play("Phase",Pos,.35f);}
             phase=cloak;
-            if(racer==null && Boosting && !burning)Fx.Ring(Pos-Forward*3,col,7,.42f);
+            if(Signature!=null)
+            {
+                col=drift ? Color.Lerp(exhaust,Signature.Edge,racer.gauge) :
+                    Boosting ? Color.Lerp(exhaust,Signature.Edge,.52f) : exhaust;
+                if(!cloak && ((racer==null && Boosting && !burning) || (drift && !wasDrifting)))
+                    Fx.Wave(Signature,Pos-Forward*3,Facing,drift?4:7,.42f,drift);
+                wasDrifting=drift;
+            }
+            else if(racer==null && Boosting && !burning)Fx.Ring(Pos-Forward*3,col,7,.42f);
             burning=Boosting;
             float bank=Mathf.Clamp01(Mathf.Abs(yawRate/data.turn));
             if(cloak)col=new Color(.67f,.32f,1);
@@ -67,6 +74,12 @@ namespace BayBay
                 trail.startColor=tint; tint.a=0; trail.endColor=tint;
                 trail.startWidth=drift?.84f:Boosting?.62f:.26f+bank*.32f;
                 trail.time=Boosting?.74f:.41f;
+                if(Signature!=null)
+                {
+                    trail.startWidth*=Signature.Width;
+                    trail.time*=Signature.Length;
+                    var edge=Signature.Edge; edge.a=0; trail.endColor=edge;
+                }
             }
             if(Time.time>=sparkAt)
             {
@@ -74,7 +87,7 @@ namespace BayBay
                 foreach(var f in flames)
                 {
                     Fx.Flash(f.position,col,Boosting?1.85f:.82f);
-                    if(Boosting && Sfx.Quality>0)Fx.Streak(f.position,-Forward*8,col,.22f,.16f);
+                    if(Boosting && Sfx.Quality>0)Fx.Streak(f.position,-Forward*8,Signature?.Edge ?? col,.22f,.16f);
                 }
                 if(drift || bank>.66f || cloak)
                     foreach(var t in trails)
@@ -99,6 +112,13 @@ namespace BayBay
                 SkillId.PhaseShift=>"Phase",SkillId.Disrupt=>"Disrupt",SkillId.RepairLink=>"Drone",
                 SkillId.Sanctuary=>"Sanctuary",SkillId.Volley=>"Slam",SkillId.Apocalypse=>"Charge",_=>"Dash"};
             Sfx.Play(sound,Pos,IsPlayer?.74f:.48f);
+            if(Signature!=null && shown)
+            {
+                bool second=data.skill2.id==id;
+                Sfx.Play(second?Signature.E:Signature.Q,Pos,IsPlayer?.37f:.21f);
+                Fx.Wave(Signature,Pos,Facing,second?9:6,second?.62f:.4f);
+                if(second && Sfx.Quality>0) Fx.Wave(Signature,Pos+Forward*2,Facing,6,.54f,true);
+            }
             switch(id)
             {
                 case SkillId.SideSlip: case SkillId.BladeNet:

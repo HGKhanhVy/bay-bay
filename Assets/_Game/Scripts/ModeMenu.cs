@@ -5,12 +5,12 @@ namespace BayBay
 {
     public partial class HUD
     {
-        enum MenuStep { Modes, Aircraft, Room }
+        enum MenuStep { Auth, LobbyHub, Factory, Modes, Aircraft, Room }
         MenuStep step;
         RectTransform layout, modeScreen, hangarScreen, lobbyScreen, helpOverlay;
         InputField codeInput, pilotInput;
         Text heading, context, confirmLabel, backLabel, helpText, lobbyModeText;
-        GameObject backButton, brand, modeSky;
+        GameObject backButton, brand, modeSky, headerBar, accountBtn;
         CanvasGroup modeActions;
         readonly Image[] modeFrames = new Image[3];
         readonly RectTransform[] modeCards = new RectTransform[3];
@@ -46,14 +46,19 @@ namespace BayBay
             BuildLobby();
             BuildHeader();
             BuildMix();
+            BuildLobbyHub();
+            BuildFactory();
+            BuildAuth();
             wasJoined = NetGame.I.Joined;
-            SetStep(wasJoined ? MenuStep.Room : MenuStep.Modes);
-            if (!wasJoined) JoinFromLink();
+            bool bypass = ShouldBypassAuth();
+            if (bypass) hubEntered = true;
+            SetStep(bypass ? (wasJoined ? MenuStep.Room : AuthClient.LoggedIn ? MenuStep.LobbyHub : MenuStep.Modes) : MenuStep.Auth);
+            if (bypass && !wasJoined) JoinFromLink();
         }
 
         /// Khoảng trống dành cho máy bay trưng bày, theo khung 1920 x 1080: x, y lệch khỏi tâm màn hình (y hướng lên), z là bán kính.
-        /// Màn chọn máy bay: giữa cột bộ lọc và bảng thông số. Phòng chờ: bên phải danh sách người chơi.
-        public Vector3 ShowroomSpot => step == MenuStep.Room ? new Vector3(260, 65, 470) : new Vector3(-119, 80, 470);
+        /// Màn đăng nhập: nửa trái phía trên. Màn chọn máy bay: giữa cột bộ lọc và bảng thông số. Phòng chờ: bên phải danh sách người chơi.
+        public Vector3 ShowroomSpot => step == MenuStep.Auth ? new Vector3(-340, 80, 460) : step == MenuStep.Room ? new Vector3(260, 65, 470) : new Vector3(-119, 80, 470);
 
         void FitMenu()
         {
@@ -121,6 +126,7 @@ namespace BayBay
         void BuildHeader()
         {
             var bar = Rect("Header", layout, Top, new Vector2(0, -36), new Vector2(1732, 64));
+            headerBar = bar.gameObject;
             var left = new Vector2(0, .5f); var right = new Vector2(1, .5f);
             brand = Rect("Logo", bar, left, Vector2.zero, new Vector2(260, 60)).gameObject;
             for (int i = 0; i < 3; i++)
@@ -130,6 +136,8 @@ namespace BayBay
             }
             Txt(brand.transform, left, new Vector2(72, 0), new Vector2(190, 60), "<i>BAY BAY</i>", 36, Color.white, TextAnchor.MiddleLeft, true);
             BtnSmall(bar, left, new Vector2(266,0), new Vector2(145,52), "Cài đặt", Glass, () => mixPanel.gameObject.SetActive(true), 21);
+            var acc = BtnSmall(bar, left, new Vector2(421, 0), new Vector2(146, 52), AuthClient.LoggedIn ? "Đăng xuất" : "Đăng nhập", Glass, OnAccountButton, 19);
+            accountBtn = acc.gameObject; accountBtnTxt = acc.GetComponentInChildren<Text>();
             var back = BtnSmall(bar, left, Vector2.zero, new Vector2(206, 56), "Quay lại", Glass, Back, 22);
             backButton = back.gameObject; backLabel = back.GetComponentInChildren<Text>();
 
@@ -143,7 +151,7 @@ namespace BayBay
             muteBtnTxt = sound.GetComponentInChildren<Text>();
 
             heading = Txt(layout, Top, new Vector2(0,-112), new Vector2(1000,76), "", 52, Color.white, TextAnchor.MiddleCenter, true);
-            context = Txt(layout, Top, new Vector2(-110,-36), new Vector2(560,64), "", 23, Color.white, TextAnchor.MiddleCenter, true);
+            context = Txt(layout, Top, new Vector2(-80,-36), new Vector2(420,64), "", 21, Color.white, TextAnchor.MiddleCenter, true);
             statusBox = Img(layout, Bottom, new Vector2(0, 8), new Vector2(1240, 54), Ink).gameObject;
             netStatus = Txt(statusBox.transform, Mid, Vector2.zero, new Vector2(1210, 50), "", 20, Gold);
             netStatus.supportRichText = false;
@@ -214,27 +222,42 @@ namespace BayBay
             if (helpOverlay.gameObject.activeSelf) { helpOverlay.gameObject.SetActive(false); return; }
             if (step != MenuStep.Aircraft || NetGame.I.Busy) return;
             if (NetGame.I.Joined && !editingPlane) NetGame.I.Leave();
-            SetStep(NetGame.I.Joined ? MenuStep.Room : MenuStep.Modes);
+            SetStep(NetGame.I.Joined ? MenuStep.Room : AuthClient.LoggedIn ? MenuStep.LobbyHub : MenuStep.Modes);
         }
 
         void SetStep(MenuStep next)
         {
             step = next;
-            Sfx.Hangar(step!=MenuStep.Modes);
-            bool modes = step == MenuStep.Modes, choosing = step == MenuStep.Aircraft;
+            bool auth = step == MenuStep.Auth, hub = step == MenuStep.LobbyHub, factory = step == MenuStep.Factory, modes = step == MenuStep.Modes, choosing = step == MenuStep.Aircraft;
+            Sfx.Hangar(!modes && !hub && !factory);
+            if (authScreen) authScreen.gameObject.SetActive(auth);
+            if (authBackdropGo) authBackdropGo.SetActive(auth);
+            if (lobbyHubScreen) lobbyHubScreen.gameObject.SetActive(hub);
+            if (lobbyHubSkyBg) lobbyHubSkyBg.SetActive(hub);
+            if (lobbyModal && !hub) lobbyModal.gameObject.SetActive(false);
+            if (factoryScreen) factoryScreen.gameObject.SetActive(factory);
+            if (factoryOuterBgObj) factoryOuterBgObj.SetActive(factory);
+            if (factoryStage3D) factoryStage3D.SetActive(factory);
+            if (factoryResultOverlay && !factory) factoryResultOverlay.gameObject.SetActive(false);
+            if (factoryInfoModal && !factory) factoryInfoModal.gameObject.SetActive(false);
+            if (headerBar) headerBar.SetActive(!auth && !hub && !factory);
             modeSky.SetActive(modes);
             modeScreen.gameObject.SetActive(modes);
             hangarScreen.gameObject.SetActive(choosing);
             lobbyScreen.gameObject.SetActive(step == MenuStep.Room);
-            mm.SetShowroomVisible(!modes);
-            brand.SetActive(!choosing);
+            mm.SetShowroomVisible(!modes && !hub && !factory);
+            brand.SetActive(!choosing && !auth && !hub && !factory);
+            if (accountBtn) accountBtn.SetActive(!choosing && !auth && !hub && !factory && !NetGame.I.Joined);
             backButton.SetActive(choosing);
             heading.gameObject.SetActive(modes);
-            heading.text = "Chọn chế độ";
-            context.gameObject.SetActive(!modes);
+            heading.text = AuthClient.LoggedIn ? "Chọn chế độ chơi" : "Chế độ luyện tập & chơi thử";
+            context.gameObject.SetActive(!modes && !auth && !hub && !factory);
             helpOverlay.gameObject.SetActive(false);
             mixPanel.gameObject.SetActive(false);
             statusBox.SetActive(false);
+            RefreshAccountButton();
+            if (hub) RefreshLobbyHub();
+            if (factory) RefreshFactory();
             if (choosing) ApplyFilter(0);
             ShowMode();
         }
