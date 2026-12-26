@@ -7,7 +7,7 @@ namespace BayBay
 
     /// Một tay đua: cách bay kiểu đua thùng (drift tích N2O) cùng trạng thái đạo cụ.
     /// Máy nào lái chiếc nào thì máy đó tính đường bay và quyết định nó có trúng đòn hay không.
-    public class Racer
+    public partial class Racer
     {
         public const int MaxNitro = 2;
         const float NitroTime = 2.8f, MiniTime = .6f;
@@ -23,7 +23,7 @@ namespace BayBay
         public readonly bool[] skill = new bool[2];
         /// Lúc kỹ năng dùng lại được, tính bằng Time.time.
         public readonly float[] readyAt = new float[2];
-        public float CooldownLeft(int i) => Mathf.Max(0, readyAt[i] - Now);
+        public float CooldownLeft(int i) => Mathf.Max(0, (i==0 && Now<reverseUntil ? slipReady : readyAt[i]) - Now);
 
         // --- Đường bay ---
         public float total, lat;       // quãng đường tính từ vạch xuất phát (âm là còn ở vạch chờ), độ lệch phải
@@ -106,6 +106,7 @@ namespace BayBay
             if (!Drifting && control && drift && Mathf.Abs(s) > .25f && speed > top * .5f) { Drifting = true; driftDir = s > 0 ? 1 : -1; driftTime = 0; }
             if (Drifting && (!drift || !control || speed < top * .35f)) EndDrift();
             float rate = Drifting ? driftDir * Mathf.Lerp(30, 118, (s * driftDir + 1) / 2) : s * turn * Mathf.Lerp(1.5f, 1, speed / top);
+            if (Now < tangledUntil) rate *= .65f;
             yawRate = Mathf.Lerp(yawRate, rate, 1 - Mathf.Exp(-(Drifting ? 7 : 9) * dt));
             heading = Mathf.Repeat(heading + yawRate * dt, 360);
             if (Drifting)
@@ -131,6 +132,8 @@ namespace BayBay
             var p = Track.Point(total, lat) + Quaternion.Euler(0, move, 0) * Vector3.forward * (speed * dt);
             float before = total;
             Track.Project(p, ref total, out lat);
+            float offset = Mathf.MoveTowards(0, lateral, dt * 48);
+            lat += offset; lateral -= offset;
             Walls();
             wrongFor = Mathf.Abs(Mathf.DeltaAngle(move, Track.Yaw(total))) > 100 && speed > 8 ? wrongFor + dt : 0;
 
@@ -153,6 +156,8 @@ namespace BayBay
             if (Cloaked) k *= 1.06f;
             if (Ufo) k *= .5f;
             if (Now < dragUntil) k *= .8f;
+            if (Now < corridorUntil) k *= 1.3f;
+            else if (Now < wellUntil) k *= .7f;
             return top * k * RaceManager.I.Pace(this);
         }
 
@@ -216,11 +221,11 @@ namespace BayBay
         public void StartCloak(float time) => cloakUntil = Now + time;
         public void Guard(float time) => shieldUntil = Mathf.Max(shieldUntil, Now + time);
         public void Dodge(float time) => safeUntil = Mathf.Max(safeUntil, Now + time);
-        public void Cleanse() => dragUntil = ufoUntil = inkUntil = 0;
+        public void Cleanse() => wellUntil = dragUntil = ufoUntil = inkUntil = 0;
         /// Bị nhiễu: mất tàng hình, tắt tăng tốc và bay chậm lại. Trả về false nếu đỡ được.
         public bool Jam(float time)
         {
-            if (Shielded || Now < safeUntil || Now < skillSafeUntil) return false;
+            if (Now < corridorUntil || Shielded || Now < safeUntil || Now < skillSafeUntil) return false;
             cloakUntil = nitroUntil = miniUntil = startUntil = 0; dragUntil = Now + time; skillSafeUntil = Now + SkillRest; return true;
         }
         /// Trúng kỹ năng của đối thủ. Sau đó được miễn kỹ năng một lúc để không bị đánh dồn.
@@ -230,9 +235,9 @@ namespace BayBay
             cloakUntil = 0; skillSafeUntil = Now + time + SkillRest; return true;
         }
         const float SkillRest = 6;
-        public void Drag() => dragUntil = Now + 2.2f;
+        public void Drag() { if (Now >= corridorUntil) dragUntil = Now + 2.2f; }
         public void Ink() => inkUntil = Now + 5;
-        public void Abduct() => ufoUntil = Now + 5;
+        public void Abduct() { if (Now >= corridorUntil) ufoUntil = Now + 5; }
 
         /// Trả về false nếu khiên đỡ được.
         public bool Spin(float time)

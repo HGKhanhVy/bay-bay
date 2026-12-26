@@ -225,7 +225,7 @@ namespace BayBay
                 var dot = Img(inner.transform, tl, new Vector2(9, -9), new Vector2(12, 12), Lime, true);
                 if (i >= 8)
                 {
-                    string code = i == 8 ? "ST-03" : i == 9 ? "SP-06" : "BM-05";
+                    string code = p.role.Split(' ')[0];
                     var sb = Img(inner.transform, tr, new Vector2(-6, -6), new Vector2(52, 20), new Color(.22f, .74f, .97f, .28f));
                     Txt(sb.transform, Mid, Vector2.zero, new Vector2(50, 18), code, 11, new Color(.65f, .91f, 1f), TextAnchor.MiddleCenter, true);
                 }

@@ -101,6 +101,12 @@ namespace BayBay
                 if (me.CooldownLeft(i) > 0 || Random.value < .45f) continue;
                 bool use = me.Skill(i).id switch
                 {
+                    SkillId.SideSlip => d < 110 || Time.time < jinkUntil,
+                    SkillId.BladeNet => los && d < 130 && Ahead(target.Pos,.93f),
+                    SkillId.TwinWave => los && d < 116 && Ahead(target.Pos,.94f),
+                    SkillId.Gravity => los && d < 145 && Ahead(target.Pos,.91f),
+                    SkillId.Echo => d < 150,
+                    SkillId.Corridor => retreating || d > 100,
                     SkillId.Dash => (retreating && d < 130) || Time.time < jinkUntil,
                     SkillId.Missiles => los && d < 200 && Ahead(target.Pos, .8f),
                     SkillId.Barrage => los && d < 170 && Ahead(target.Pos, .95f) || hitBase,
@@ -206,7 +212,7 @@ namespace BayBay
             if (target && target.Alive)
             {
                 float d = Vector3.Distance(target.Pos, me.Pos);
-                me.aimPoint = PlayerInput.Lead(me, target) + error * (d * aimError + 1);
+                me.aimPoint = PlayerInput.Lead(me, target is PlaneController pilot && pilot.Decoy ? pilot.Decoy : target) + error * (d * aimError + 1);
                 me.fire = d < me.data.range * .9f && Time.time > seenAt + reaction && Ahead(target.Pos, .9f) && ArenaGrid.Clear(me.Pos, target.Pos);
                 if (me.fire) return;
             }

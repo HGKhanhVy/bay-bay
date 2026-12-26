@@ -92,6 +92,7 @@ namespace BayBay
                 }
             }
             if (!target) return;
+            if (target.Decoy) { dir = Vector3.RotateTowards(dir, (target.Decoy.Pos - transform.position).normalized, turn * Time.deltaTime, 0); return; }
             if (target.IsPlayer && (target.Pos-transform.position).sqrMagnitude<10000) Sfx.PlayUI("Incoming");
             dir = Vector3.RotateTowards(dir, (target.Pos - transform.position).normalized, turn * Time.deltaTime, 0);
             transform.rotation = Quaternion.LookRotation(dir);
@@ -100,6 +101,7 @@ namespace BayBay
         void Impact(Damageable d)
         {
             var pos = transform.position;
+            if (d is EchoTarget) { d.TakeDamage(1,owner); Release(); return; }
             if (blast > 0)
             {
                 Fx.Explosion(pos, 1);

@@ -42,7 +42,9 @@ namespace BayBay
                 tilt = Mathf.Lerp(tilt, wantTilt, 1 - Mathf.Exp(-6 * dt));
                 float k = 1 - Mathf.Exp(-3.5f * dt);
                 bool finish=mm.Racing && RaceManager.I && RaceManager.I.Me.Finished;
-                dist = Mathf.Lerp(dist, distance + (finish ? 4 : p.Boosting ? 2.5f : p.brake ? -3 : 0), k);
+                // Keep long tails and tilted wings in frame when braking.
+                float clearance = p.CameraClearance * (p.brake ? 1 : .52f);
+                dist = Mathf.Lerp(dist, distance + clearance + (finish ? 4 : p.Boosting ? 2.5f : p.brake ? -3 : 0), k);
                 cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, finish ? 52 : p.Boosting ? boostFov : fov, k);
             }
             else rot = Quaternion.Euler(12, rot.eulerAngles.y + 14 * dt, 0); // bị hạ: lượn quanh chỗ rơi

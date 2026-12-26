@@ -9,6 +9,12 @@ namespace BayBay
     {
         public static readonly Dictionary<SkillId, (float cooldown, string note)> SkillInfo = new()
         {
+            [SkillId.SideSlip] = (14, "Đổi làn theo hướng lái, bấm lại trong 2 giây để quay về."),
+            [SkillId.BladeNet] = (18, "Giảm 35% khả năng bẻ lái của đối thủ phía trước trong 1,5 giây."),
+            [SkillId.TwinWave] = (18, "Hai sóng đẩy ngang đối thủ trong 120 m phía trước."),
+            [SkillId.Gravity] = (24, "Tạo vùng giảm 30% tốc độ phía trước sau 0,8 giây."),
+            [SkillId.Echo] = (20, "Hai bản sao đỡ tên lửa, nam châm và UFO trong 4 giây."),
+            [SkillId.Corridor] = (22, "Qua cổng tăng 30% tốc độ và miễn làm chậm 2,5 giây."),
             [SkillId.Dash] = (14, "Phụt tới 1,2 giây và né mọi đòn trong chốc lát."),
             [SkillId.Missiles] = (22, "Bắn tên lửa vào đối thủ gần nhất phía trước."),
             [SkillId.Shield] = (20, "Đỡ mọi đòn trong 3,5 giây."),
@@ -41,6 +47,7 @@ namespace BayBay
         {
             IEnumerable<Racer> hit = id switch
             {
+                SkillId.BladeNet or SkillId.TwinWave => Targets(r,120),
                 SkillId.Missiles => Targets(r, 380).Take(1),
                 SkillId.Barrage => Targets(r, 300).Take(2),
                 SkillId.Volley => Targets(r, 340).Take(3),
@@ -54,14 +61,14 @@ namespace BayBay
             };
             return hit.Aggregate(0, (m, o) => m | 1 << o.slot);
         }
-        static bool NeedsTarget(SkillId id) => id is SkillId.Missiles or SkillId.Barrage or SkillId.Volley or SkillId.RailShot or SkillId.Emp or SkillId.Disrupt;
+        static bool NeedsTarget(SkillId id) => id is SkillId.BladeNet or SkillId.TwinWave or SkillId.Missiles or SkillId.Barrage or SkillId.Volley or SkillId.RailShot or SkillId.Emp or SkillId.Disrupt;
 
         public void UseSkill(Racer r, int i)
         {
             if (r.Finished || Clock < FirstReady || r.CooldownLeft(i) > 0) return;
             var id = r.plane.Skill(i).id; int mask = MaskFor(r, id);
             if (mask == 0 && NeedsTarget(id)) { Tell(r, id == SkillId.RailShot ? "Hãy bay thẳng hàng với đối thủ phía trước" : id == SkillId.Emp ? "Không có đối thủ ở gần" : "Chưa có đối thủ ở gần phía trước"); return; }
-            SkillsUsed++; r.readyAt[i] = Time.time + SkillInfo[id].cooldown;
+            SkillsUsed++; if (i != 0 || Time.time >= r.reverseUntil) r.readyAt[i] = Time.time + SkillInfo[id].cooldown;
             var a = new RaceAct { from = (byte)r.slot, item = (byte)(RaceAct.Skill + (int)id), mask = (byte)mask, id = nextId * 8 + r.slot, s = r.total, lat = r.lat };
             nextId += 3;                // thủy lôi cần ba số riêng
             Do(a); NetGame.I?.SendAct(a);
@@ -76,12 +83,12 @@ namespace BayBay
             var id = r.plane.Skill(i).id; bool straight = Mathf.Abs(Track.Bend(r.total, r.speed * 1.4f)) < .4f && !r.Drifting;
             return id switch
             {
-                SkillId.Dash or SkillId.PhaseShift or SkillId.HealPulse or SkillId.RepairLink => straight,
+                SkillId.SideSlip or SkillId.Corridor or SkillId.Dash or SkillId.PhaseShift or SkillId.HealPulse or SkillId.RepairLink => straight,
                 SkillId.Cloak => r.rank > 1 && straight,
-                SkillId.Shield or SkillId.Sanctuary => shots.Any(s => s.to == r) || Random.value < .15f,
+                SkillId.Echo or SkillId.Shield or SkillId.Sanctuary => shots.Any(s => s.to == r) || Random.value < .15f,
                 SkillId.Mines => Racers.Any(o => Foe(r, o) && Ahead(r, o) < -8 && Ahead(r, o) > -120),
                 SkillId.BombRun => Targets(r, 110).Any(o => Mathf.Abs(o.lat - r.lat) < 9),
-                SkillId.Apocalypse => Targets(r, 130).Any(o => Ahead(r, o) > 12),
+                SkillId.Gravity or SkillId.Apocalypse => Targets(r, 130).Any(o => Ahead(r, o) > 12),
                 _ => MaskFor(r, id) != 0
             };
         }
@@ -124,6 +131,21 @@ namespace BayBay
             r.plane.SkillFeedback(id);
             switch (id)
             {
+                case SkillId.SideSlip: if (r.local) r.ShiftLane(); break;
+                case SkillId.Echo: r.plane.Split(true); break;
+                case SkillId.Gravity: StartCoroutine(RaceWell(r,a.s+116,a.lat)); break;
+                case SkillId.Corridor:
+                    for (int j=1;j<=3;j++) StartCoroutine(RaceGate(r,a.s+40*j,a.lat));
+                    break;
+                case SkillId.TwinWave: case SkillId.BladeNet:
+                    foreach (var o in hit)
+                    {
+                        bool blades = id == SkillId.BladeNet;
+                        Fx.Beam(r.Pos,o.Pos,blades ? PlaneController.Lime : Color.cyan);
+                        Fx.Ring(o.Pos,blades ? PlaneController.Lime : Color.cyan,8,.5f);
+                        if (o.local && o.Displace(blades,a.lat)) Hits++;
+                    }
+                    break;
                 case SkillId.Dash:
                     if (r.local) { r.StartMini(1.2f); r.Dodge(.8f); }
                     Fx.Ring(r.Pos, color, 9, .35f); break;

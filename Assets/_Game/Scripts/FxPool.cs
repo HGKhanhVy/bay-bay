@@ -5,7 +5,7 @@ namespace BayBay
 {
     public partial class Fx
     {
-        enum Shape { Ring, Pulse, Beam, Marker, Halo }
+        enum Shape { Ring, Pulse, Beam, Marker, Halo, Gate }
         sealed class Effect
         {
             public Renderer renderer;
@@ -77,7 +77,7 @@ namespace BayBay
                 e.line=lr; e.renderer=lr;
             }
             else e.renderer=MeshNode(transform,shape.ToString(),shape==Shape.Pulse?sphere:quad,
-                shape==Shape.Pulse?bubble:shape==Shape.Ring?cfg.fxRing:marker);
+                shape==Shape.Pulse?bubble:shape is Shape.Ring or Shape.Gate?cfg.fxRing:marker);
             e.node=e.renderer.transform; e.renderer.enabled=false;
             pool.Add(e); return e;
         }
@@ -117,11 +117,17 @@ namespace BayBay
                     float radius=e.size*Mathf.Sqrt(Mathf.Max(.003f,t));
                     if(e.shape==Shape.Marker){radius=e.size*(1-.88f*t);c.a=e.tint.a;}
                     if(e.shape==Shape.Halo)radius=e.size*(1+.08f*Mathf.Sin(t*12));
-                    if(e.shape!=Shape.Pulse)e.node.rotation=eye.transform.rotation;
+                    if(e.shape==Shape.Gate)radius=e.size;
+                    else if(e.shape!=Shape.Pulse)e.node.rotation=eye.transform.rotation;
                     e.node.localScale=Vector3.one*(2*radius);
                 }
                 Paint(e.renderer,c);
             }
+        }
+        public static void Gate(Vector3 p,Vector3 normal,Color c,float radius,float duration)
+        {
+            var e=Rent(Shape.Gate,p,c,radius,duration);
+            if(e!=null)e.node.rotation=Quaternion.LookRotation(normal);
         }
         public static void Ring(Vector3 p,Color c,float r,float time)=>Rent(Shape.Ring,p,c,r,time);
         public static void Pulse(Vector3 p,Color c,float r,float time)=>Rent(Shape.Pulse,p,c,r,time);

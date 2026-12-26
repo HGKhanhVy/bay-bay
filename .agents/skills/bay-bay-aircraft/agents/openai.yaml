@@ -1,0 +1,4 @@
+interface:
+  display_name: "Bay Bay · Aircraft"
+  short_description: "Dựng máy bay Blender và tích hợp vào Bay Bay"
+  default_prompt: "Dùng $bay-bay-aircraft để dựng máy bay theo concept đã duyệt, kiểm tra góc sau và xuất cho Unity."

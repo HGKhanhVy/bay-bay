@@ -17,6 +17,7 @@ namespace BayBay
     public partial class MatchManager : MonoBehaviour
     {
         public static MatchManager I;
+        public static bool InFlight => I && I.State is MatchState.Playing or MatchState.Paused;
         public static bool Playing => I && I.State == MatchState.Playing;
         static bool autoStart;
         public static int Selected;

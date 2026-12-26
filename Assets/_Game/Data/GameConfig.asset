@@ -24,6 +24,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 50200100d5aa31b49b9a1b2961777a7b, type: 2}
   - {fileID: 11400000, guid: e0e1ea55f269c8b4d898fd1d1758144c, type: 2}
   - {fileID: 11400000, guid: a791d1226ea0baf43a85a89fa529eb95, type: 2}
+  - {fileID: 11400000, guid: 1fd990b9adc8f4b4fa88486875489cb9, type: 2}
+  - {fileID: 11400000, guid: 7e52cbea3ebf9044ea1e4a6432f1d223, type: 2}
+  - {fileID: 11400000, guid: 4aa5ced659a9d834b86236b543c42bba, type: 2}
   missileModel: {fileID: 1940664873869157373, guid: 5040aafac10fba149b0fbdbe3986b4cd, type: 3}
   teamBlue: {fileID: 2100000, guid: 4c3463ad622fff14587c66eff499d9e2, type: 2}
   teamRed: {fileID: 2100000, guid: 46ebccffb5d527c47b64f073cccc46dd, type: 2}

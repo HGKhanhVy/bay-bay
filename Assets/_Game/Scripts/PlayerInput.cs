@@ -134,7 +134,7 @@ namespace BayBay
 
         bool ValidTarget(Damageable d, float maxDist) =>
             d && d.Alive && d.HostileTo(plane.team)
-            && (d is not PlaneController p || p.VisibleTo(plane.team))
+            && (d is not PlaneController p || !p.Decoy && p.VisibleTo(plane.team))
             && Vector3.Distance(d.Pos, plane.Pos) <= maxDist;
 
         static float AngleTo(Ray ray, Damageable d)
@@ -149,7 +149,7 @@ namespace BayBay
             var list = new List<(Damageable d, float score)>();
             foreach (var d in Damageable.All)
             {
-                if (d is not PlaneController || !ValidTarget(d, plane.data.range + 120)) continue;
+                if (d is not PlaneController && d is not EchoTarget || !ValidTarget(d, plane.data.range + 120)) continue;
                 float a = AngleTo(ray, d);
                 if (a > 75) continue;
                 list.Add((d, a));

@@ -44,7 +44,7 @@ namespace BayBay
         /// Máy bay do máy khác lái: đường bay chép theo gói tin thay vì tự tính.
         public bool Remote { get; private set; }
         public bool Shielded => Time.time < shieldUntil;
-        public bool Slowed => Time.time < slowUntil;
+        public bool Slowed => Time.time >= lightUntil && Time.time < slowUntil;
         public bool Cloaked => Time.time < cloakUntil;
         public bool Protected => Time.time < protectUntil;
         public bool InCloud { get; private set; }
@@ -60,6 +60,7 @@ namespace BayBay
         TrailRenderer[] trails;
         Transform wingL, wingR;
         SpecialistRig rig;
+        readonly List<Transform> exhaustPorts = new();
         GameObject shieldFx;
         Vector3 spawnPoint, dashDir, contactSum;
         float heading, pitch, yawRate, pitchRate, speed, roll, nose, fold, spin, dashSpin, barrelSpin;
@@ -98,6 +99,7 @@ namespace BayBay
             trails = points.Where(p => p.name.StartsWith("Wing_Trail")).Select(p => Fx.Trail(p)).ToArray();
             foreach (var p in points.Where(p => p.name.StartsWith("Engine_Exhaust")))
             {
+                exhaustPorts.Add(p);
                 flames.Add(Fx.Flame(visual, p.position, t));
                 flameSize.Add(p.name.EndsWith("C") ? .95f : p.name.EndsWith("2") ? .4f : .6f);
             }
@@ -108,6 +110,7 @@ namespace BayBay
 
         void Spawn()
         {
+            ResetFlightSkills();
             Hp = maxHp; Energy = 1; exhausted = false;
             phase=burning=guard=closePass=false;
             transform.position = spawnPoint; rb.position = spawnPoint;
@@ -148,7 +151,7 @@ namespace BayBay
         {
             steer = Vector2.ClampMagnitude(steer, 1.2f);
             // Bay chậm thì quay đầu gắt hơn.
-            float agility = data.turn * (Boosting ? .72f : brake ? 1.3f : 1) * (Slowed ? .7f : 1);
+            float agility = (Time.time < netUntil ? .65f : 1) * data.turn * (Boosting ? .72f : brake ? 1.3f : 1) * (Slowed ? .7f : 1);
             yawRate = Mathf.Lerp(yawRate, steer.x * agility, 1 - Mathf.Exp(-7 * dt));
             pitchRate = Mathf.Lerp(pitchRate, steer.y * agility * .8f, 1 - Mathf.Exp(-7 * dt));
             heading = Mathf.Repeat(heading + yawRate * dt, 360);
@@ -163,7 +166,7 @@ namespace BayBay
             Energy = Mathf.Clamp01(Energy + (Boosting ? -dt / 3.2f : dt / 5));
             if (Energy <= 0) exhausted = true; else if (Energy > .25f) exhausted = false;
             float cruise = CruiseSpeed;
-            float want = cruise * (Boosting ? BoostFactor : brake ? BrakeFactor : 1) * (Slowed ? .5f : 1) * (Cloaked ? 1.2f : 1);
+            float want = (Time.time < lightUntil ? 1.3f : 1) * cruise * (Boosting ? BoostFactor : brake ? BrakeFactor : 1) * (Slowed ? .5f : 1) * (Cloaked ? 1.2f : 1);
             speed = Mathf.MoveTowards(speed, want, cruise * (speed < want ? 2.2f : 1.8f) * dt);
         }
 
@@ -187,6 +190,11 @@ namespace BayBay
             for (int i = 0; i < flames.Count; i++)
             {
                 float s = flameSize[i];
+                if (CameraClearance > 0)
+                {
+                    flames[i].position = exhaustPorts[i].position;
+                    s *= .56f;
+                }
                 flames[i].localScale = new Vector3(s * .62f, s * .62f, s * 5.2f * thrust * Random.Range(.85f, 1.15f));
             }
         }
@@ -197,6 +205,7 @@ namespace BayBay
             if (!Alive || !MatchManager.Playing) { rb.linearVelocity = Vector3.zero; return; }
             if (Remote) { FollowBody(); return; }
             var v = Time.time < dashUntil ? dashDir * DashSpeed : Forward * speed + Quaternion.Euler(0, heading, 0) * Vector3.right * (strafe * CruiseSpeed * .55f);
+            ApplyImpulse(ref v);
             PushOffWalls(ref v);
             float y = rb.position.y;
             if (y < ArenaGrid.FloorY && v.y < 4) v.y = 4; else if (y > ArenaGrid.CeilY && v.y > -4) v.y = -4;
@@ -277,14 +286,15 @@ namespace BayBay
 
         // ---------------- Kỹ năng ----------------
         public SkillData Skill(int i) => i == 0 ? data.skill1 : data.skill2;
-        public float CooldownLeft(int i) => Mathf.Max(0, readyAt[i] - Time.time);
+        public float CooldownLeft(int i) => Mathf.Max(0, (i == 0 && Time.time < returnUntil ? nextSlip : readyAt[i]) - Time.time);
         PlaneController MissileTarget => lockTarget as PlaneController;
 
         public bool UseSkill(int i, bool force = false)
         {
             if (!Alive || !MatchManager.Playing || !force && CooldownLeft(i) > 0) return false;
             var s = Skill(i);
-            readyAt[i] = Time.time + s.cooldown; skillAt = Time.time;
+            if (i != 0 || Time.time >= returnUntil) readyAt[i] = Time.time + s.cooldown;
+            skillAt = Time.time;
             NetGame.I?.OnSkill(this, i);
             var color = GameConfig.TeamColor(team);
             SkillFeedback(s.id);
@@ -373,6 +383,7 @@ namespace BayBay
                     Reveal(); rig?.OpenBays(2.4f); rig?.OpenBelly(2.4f); rig?.ExpandWings(2.6f);
                     StartCoroutine(Apocalypse(Pos, AimDir(Pos)));
                     break;
+                default: CastFlight(s.id); break;
             }
             return true;
         }
@@ -590,18 +601,19 @@ namespace BayBay
         public void WriteState(BinaryWriter w)
         {
             w.Write((byte)Deaths); w.Half(Hp > 0 ? Mathf.Max(Hp, .1f) : 0); w.Write((byte)Kills); w.Half(DamageDealt / 10);
-            foreach (float t in new[] { shieldUntil, slowUntil, cloakUntil, protectUntil }) w.Half(Mathf.Max(0, t - Time.time));
+            foreach (float t in new[] { shieldUntil, slowUntil, cloakUntil, protectUntil, netUntil, lightUntil }) w.Half(Mathf.Max(0, t - Time.time));
         }
 
         public void ReadState(BinaryReader r)
         {
             byte life = r.ReadByte(); float hp = r.Half(); Kills = r.ReadByte(); DamageDealt = r.Half() * 10;
-            float shield = r.Half(), slow = r.Half(), cloak = r.Half(), protect = r.Half();
+            float shield = r.Half(), slow = r.Half(), cloak = r.Half(), protect = r.Half(), tangled = r.Half(), light = r.Half();
             if (life != (byte)Deaths) return;                       // tin bị hạ đi đường riêng, chờ nó tới
             if (!Alive) { if (hp <= 0) return; Spawn(); }
             else if (hp <= 0) return;
             if (hp > Hp + 20) { if (IsPlayer) HUD.I.Popup(Pos, "+" + Mathf.RoundToInt(hp - Hp), new Color(.4f, 1, .5f)); Fx.Spark(Pos, new Color(.35f, 1, .45f), 10, 4); }
             Hp = hp;
+            netUntil = Time.time + tangled; lightUntil = Time.time + light;
             // Kỹ năng vừa bấm có hiệu lực ngay ở máy mình, chưa để chủ phòng ghi đè.
             if (IsPlayer && Time.time < skillAt + .7f) return;
             shieldUntil = Time.time + shield; slowUntil = Time.time + slow; cloakUntil = Time.time + cloak; protectUntil = Time.time + protect;

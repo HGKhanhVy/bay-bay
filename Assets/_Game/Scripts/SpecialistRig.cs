@@ -6,7 +6,7 @@ namespace BayBay
     /// Bộ phận chuyển động của Phantom X, Seraph và Inferno: mở khoang vũ khí, bung cánh, thả drone.
     public class SpecialistRig
     {
-        enum Part { Door, Pod, PodLift, BombDoor, Rack, RackLift, Hatch, Array, ArrayLift, Wing, Rail, Segment, Drone, Elevon, BayDoor }
+        enum Part { Door, Pod, PodLift, BombDoor, Rack, RackLift, Hatch, Array, ArrayLift, Wing, Rail, Segment, Drone, Elevon, BayDoor, Foil, Resonator, Prism, Orbit }
         class Motion { public Transform t; public Part part; public Vector3 pos; public Quaternion rot; public float side; public int index; }
 
         readonly Transform model;
@@ -41,6 +41,10 @@ namespace BayBay
                     var n when n.StartsWith("Repair_Drone_") => Part.Drone,
                     var n when n.StartsWith("Control_Surface_") => Part.Elevon,
                     var n when n.StartsWith("Weapon_Door_") => Part.BayDoor,
+                    var n when n.StartsWith("Foil_") => Part.Foil,
+                    var n when n.StartsWith("Resonator_") => Part.Resonator,
+                    var n when n.StartsWith("Prism_") => Part.Prism,
+                    "Orbit" => Part.Orbit,
                     _ => null
                 };
                 if (p == null) continue;
@@ -68,9 +72,13 @@ namespace BayBay
             float hatch = Mathf.SmoothStep(0, 1, belly * 2), drop = Mathf.SmoothStep(0, 1, belly * 2 - 1), spread = Mathf.SmoothStep(0, 1, wings);
             foreach (var m in motions)
             {
-                Vector3 p = m.pos; float z = 0, x = 0;
+                Vector3 p = m.pos; float z = 0, x = 0, y = 0;
                 switch (m.part)
                 {
+                    case Part.Foil: z = m.side * (m.t.name.Contains("Fore") ? -1 : 1) * spread * 10; break;
+                    case Part.Resonator: p.z += spread * .56f; break;
+                    case Part.Prism: y = flight * m.side; p.y += .095f * Mathf.Sin(flight * .024f) + spread * .55f; break;
+                    case Part.Orbit: x = spread * 4; break;
                     case Part.Door: z = -m.side * 105 * door; break;
                     case Part.Hatch: z = -m.side * 110 * door; break;
                     case Part.BayDoor: z = m.side * 95 * door; break;
@@ -86,7 +94,7 @@ namespace BayBay
                     case Part.Rail: p.x += m.side * .55f * spread; break;
                     case Part.Elevon: x = Mathf.Clamp(bank * m.side, -1, 1) * 14; break;
                 }
-                m.t.localPosition = p; m.t.localRotation = m.rot * Quaternion.Euler(x, 0, z);
+                m.t.localPosition = p; m.t.localRotation = m.rot * Quaternion.Euler(x, y, z);
                 if (m.part != Part.Drone || drones <= 0) continue;
                 var goal = ward ? ward : null;
                 var center = goal ? goal.Pos : model.position;

@@ -9,13 +9,52 @@ using UnityEngine.InputSystem.LowLevel;
 namespace BayBay
 {
     /// Kiểm thử tự động (chỉ có trong development build):
-    /// BayBay.exe -autotest <thư mục ảnh> [-plane 0..10] [-fast 1]
+    /// BayBay.exe -autotest <thư mục ảnh> [-plane 0..13] [-fast 1]
     public class AutoTest : MonoBehaviour
     {
         static string Arg(string n) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, n); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot() { if (Arg("-autotest") != null) DontDestroyOnLoad(new GameObject("AutoTest", typeof(AutoTest))); }
+
+        // -flightcheck 1 trên sân trống với mục tiêu đứng yên.
+        IEnumerator FlightCheck(PlaneController p)
+        {
+            foreach (var plane in PlaneController.Planes)
+            {
+                plane.GetComponent<BotBrain>().enabled = false;
+                plane.GetComponent<Rigidbody>().constraints = RigidbodyConstraints.FreezeAll;
+                plane.fire = false;
+            }
+            yield return new WaitForSeconds(3);
+            var target = PlaneController.Planes.First(o => o.team != p.team);
+            var origin = Enumerable.Range(-10, 21).Select(i => new Vector3(-90, 58, i*14))
+                .First(a => ArenaGrid.Clear(a, a + Vector3.right * 160, 6));
+            void Place(PlaneController o, Vector3 v) => o.GetComponent<Rigidbody>().position = o.transform.position = v;
+            Place(p, origin);
+            Place(target, origin + Vector3.right * 90);
+            yield return new WaitForFixedUpdate();
+            p.aimPoint = target.Pos;
+            float hp = target.Hp;
+            bool ok = p.UseSkill(0);
+            yield return new WaitForSeconds(.6f);
+            float q = hp-target.Hp;
+            if (p.data.name=="Kite") ok &= p.UseSkill(0) && !p.UseSkill(0);
+            if (p.data.name=="Mirage") ok &= p.Intercept() && p.Intercept() && !p.Intercept();
+            hp=target.Hp;
+            ok &= p.UseSkill(1);
+            if (p.data.name=="Mirage") Place(p,origin+Vector3.right*40);
+            yield return new WaitForSeconds(2.4f);
+            float e=hp-target.Hp;
+            ok &= p.data.name switch {
+                "Kite" => q==0 && e==260,
+                "Anvil" => q==210 && e==200,
+                "Mirage" => p.FlightSpeed>p.CruiseSpeed*1.15f,
+                _ => false
+            };
+            Debug.Log($"FLIGHTCHECK {p.data.name} ok={ok} Q={q} E={e} speed={p.FlightSpeed}");
+            Application.Quit(ok ? 0 : 1);
+        }
 
         /// Chơi chung trên một máy: -net host|join -code 4321 -humans 3 [-swap 1] [-leave <giây>] [-rounds 2]
         IEnumerator Net(string role, int plane, string dir)
@@ -86,7 +125,27 @@ namespace BayBay
         {
             Application.runInBackground = true;
             string dir = Arg("-autotest"); int plane = int.Parse(Arg("-plane") ?? "0"); bool fast = Arg("-fast") != null;
-            void Shot(string n) => ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, n + ".png"));
+            // A hidden Windows player has no usable swap chain. Capture the game
+            // camera separately for model and effect checks without the UI layer.
+            RenderTexture view = null;
+            if (Arg("-camera") != null)
+            {
+                view = new RenderTexture(960,540,24);
+                Camera.main.targetTexture = view;
+            }
+            void Shot(string n)
+            {
+                string path = System.IO.Path.Combine(dir, n + ".png");
+                if (!view) { ScreenCapture.CaptureScreenshot(path); return; }
+                var previous = RenderTexture.active;
+                Camera.main.Render();
+                RenderTexture.active = view;
+                var pixels = new Texture2D(view.width, view.height, TextureFormat.RGB24, false);
+                pixels.ReadPixels(new Rect(0,0,view.width,view.height),0,0);
+                RenderTexture.active = previous;
+                System.IO.File.WriteAllBytes(path,pixels.EncodeToPNG());
+                Destroy(pixels);
+            }
             var mm = MatchManager.I;
             if (Arg("-net") != null) { yield return Net(Arg("-net"), plane, dir); yield break; }
             int mode = int.Parse(Arg("-mode") ?? "0"); NetGame.I.SetMode((GameMode)mode); yield return null;
@@ -97,6 +156,7 @@ namespace BayBay
             mm.StartMatch(plane);
             mm.Player.GetComponent<PlayerInput>().enabled = false;
             mm.Player.gameObject.AddComponent<BotBrain>().lane = new Vector3(0, ArenaGrid.MidY, 0);
+            if (Arg("-flightcheck") != null) { yield return FlightCheck(mm.Player); yield break; }
             if (Arg("-skills") != null)
             {
                 var me0 = mm.Player; me0.GetComponent<BotBrain>().enabled = false;
@@ -115,7 +175,7 @@ namespace BayBay
                     var foe = PlaneController.Planes.First(p => p.team != me0.team); var ally = PlaneController.Planes.First(p => p.team == me0.team && p != me0);
                     foe.GetComponent<Rigidbody>().position = foe.transform.position = me0.Pos + me0.Forward * 70; ally.TakeDamage(ally.Hp * .5f, null); me0.aimPoint = foe.Pos; me0.lockTarget = foe;
                     float a = foe.Hp, b = ally.Hp; yield return null; yield return null; me0.UseSkill(k, true); Debug.Log($"SKILLNOW {me0.Skill(k).id} foe {a:0}->{foe.Hp:0} slow={foe.Slowed} dist={Vector3.Distance(foe.Pos, me0.Pos):0} shield={me0.Shielded}/{ally.Shielded} allydist={Vector3.Distance(ally.Pos, me0.Pos):0}");
-                    for (int s = 0; s < 4; s++) { yield return new WaitForSeconds(.4f); Shot($"skill{plane}_{k}{s}"); }
+                    for (int s = 0; s < 4; s++) { yield return new WaitForSeconds(s==0 ? .14f : .4f); Shot($"skill{plane}_{k}{s}"); }
                     yield return new WaitForSeconds(1.2f);
                     Debug.Log($"SKILL {me0.data.name} {me0.Skill(k).id} foe {a:0}->{foe.Hp:0} slow={foe.Slowed} ally {b:0}->{ally.Hp:0} cloak={me0.Cloaked} shield={me0.Shielded}/{ally.Shielded}");
                 }

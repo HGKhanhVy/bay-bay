@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -103,6 +104,16 @@ namespace BayBay.EditorTools
             { Toon(n + "_Pri", a); Toon(n + "_Sec", b); }
             foreach (var (n, a, b, l, k) in new[] { ("PhantomX", "17151F", "6427A8", "C060FF", 2f), ("Seraph", "EDF2F7", "35C9ED", "A4FFE9", 2f), ("Inferno", "E85D17", "282A30", "FFCB59", 2f) })
             { Toon(n + "_Pri", a); Toon(n + "_Sec", b); Toon(n + "_Light", l, 0, 50, k); }
+            Toon("Ivory14","FFF1D1"); Toon("Amber14","F49612",1.35f,105);
+            Toon("Petrol14","095061",1.4f,120); Toon("Berry14","731739");
+            Toon("Rose14","FF439B",0,50,2.3f);
+            foreach (var (id, paint, trim, light) in new[] {
+                ("Kite","32D7C5","E4F60A","FFDF31"), ("Anvil","2444AD","CB723E","38C6FF"),
+                ("Mirage","EE2573","F0BC79","FFAF36") })
+            {
+                Toon(id+"_Pri",paint); Toon(id+"_Sec",trim,.72f,55);
+                Toon(id+"_Light",light,0,50,2.3f);
+            }
             Mat("Cloud", "BayBay/Cloud", _ => { });
             Mat("FxGlow", "BayBay/Glow", _ => { });
             Mat("FxSmoke", "BayBay/Glow", m => { m.SetFloat("_Dst", 10); m.SetFloat("_Boost", 1); m.renderQueue = 3005; });
@@ -110,10 +121,11 @@ namespace BayBay.EditorTools
             Mat("FxLine", "BayBay/Glow", m => m.SetFloat("_Mode", 2));
         }
 
-        static void ImportModels()
+        static void ImportModels(bool additionsOnly=false)
         {
             foreach (var path in Directory.GetFiles(Root + "Models", "*.fbx").Select(p => p.Replace('\\', '/')))
             {
+                if (additionsOnly && !isNew(path)) continue;
                 var imp = (ModelImporter)AssetImporter.GetAtPath(path);
                 imp.importAnimation = false; imp.animationType = ModelImporterAnimationType.None; imp.importCameras = imp.importLights = false;
                 foreach (var name in AssetDatabase.LoadAllAssetsAtPath(path).OfType<Material>().Select(m => m.name).ToArray())
@@ -122,9 +134,57 @@ namespace BayBay.EditorTools
             }
             foreach (var path in Directory.GetFiles(Root + "Icons", "*.png").Select(p => p.Replace('\\', '/')))
             {
+                if (additionsOnly && !isNew(path)) continue;
                 var t = (TextureImporter)AssetImporter.GetAtPath(path);
                 t.textureType = TextureImporterType.Sprite; t.spriteImportMode = SpriteImportMode.Single; t.mipmapEnabled = true; t.maxTextureSize = 256; t.SaveAndReimport();
             }
+        }
+
+        static bool isNew(string path) => Path.GetFileNameWithoutExtension(path).Replace("Plane_", "") is "Kite" or "Anvil" or "Mirage";
+
+        static PlaneData[] NewAircraft()
+        {
+            SkillData S(SkillId id,string t,float cd,string d) => new() { id=id,title=t,cooldown=cd,description=d };
+            return new[] {
+                Plane("Kite","Kite","IX-12 • Đánh chặn","Trượt ngang, giữ tâm ngắm rồi ép đối thủ vào điểm giao của bốn lưỡi cánh.",
+                    830,49,116,33,.13f,280,215,true,0,0,
+                    S(SkillId.SideSlip,"Đảo Cánh",6,"Trượt 24 m theo A/D. Bấm Q lần nữa trong 2 giây để đảo chiều."),
+                    S(SkillId.BladeNet,"Lưới Săn",12,"4 lưỡi hội tụ ở 90 m, mỗi lưỡi 65 sát thương. Trúng 3 giảm 35% bẻ lái 2 giây."),.64f),
+                Plane("Anvil","Anvil","HF-13 • Pháo đài cộng hưởng","Hút đối thủ về tâm rồi đánh bật bằng hai sóng xung kích.",
+                    1280,40,76,68,.5f,215,255,false,0,0,
+                    S(SkillId.TwinWave,"Song Chấn",8,"Hai sóng dài 120 m, mỗi sóng 105 sát thương. Trúng cả hai bị đẩy 15 m."),
+                    S(SkillId.Gravity,"Trọng Trường",16,"Cảnh báo 0,8 giây rồi hút trong 32 m suốt 1,5 giây. Nổ gây 200. Boost để thoát."),.5f),
+                Plane("Mirage","Mirage","SP-14 • Hỗ trợ đánh lạc hướng","Tạo mồi nhử và dẫn đội hình xuyên qua các cổng tăng tốc.",
+                    960,45,106,28,.14f,250,220,true,0,0,
+                    S(SkillId.Echo,"Phân Thân",10,"Hai bản sao hút khóa và tên lửa trong 4 giây. Tan khi trúng đạn."),
+                    S(SkillId.Corridor,"Hành Lang Ánh Sáng",15,"3 cổng trong 6 giây. Qua cổng tăng 30% tốc độ, miễn làm chậm 2,5 giây."),.59f)
+            };
+        }
+
+        // Import only this batch. Keep authored prefabs, scene edits and existing network slot order.
+        [MenuItem("BayBay/Import flight 12-14")]
+        public static void ImportFlight14()
+        {
+            AssetDatabase.Refresh();
+            Materials(); ImportModels(true);
+            var cfg=AssetDatabase.LoadAssetAtPath<GameConfig>(Root+"Data/GameConfig.asset");
+            var batch=NewAircraft();
+            cfg.planes=cfg.planes.Where(p=>!batch.Contains(p)).Concat(batch).ToArray();
+            var bank=Resources.Load<SoundBank>("FlightBank");
+            bank.clips=Resources.LoadAll<AudioClip>("Sound").OrderBy(x=>x.name).ToArray();
+            EditorUtility.SetDirty(bank); EditorUtility.SetDirty(cfg); AssetDatabase.SaveAssets();
+            foreach(var d in batch)
+            {
+                var tr=d.prefab.GetComponentsInChildren<Transform>();
+                var muzzles=tr.Where(t=>t.name.StartsWith("Muzzle_")).ToArray();
+                var engines=tr.Where(t=>t.name.StartsWith("Engine_Exhaust")).ToArray();
+                Debug.Log($"BAYBAY {d.name} muzzle {muzzles[0].position} engine {engines[0].position} parts {tr.Length}");
+                if(!d.icon || muzzles.Length!=2 || muzzles.Any(t=>t.position.z<=0) ||
+                    engines.Any(t=>t.position.z>=0) || !tr.Any(t=>t.name.StartsWith("Wing_Trail")) ||
+                    d.prefab.GetComponentsInChildren<MeshRenderer>().Any(r=>r.sharedMaterials.Any(m=>!m || m.shader.name!="BayBay/Toon")))
+                    throw new System.Exception("Check aircraft axes or materials: "+d.name);
+            }
+            Debug.Log($"BAYBAY import {cfg.planes.Length} aircraft / {bank.clips.Length} audio");
         }
 
         static GameObject Model(string name, Transform parent)
@@ -185,7 +245,7 @@ namespace BayBay.EditorTools
             var missile = new GameObject("Missile"); Model("Missile", missile.transform); var missilePrefab = SavePrefab(missile);
             var cfg = Asset(Root + "Data/GameConfig.asset", ScriptableObject.CreateInstance<GameConfig>, out _);
             cfg.font = AssetDatabase.LoadAssetAtPath<Font>(Root + "Fonts/BeVietnamPro-Medium.ttf"); cfg.fontBold = AssetDatabase.LoadAssetAtPath<Font>(Root + "Fonts/BeVietnamPro-Bold.ttf");
-            cfg.planes = planes; cfg.missileModel = missilePrefab;
+            cfg.planes = planes.Concat(NewAircraft()).ToArray(); cfg.missileModel = missilePrefab;
             cfg.teamBlue = mats["Team_Blue"]; cfg.teamRed = mats["Team_Red"]; cfg.glowBlue = mats["Glow_Blue"]; cfg.glowRed = mats["Glow_Red"];
             cfg.fxGlow = mats["FxGlow"]; cfg.fxSmoke = mats["FxSmoke"]; cfg.fxRing = mats["FxRing"]; cfg.fxLine = mats["FxLine"];
             EditorUtility.SetDirty(cfg);

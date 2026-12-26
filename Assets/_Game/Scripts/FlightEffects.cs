@@ -7,6 +7,7 @@ namespace BayBay
         public float FlightSpeed=>speed;
         public (string motor,float pitch) SoundProfile {get;private set;}
         Color exhaust;
+        public float CameraClearance { get; private set; }
         bool burning,closePass,phase,guard;
         float sparkAt,smokeAt,phaseAmount;
         MaterialPropertyBlock phaseBlock;
@@ -21,7 +22,9 @@ namespace BayBay
         }
         void ConfigureFlight()
         {
+            CameraClearance=data.name switch { "Anvil"=>3.6f, "Mirage"=>3.1f, "Kite"=>2.25f, _=>0 };
             SoundProfile=data.name switch{
+                "Kite"=>("Cruise",1.38f),"Anvil"=>("HeavyFan",.66f),"Mirage"=>("Flux",1.15f),
                 "SaoBang"=>("Cruise",1.24f), "XichUng"=>("Cruise",1.11f),
                 "ThietGiap"=>("HeavyFan",.76f),"UngNhan"=>("Cruise",.94f),
                 "OngTho"=>("Fan",1.23f),"BoNgua"=>("Fan",1.47f),
@@ -30,6 +33,7 @@ namespace BayBay
                 "Inferno"=>("HeavyFan",.88f),_=>("Cruise",1f)
             };
             exhaust=data.name switch{
+                "Kite"=>Color.yellow,"Anvil"=>Color.cyan,"Mirage"=>Rose,
                 "PhantomX"=>new Color(.69f,.28f,1),"Seraph"=>new Color(.23f,1,.91f),
                 "Inferno"=>new Color(1,.45f,.08f),_=>Color.Lerp(GameConfig.TeamColor(team),Color.white,.37f)
             };
@@ -87,6 +91,8 @@ namespace BayBay
         {
             var violet=new Color(.68f,.2f,1);var mint=new Color(.22f,1,.85f);
             string sound=id switch {
+                SkillId.SideSlip=>"SlipWing",SkillId.BladeNet=>"BladeNet",SkillId.TwinWave=>"TwinWave",
+                SkillId.Gravity=>"Gravity",SkillId.Echo=>"Double",SkillId.Corridor=>"Corridor",
                 SkillId.Missiles=>"Rocket",SkillId.Shield=>"Shield",SkillId.BombRun=>"Door",
                 SkillId.RailShot=>"Rail",SkillId.Cloak=>"Cloak",SkillId.HealPulse=>"Heal",
                 SkillId.Emp=>"Emp",SkillId.Barrage=>"Volley",SkillId.Mines=>"Mine",
@@ -95,6 +101,16 @@ namespace BayBay
             Sfx.Play(sound,Pos,IsPlayer?.74f:.48f);
             switch(id)
             {
+                case SkillId.SideSlip: case SkillId.BladeNet:
+                    rig?.ExpandWings(.48f);
+                    foreach(var n in bladeTips) Fx.Beam(rig?.Origin(n)??Pos,Pos,Lime);
+                    break;
+                case SkillId.TwinWave: case SkillId.Gravity:
+                    rig?.ExpandWings(.75f);
+                    foreach(var m in muzzles) Fx.Ring(m.position,Color.cyan,4,.35f);
+                    break;
+                case SkillId.Echo: case SkillId.Corridor:
+                    rig?.ExpandWings(1.4f); Fx.Halo(transform,Rose,6,.68f);break;
                 case SkillId.PhaseShift:case SkillId.Cloak:
                     Fx.Pulse(Pos,violet,6,.3f); Fx.Spark(Pos,violet,19,6);break;
                 case SkillId.Disrupt:case SkillId.Emp:

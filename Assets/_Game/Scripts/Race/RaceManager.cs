@@ -219,6 +219,8 @@ namespace BayBay
             var r = Racers[a.from]; var it = (RaceItem)a.item; var hit = Racers.Where(o => (a.mask >> o.slot & 1) != 0).ToArray();
             if (it is RaceItem.Missile or RaceItem.Ink or RaceItem.Lightning or RaceItem.Ufo or RaceItem.Magnet)
                 HUD.I.Feed($"{r.plane.DisplayName}  dùng  {Info[a.item].name}", GameConfig.TeamColor(r.plane.team));
+            if (it is RaceItem.Magnet or RaceItem.Ufo) hit = hit.Where(o => !o.plane.Intercept()).ToArray();
+            if (it == RaceItem.Magnet && hit.Length == 0) return;
             switch (it)
             {
                 case RaceItem.N2O: if (r.local) r.StartNitro(); break;
@@ -304,6 +306,7 @@ namespace BayBay
                 Fx.Flash(p,Color.yellow,.84f);
                 if (k < 1) continue;
                 Fx.Explosion(p, m.skill ? 1.2f : 1.6f);
+                if (m.to.plane.Intercept()) { Destroy(m.t.gameObject); shots.RemoveAt(i); continue; }
                 if (m.to.Cloaked && m.to.local) Tell(m.to, "Tàng hình: tên lửa mất dấu"); else if (m.skill) Hurt(m.to, m.spin); else Strike(m.to, m.spin); Destroy(m.t.gameObject); shots.RemoveAt(i);
             }
         }
