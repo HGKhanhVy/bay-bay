@@ -90,12 +90,12 @@
   try { const w = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 33)"], { type: "text/javascript" }))); w.onmessage = () => { if (queue.size && (document.hidden || performance.now() - last > 500)) flush(performance.now()); }; } catch (e) { }
   const fail = e => { msg.textContent = "Không tải được game: " + (e && e.message || e) + ". Hãy thử Chrome hoặc Edge bản mới."; };
   const s = document.createElement("script");
-  s.src = "Build/8ad7c22feba95ce6b2c4c94b12fd2cf2.loader.js";
+  s.src = "Build/73ffe131436ecd2ac63922bc0e964d8e.loader.js";
   s.onerror = () => fail("thiếu tệp");
   s.onload = () => createUnityInstance(canvas, {
-    dataUrl: "Build/298a4119db35f4b3307b1f63e387d867.data.unityweb",
-    frameworkUrl: "Build/190417e0680146b15ab57270f809ae36.framework.js.unityweb",
-    codeUrl: "Build/087c824023206eb24921fa0777bf939f.wasm.unityweb",
+    dataUrl: "Build/451bff0b2fcf42e307beb87f6ac2071b.data.unityweb",
+    frameworkUrl: "Build/efe72081982c0a685e55a9844b8ebeb0.framework.js.unityweb",
+    codeUrl: "Build/8140ca75a0868328990e8a84d3eed960.wasm.unityweb",
     streamingAssetsUrl: "StreamingAssets",
     companyName: "BayBay", productName: "Bay Bay", productVersion: "1.0",
     devicePixelRatio: Math.min(devicePixelRatio || 1, 1.5)
