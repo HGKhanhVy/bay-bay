@@ -27,10 +27,10 @@ namespace BayBay
         public static bool IsClient => Online && (I.Rejoining || !I.link.isHost);
         public static bool IsHost => Online && !I.Rejoining && I.link.isHost;
 
-        const byte Version = 26; // 14 máy bay, thời hạn Lưới Săn và Hành Lang Ánh Sáng.
+        const byte Version = 27; // Đổi tên trong phòng.
         const int Seats = 6;
         const float SendEvery = 1 / 20f;
-        enum Msg : byte { Hello, Refuse, Room, Pick, Swap, Start, World, Me, Skill, Kill, Pop, Bump, End, Feed, RaceWorld, RaceMe, RaceAct, RaceEnd, Ready, Back }
+        enum Msg : byte { Hello, Refuse, Room, Pick, Swap, Start, World, Me, Skill, Kill, Pop, Bump, End, Feed, RaceWorld, RaceMe, RaceAct, RaceEnd, Ready, Back, Name }
 
         public string Code { get; private set; } = "";
         public string Status { get; private set; } = "";
@@ -154,6 +154,14 @@ namespace BayBay
             if (!Joined || InMatch) return;
             if (IsHost) { Room[MySeat].plane = plane; SendRoom(); }
             else link.Send(0, Pack(Msg.Pick, w => w.Write((byte)plane)), true);
+        }
+        /// Đổi tên ngay trong phòng, cả phòng thấy tên mới.
+        public void Rename(string name)
+        {
+            PlayerName = name;
+            if (!Joined || InMatch || Room[MySeat].name == PlayerName) return;
+            if (IsHost) { Room[MySeat].name = PlayerName; SendRoom(); }
+            else link.Send(0, Pack(Msg.Name, w => w.Write(PlayerName)), true);
         }
         public void Swap() { if (!Joined || InMatch) return; if (IsHost) DoSwap(0); else link.Send(0, Pack(Msg.Swap), true); }
 
@@ -287,6 +295,7 @@ namespace BayBay
             switch (m)
             {
                 case Msg.Pick: if (!InMatch) { Room[seat].plane = PlaneIndex(r.ReadByte()); SendRoom(); } break;
+                case Msg.Name: if (!InMatch) { Room[seat].name = Clean(r.ReadString()); SendRoom(); } break;
                 case Msg.Swap: if (!InMatch) DoSwap(from); break;
                 case Msg.Ready: if (!InMatch) { Room[seat].ready = r.ReadBoolean(); SendRoom(); } break;
                 case Msg.Me: if (p) p.ReadMotion(r, true); break;

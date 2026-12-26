@@ -14,11 +14,8 @@ namespace BayBay
         public static RaceManager I;
         public const int Laps = 2, SceneryLayer = 10;
         const float CloseAfter = 10;
-        public static readonly int[] Points = { 10, 8, 6, 5, 4, 3 };
         /// Đua đạo cụ hay đua tốc độ.
         public static bool Items => MatchManager.Mode == GameMode.RaceItem;
-        /// Trong phòng thì tính theo đội, một mình thì ai cũng là đối thủ.
-        public static bool Teams => NetGame.Online;
 
         public RaceTrack Track { get; private set; }
         public readonly List<Racer> Racers = new();
@@ -48,8 +45,8 @@ namespace BayBay
             MatchManager.I.blueBase.gameObject.SetActive(false); MatchManager.I.redBase.gameObject.SetActive(false);
             var cam = Camera.main; var cull = new float[32]; cull[SceneryLayer] = 760; cam.layerCullDistances = cull;
 
-            // Chỗ đứng ở vạch xuất phát: xen kẽ hai đội, mọi máy tính ra giống nhau.
-            int[] grid = Teams ? new[] { 0, 3, 4, 1, 2, 5 } : new[] { 3, 0, 1, 2, 4, 5 };
+            // Chỗ đứng ở vạch xuất phát: mọi máy tính ra giống nhau.
+            int[] grid = NetGame.Online ? new[] { 0, 3, 4, 1, 2, 5 } : new[] { 3, 0, 1, 2, 4, 5 };
             for (int i = 0; i < planes.Length; i++)
             {
                 var r = new Racer(planes[i], i) { local = local(i), bot = bot(i) }; planes[i].BeginRace(r);
@@ -130,13 +127,6 @@ namespace BayBay
             Sfx.Play(big ? r.Nitro ? "Nitro" : "Shock" : "Mini", r.Pos, big ? .7f : .45f);
         }
 
-        /// Điểm đội Xanh và đội Đỏ. Đua tốc độ cộng điểm theo hạng, đua đạo cụ thì đội có người về nhất thắng.
-        public (int blue, int red) TeamPoints()
-        {
-            int b = 0, r = 0; foreach (var o in Order) if (o.Finished) { int p = Points[o.rank - 1]; if (o.plane.team == Team.Blue) b += p; else r += p; }
-            return (b, r);
-        }
-        public Team WinningTeam { get { var (b, r) = TeamPoints(); return Items || b == r ? Order[0].plane.team : b > r ? Team.Blue : Team.Red; } }
 
         // ---------------- Đạo cụ ----------------
         public static readonly (string name, string note)[] Info =
@@ -182,7 +172,8 @@ namespace BayBay
             return RaceItem.N2O;
         }
 
-        bool Foe(Racer a, Racer b) => a != b && !b.Finished && (!Teams || a.plane.team != b.plane.team);
+        /// Đua cá nhân: ai cũng là đối thủ.
+        static bool Foe(Racer a, Racer b) => a != b && !b.Finished;
 
         /// Bấm Space: đua tốc độ thì xả N2O, đua đạo cụ thì dùng món đầu tiên.
         public void Use(Racer r)

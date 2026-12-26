@@ -59,7 +59,7 @@ namespace BayBay
         RectTransform mixPanel;
         void BuildMix()
         {
-            mixPanel=Full("Mixer",layout);
+            mixPanel=Cover("Mixer");
             mixPanel.gameObject.AddComponent<Image>().color=new Color(.015f,.02f,.075f,.78f);
             var panel=Img(mixPanel,Mid,Vector2.zero,new Vector2(704,636),Ink);
             Txt(panel.transform,Top,new Vector2(0,-42),new Vector2(600,54),"Âm thanh & hiệu ứng",36,Color.white,TextAnchor.MiddleCenter,true);

@@ -96,8 +96,28 @@ namespace BayBay
             Selected = index;
             if (showroom) Destroy(showroom);
             showroom = Instantiate(config.planes[index].prefab.GetComponent<PlaneController>().visual.gameObject, CameraRig.ShowroomPos, Quaternion.identity);
+            ShowroomRadius = Reach(showroom);
             Fx.Tint(showroom.transform, Team.Blue, true);
             showroom.SetActive(showroomVisible);
+        }
+
+        public float ShowroomRadius { get; private set; } = 5;
+
+        /// Điểm xa tâm nhất của mẫu máy bay, để camera chừa đủ chỗ khi xoay.
+        static float Reach(GameObject model)
+        {
+            float far = 0; var center = model.transform.position;
+            foreach (var f in model.GetComponentsInChildren<MeshFilter>())
+            {
+                if (!f.sharedMesh) continue;
+                var b = f.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1));
+                    far = Mathf.Max(far, Vector3.Distance(center, f.transform.TransformPoint(corner)));
+                }
+            }
+            return Mathf.Max(1, far);
         }
 
         public void SetShowroomVisible(bool on)
@@ -124,7 +144,7 @@ namespace BayBay
                     bool isPlayer = t == Team.Blue && i == 0;
                     var data = config.planes[pool[i % pool.Count]];
                     var p = Instantiate(data.prefab).GetComponent<PlaneController>();
-                    p.Setup(t, spawns[i % spawns.Length].position, isPlayer ? "Bạn" : names[n++ % names.Length], isPlayer);
+                    p.Setup(t, spawns[i % spawns.Length].position, isPlayer ? NetGame.PlayerName : names[n++ % names.Length], isPlayer);
                     if (isPlayer) { Player = p; p.gameObject.AddComponent<PlayerInput>(); }
                     else p.gameObject.AddComponent<BotBrain>().lane = new Vector3(0, ArenaGrid.MidY, (i % 3 - 1) * 88);
                 }

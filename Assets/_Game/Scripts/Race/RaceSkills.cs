@@ -21,14 +21,14 @@ namespace BayBay
             [SkillId.BombRun] = (22, "Rải bom dọc làn trước mặt, ai bay vào sẽ xoay vòng."),
             [SkillId.RailShot] = (20, "Bắn xuyên mọi đối thủ thẳng hàng phía trước."),
             [SkillId.Cloak] = (22, "Tàng hình 4 giây: bay nhanh hơn, tên lửa không bám được."),
-            [SkillId.HealPulse] = (18, "Gỡ trạng thái xấu và tăng tốc cho mình cùng đồng đội ở gần."),
+            [SkillId.HealPulse] = (18, "Gỡ trạng thái xấu và tăng tốc 1,5 giây."),
             [SkillId.Emp] = (20, "Làm chậm và tắt tăng tốc của đối thủ quanh mình."),
             [SkillId.Barrage] = (24, "Bắn rốc-két vào 2 đối thủ gần nhất phía trước."),
             [SkillId.Mines] = (20, "Thả 3 quả thủy lôi chắn ngang đường phía sau."),
             [SkillId.PhaseShift] = (20, "Phụt tới rồi tàng hình 2,5 giây."),
             [SkillId.Disrupt] = (20, "Làm chậm, phá tàng hình và tắt tăng tốc của đối thủ phía trước."),
-            [SkillId.RepairLink] = (18, "Gỡ trạng thái xấu và tăng tốc 1,8 giây cho mình cùng đồng đội bay sau nhất."),
-            [SkillId.Sanctuary] = (22, "Khiên 2,5 giây và gỡ trạng thái xấu cho mình cùng đồng đội ở gần."),
+            [SkillId.RepairLink] = (18, "Gỡ trạng thái xấu và tăng tốc 1,8 giây."),
+            [SkillId.Sanctuary] = (22, "Khiên 2,5 giây và gỡ trạng thái xấu."),
             [SkillId.Volley] = (26, "Bắn rốc-két vào 3 đối thủ gần nhất phía trước."),
             [SkillId.Apocalypse] = (28, "Báo trước rồi dội 3 đợt nổ kín mặt đường phía trước."),
         };
@@ -41,7 +41,6 @@ namespace BayBay
 
         float Ahead(Racer r, Racer o) => o.total - r.total;
         IEnumerable<Racer> Targets(Racer r, float reach) => Racers.Where(o => Foe(r, o) && !o.Cloaked && Ahead(r, o) > 0 && Ahead(r, o) < reach).OrderBy(o => o.total);
-        IEnumerable<Racer> Mates(Racer r) => Racers.Where(o => o != r && !o.Finished && Teams && o.plane.team == r.plane.team);
 
         int MaskFor(Racer r, SkillId id)
         {
@@ -54,9 +53,6 @@ namespace BayBay
                 SkillId.RailShot => Targets(r, 320).Where(o => Mathf.Abs(o.lat - r.lat) < 7),
                 SkillId.Emp => Racers.Where(o => Foe(r, o) && Mathf.Abs(Ahead(r, o)) < 65),
                 SkillId.Disrupt => Racers.Where(o => Foe(r, o) && Ahead(r, o) > 0 && Ahead(r, o) < 140),
-                SkillId.HealPulse => Mates(r).Where(o => Mathf.Abs(Ahead(r, o)) < 160),
-                SkillId.Sanctuary => Mates(r).Where(o => Mathf.Abs(Ahead(r, o)) < 160),
-                SkillId.RepairLink => Mates(r).OrderBy(o => o.total).Take(1),
                 _ => Enumerable.Empty<Racer>()
             };
             return hit.Aggregate(0, (m, o) => m | 1 << o.slot);
@@ -181,14 +177,9 @@ namespace BayBay
                     break;
                 case SkillId.HealPulse: case SkillId.RepairLink: case SkillId.Sanctuary:
                     var green = new Color(.4f, 1, .7f); Fx.Pulse(r.Pos, green, 45, .6f);
-                    foreach (var o in hit.Append(r))
-                    {
-                        if (o != r) Fx.Beam(r.Pos, o.Pos, green, r.plane.transform, o.plane.transform);
-                        if (!o.local || o.Finished) continue;
-                        o.Cleanse();
-                        if (id == SkillId.Sanctuary) o.Guard(2.5f); else o.StartMini(id == SkillId.HealPulse ? 1.5f : 1.8f);
-                        if (o != r) Tell(o, $"{r.plane.DisplayName} tiếp sức cho bạn");
-                    }
+                    if (!r.local || r.Finished) break;
+                    r.Cleanse();
+                    if (id == SkillId.Sanctuary) r.Guard(2.5f); else r.StartMini(id == SkillId.HealPulse ? 1.5f : 1.8f);
                     break;
                 case SkillId.Mines:
                     for (int k = 0; k < 3; k++) DropMine(a.id + k * 8, a.from, a.s - 12, Mathf.Clamp(a.lat + (k - 1) * 11, -18, 18));

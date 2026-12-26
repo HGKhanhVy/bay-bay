@@ -41,6 +41,7 @@ namespace BayBay
         GameObject startBtn, readyBtn, statusBox, lockHint;
         Text lobbyCode, netStatus, lobbyHint, lobbyJetTitle, lobbyJetRole, muteBtnTxt;
         readonly Image[] seatRows = new Image[6];
+        readonly Text[] teamLabels = new Text[2]; GameObject swapBtn;
         readonly Text[] seatNames = new Text[6], seatPlanes = new Text[6];
         int seen = -1, filterRole;
         bool wasJoined, muted;
@@ -248,7 +249,7 @@ namespace BayBay
             for (int i = 0; i < 6; i++)
             {
                 float y = -222 - i * 56 - (i > 2 ? 48 : 0); var team = i < 3 ? Team.Blue : Team.Red;
-                if (i % 3 == 0) Txt(roomBox, Top, new Vector2(0, y + 40), new Vector2(468, 28), i == 0 ? "Đội Xanh" : "Đội Đỏ", 20, GameConfig.TeamColor(team), TextAnchor.MiddleLeft, true);
+                if (i % 3 == 0) teamLabels[i / 3] = Txt(roomBox, Top, new Vector2(0, y + 40), new Vector2(468, 28), i == 0 ? "Đội Xanh" : "Đội Đỏ", 20, GameConfig.TeamColor(team), TextAnchor.MiddleLeft, true);
                 var row = seatRows[i] = Img(roomBox, Top, new Vector2(0, y), new Vector2(468, 48), Color.clear);
                 seatNames[i] = Txt(row.transform, new Vector2(0, .5f), new Vector2(14, 0), new Vector2(280, 44), "", 22, Color.white, TextAnchor.MiddleLeft);
                 seatPlanes[i] = Txt(row.transform, new Vector2(1, .5f), new Vector2(-14, 0), new Vector2(180, 46), "", 15, Dim, TextAnchor.MiddleRight);
@@ -264,7 +265,7 @@ namespace BayBay
             lobbyHint = Txt(lobbyScreen, Bottom, new Vector2(120, 128), new Vector2(820, 34), "", 21, Color.white, TextAnchor.MiddleCenter);
             startBtn = Btn(lobbyScreen, br, new Vector2(-48, 32), new Vector2(360, 78), "BẮT ĐẦU", orange, () => NetGame.I.StartMatch()).gameObject;
             readyBtn = Btn(lobbyScreen, br, new Vector2(-48, 32), new Vector2(360, 78), "SẴN SÀNG", orange, () => NetGame.I.SetReady(!NetGame.I.Ready)).gameObject;
-            Btn(lobbyScreen, br, new Vector2(-426, 32), new Vector2(210, 78), "Đổi đội", blue, () => NetGame.I.Swap());
+            swapBtn = Btn(lobbyScreen, br, new Vector2(-426, 32), new Vector2(210, 78), "Đổi đội", blue, () => NetGame.I.Swap()).gameObject;
             Btn(lobbyScreen, br, new Vector2(-654, 32), new Vector2(210, 78), "Rời phòng", grey, () => NetGame.I.Leave());
 
         }
@@ -370,13 +371,15 @@ namespace BayBay
             if (m.Success) { codeInput.text = m.Groups[1].Value; JoinRoom(); }
         }
 
+        int typedAt = -9;
         void Update()
         {
             var net = NetGame.I;
             if (!menu || !net || mm.State != MatchState.Menu) return;
             FitMenu();
-            if (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true &&
-                !codeInput.isFocused && !pilotInput.isFocused) Back();
+            // Esc lúc đang gõ chỉ để thôi gõ (ô nhập có thể đã nhả ngay trong khung hình này).
+            if (codeInput.isFocused || pilotInput.isFocused) typedAt = Time.frameCount;
+            if (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true && Time.frameCount - typedAt > 2) Back();
             if (!net.Busy && statusBox.activeSelf && Time.unscaledTime > dismissStatusAt) statusBox.SetActive(false);
             if (seen == net.Revision) return;
             seen = net.Revision;

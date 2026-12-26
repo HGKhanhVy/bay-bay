@@ -20,7 +20,7 @@ namespace BayBay
         static readonly Color Ink = new(.047f, .067f, .14f);
         static readonly Color Slate = new(.15f, .19f, .31f);
         static readonly string[] ModeNames = { "KHÔNG CHIẾN", "ĐUA TỐC ĐỘ", "ĐUA ĐẠO CỤ" };
-        static readonly string[] ModeRules = { "3 đấu 3    /    5 phút", "6 tay đua    /    2 vòng", "6 tay đua    /    2 vòng" };
+        static readonly string[] ModeRules = { "3 đấu 3    /    5 phút", "Đua cá nhân    /    2 vòng", "Đua cá nhân    /    2 vòng" };
         static readonly string[] ModeGoals = { "Phá căn cứ địch trong hẻm núi.", "Drift qua cua, xả N2O để về nhất.", "Nhặt đạo cụ, cản đối thủ trên đường đua." };
         static readonly string[] ModeArt = { "ModeCards/Battle", "ModeCards/RaceSpeed", "ModeCards/RaceItem" };
         static readonly Color[] ModeAccent = { new(1f, .63f, .26f), new(.28f, .83f, 1), new(.79f, .64f, 1) };
@@ -51,10 +51,21 @@ namespace BayBay
             if (!wasJoined) JoinFromLink();
         }
 
+        /// Khoảng trống dành cho máy bay trưng bày, theo khung 1920 x 1080: x, y lệch khỏi tâm màn hình (y hướng lên), z là bán kính.
+        /// Màn chọn máy bay: giữa cột bộ lọc và bảng thông số. Phòng chờ: bên phải danh sách người chơi.
+        public Vector3 ShowroomSpot => step == MenuStep.Room ? new Vector3(260, 65, 470) : new Vector3(-119, 80, 470);
+
         void FitMenu()
         {
             var size = canvas.rect.size;
             layout.localScale = Vector3.one * Mathf.Min(size.x / 1920, size.y / 1080);
+        }
+
+        /// Lớp phủ kín màn hình: khung menu giữ tỉ lệ 16:9 nên phải nới ra ngoài mới che hết hai bên màn hình rộng.
+        RectTransform Cover(string n)
+        {
+            var r = Full(n, layout); r.offsetMin = Vector2.one * -4000; r.offsetMax = Vector2.one * 4000;
+            return r;
         }
 
         static void Flat(Image i) { i.sprite = null; i.type = Image.Type.Simple; }
@@ -124,19 +135,20 @@ namespace BayBay
 
             pilotInput = Field(bar, right, new Vector2(-362,0), new Vector2(232,52), "Tên phi công", 21, 14, false);
             pilotInput.text = NetGame.PlayerName;
-            pilotInput.onEndEdit.AddListener(s => { NetGame.PlayerName = s; pilotInput.text = NetGame.PlayerName; });
+            pilotInput.onEndEdit.AddListener(s => { NetGame.I.Rename(s); pilotInput.text = NetGame.PlayerName; });
+            Txt(bar, right, new Vector2(-604,0), new Vector2(110,52), "Tên của bạn", 17, Dim, TextAnchor.MiddleRight);
             BtnSmall(bar, right, new Vector2(-166,0), new Vector2(180,52), "Điều khiển", Glass, () => helpOverlay.gameObject.SetActive(true), 21);
             muted = AudioListener.volume == 0;
             var sound = BtnSmall(bar, right, Vector2.zero, new Vector2(150,52), muted ? "Bật âm" : "Tắt âm", Glass, ToggleSound, 21);
             muteBtnTxt = sound.GetComponentInChildren<Text>();
 
             heading = Txt(layout, Top, new Vector2(0,-112), new Vector2(1000,76), "", 52, Color.white, TextAnchor.MiddleCenter, true);
-            context = Txt(layout, Top, new Vector2(0,-36), new Vector2(680,64), "", 23, Color.white, TextAnchor.MiddleCenter, true);
+            context = Txt(layout, Top, new Vector2(-110,-36), new Vector2(560,64), "", 23, Color.white, TextAnchor.MiddleCenter, true);
             statusBox = Img(layout, Bottom, new Vector2(0, 8), new Vector2(1240, 54), Ink).gameObject;
             netStatus = Txt(statusBox.transform, Mid, Vector2.zero, new Vector2(1210, 50), "", 20, Gold);
             netStatus.supportRichText = false;
             statusBox.SetActive(false);
-            helpOverlay = Full("Help", layout);
+            helpOverlay = Cover("Help");
             helpOverlay.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .7f);
             helpOverlay.gameObject.AddComponent<Button>().onClick.AddListener(() => helpOverlay.gameObject.SetActive(false));
             var box = Img(helpOverlay, Mid, Vector2.zero, new Vector2(650, 600), Ink);
@@ -198,6 +210,7 @@ namespace BayBay
 
         void Back()
         {
+            if (mixPanel.gameObject.activeSelf) { PlayerPrefs.Save(); mixPanel.gameObject.SetActive(false); return; }
             if (helpOverlay.gameObject.activeSelf) { helpOverlay.gameObject.SetActive(false); return; }
             if (step != MenuStep.Aircraft || NetGame.I.Busy) return;
             if (NetGame.I.Joined && !editingPlane) NetGame.I.Leave();
@@ -214,7 +227,6 @@ namespace BayBay
             hangarScreen.gameObject.SetActive(choosing);
             lobbyScreen.gameObject.SetActive(step == MenuStep.Room);
             mm.SetShowroomVisible(!modes);
-            pilotInput.gameObject.SetActive(modes);
             brand.SetActive(!choosing);
             backButton.SetActive(choosing);
             heading.gameObject.SetActive(modes);
@@ -242,6 +254,13 @@ namespace BayBay
             context.text = ModeNames[m] + (net.Joined ? "   /   Phòng " + net.Code : "   /   Chơi với bot");
             backLabel.text = net.Joined && !editingPlane ? "Rời phòng" : "Quay lại";
             confirmLabel.text = !net.Joined ? "VÀO TRẬN" : NetGame.IsHost ? "VÀO PHÒNG CHỜ" : "SẴN SÀNG";
+            // Đua là cá nhân: phòng chờ gộp thành một danh sách, không có đội.
+            bool race = m != 0;
+            swapBtn.SetActive(!race);
+            teamLabels[1].gameObject.SetActive(!race);
+            teamLabels[0].text = race ? "Tay đua" : "Đội Xanh";
+            teamLabels[0].color = race ? Color.white : GameConfig.TeamColor(Team.Blue);
+            for (int i = 0; i < 6; i++) seatRows[i].rectTransform.anchoredPosition = new Vector2(0, -222 - i * 56 - (i > 2 && !race ? 48 : 0));
             modeSeen = m;
             Pick(MatchManager.Selected, false);
         }

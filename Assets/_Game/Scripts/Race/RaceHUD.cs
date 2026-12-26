@@ -9,10 +9,10 @@ namespace BayBay
     public partial class HUD
     {
         const string BattleKeys = "<size=30><b>Điều khiển — Không chiến</b></size>\n\n<b>Chuột</b>   xoay góc nhìn, máy bay tự bay theo tâm giữa\n<b>Chuột trái</b>   bắn\n<b>Tab / chuột giữa</b>   đổi & ghim mục tiêu\n<b>Giữ C</b>   nhìn tự do (giữ nguyên hướng bay)\n<b>W / Shift</b>   tăng tốc\n<b>S</b>   phanh, quay đầu gắt\n<b>A D</b>   lướt ngang\n<b>Q / chuột phải</b>   kỹ năng 1\n<b>E / Space</b>   kỹ năng 2\n<b>Esc</b>   tạm dừng\n\nBay vào mây để ẩn mình.";
-        const string RaceKeys = "<b>W</b>   ga\n<b>A D</b>   bẻ lái\n<b>Shift</b> / <b>K</b> / chuột phải   drift\n<b>S</b>   phanh\n<b>R</b>   quay về giữa đường\n<b>Q</b> / <b>E</b>   kỹ năng của máy bay\n<b>Esc</b>   tạm dừng\n";
+        const string RaceKeys = "<b>W</b>   ga\n<b>A D</b>   bẻ lái\n<b>K</b> / chuột phải   drift\n<b>Shift</b> / <b>S</b>   thắng\n<b>R</b>   quay về giữa đường\n<b>Q</b> / <b>E</b>   kỹ năng của máy bay\n<b>Esc</b>   tạm dừng\n";
         static string HelpFor(GameMode m) => "<size=30><b>Điều khiển — " + (m == GameMode.RaceSpeed ? "Đua tốc độ" : "Đua đạo cụ") + "</b></size>\n\n" + (m == GameMode.RaceSpeed
-            ? RaceKeys + "<b>Space</b>   xả N2O (tối đa 2 bình)\n\nThả drift rồi nhấn lại <b>W</b> để phụt thêm một nhịp. Nhấn <b>W</b> đúng lúc \"BAY!\" để xuất phát nhanh."
-            : RaceKeys + "<b>Space</b>   dùng đạo cụ\n<b>F</b>   đổi chỗ hai đạo cụ\n\nThả drift rồi nhấn lại <b>W</b> để phụt thêm một nhịp.");
+            ? RaceKeys + "<b>Space</b>   tăng tốc, xả N2O (tối đa 2 bình)\n\nThả drift rồi nhấn <b>Space</b> để phụt thêm một nhịp. Nhấn <b>Space</b> đúng lúc \"BAY!\" để xuất phát nhanh."
+            : RaceKeys + "<b>Space</b>   tăng tốc, dùng đạo cụ\n<b>F</b>   đổi chỗ hai đạo cụ\n\nThả drift rồi nhấn <b>Space</b> để phụt thêm một nhịp.");
 
         static (string label, float ratio, string value, Color a, Color b)[] RaceStatRows(PlaneData p)
         {
@@ -145,8 +145,8 @@ namespace BayBay
             bigText.text = me.Finished ? $"HẠNG {me.rank}" : c < 0 ? (n <= 3 ? n.ToString() : "") : c < .9f ? "BAY!" : me.WrongWay ? "SAI CHIỀU" : "";
             bigText.fontSize = me.Finished || me.WrongWay ? 110 : 170;
             toastText.text = Time.time < toastUntil ? toastText.text : "";
-            tipText.text = !playing || me.Finished ? "" : c < 0 ? "W ga    A D bẻ lái    Shift, K hoặc chuột phải drift    Space " + (RaceManager.Items ? "đạo cụ" : "N2O") + "    Q E kỹ năng" + "\nNhấn W đúng lúc \"BAY!\" để xuất phát nhanh"
-                : me.Spinning ? "TRÚNG ĐÒN!" : me.MiniReady ? "<color=#FFC740>Nhấn W!</color>" : me.Ufo ? "BỊ UFO KÉO" : me.Cloaked ? "ĐANG TÀNG HÌNH" : !RaceManager.Items && me.nitros > 0 && !me.Nitro && c < 60 ? "Nhấn Space để xả N2O" : "";
+            tipText.text = !playing || me.Finished ? "" : c < 0 ? "W ga    A D bẻ lái    Shift thắng    K hoặc chuột phải drift    Space " + (RaceManager.Items ? "đạo cụ" : "N2O") + "    Q E kỹ năng" + "\nNhấn Space đúng lúc \"BAY!\" để xuất phát nhanh"
+                : me.Spinning ? "TRÚNG ĐÒN!" : me.MiniReady ? "<color=#FFC740>Nhấn Space!</color>" : me.Ufo ? "BỊ UFO KÉO" : me.Cloaked ? "ĐANG TÀNG HÌNH" : !RaceManager.Items && me.nitros > 0 && !me.Nitro && c < 60 ? "Nhấn Space để xả N2O" : "";
             lockHint.SetActive(MouseLock.Supported && playing && !mm.MenuOpen && !MouseLock.Locked);
             closeText.text = NetGame.I.Rejoining ? "Mất kết nối, đang nối lại..." : rm.CloseAt > 0 && playing ? $"Kết thúc sau {Mathf.CeilToInt(Mathf.Max(0, rm.CloseAt - c))}" : "";
             inkA = Mathf.MoveTowards(inkA, me.Inked ? 1 : 0, Time.deltaTime * (me.Inked ? 6 : 1)); if (inkPane.gameObject.activeSelf != inkA > 0) inkPane.gameObject.SetActive(inkA > 0);
@@ -162,18 +162,16 @@ namespace BayBay
         {
             var rm = RaceManager.I; game.gameObject.SetActive(false); world.gameObject.SetActive(false); pause.gameObject.SetActive(false);
             end = Full("End", canvas); end.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .55f);
-            string head = RaceManager.Teams ? (win ? "ĐỘI BẠN THẮNG" : "ĐỘI BẠN THUA") : rm.Me.Finished ? (win ? "VỀ NHẤT!" : $"HẠNG {rm.Me.rank}") : "CHƯA VỀ ĐÍCH";
+            string head = rm.Me.Finished ? (win ? "VỀ NHẤT!" : $"HẠNG {rm.Me.rank}") : "CHƯA VỀ ĐÍCH";
             Txt(end, Mid, new Vector2(0, 360), new Vector2(1200, 120), head, 96, win ? Gold : Color.white, TextAnchor.MiddleCenter, true);
-            var (b, r0) = rm.TeamPoints();
-            Txt(end, Mid, new Vector2(0, 280), new Vector2(1200, 40), !RaceManager.Teams ? ModeNames[(int)MatchManager.Mode] : RaceManager.Items ? "Đội có người về nhất thắng" : $"Đội Xanh  {b}  -  {r0}  Đội Đỏ", 28, Color.white);
-            bool pts = RaceManager.Teams && !RaceManager.Items;
-            var t = Img(end, Mid, new Vector2(0, 40), new Vector2(940, 400), Panel).transform; string[] heads = { "Hạng", "Phi công", "Máy bay", "Thời gian", pts ? "Điểm" : "" }; float[] xs = { 40, 150, 430, 640, 830 };
+            Txt(end, Mid, new Vector2(0, 280), new Vector2(1200, 40), ModeNames[(int)MatchManager.Mode], 28, Color.white);
+            var t = Img(end, Mid, new Vector2(0, 40), new Vector2(940, 400), Panel).transform; string[] heads = { "Hạng", "Phi công", "Máy bay", "Thời gian" }; float[] xs = { 40, 150, 430, 690 };
             void Cell(int c, float y, string s, Color col) => Txt(t, new Vector2(0, 1), new Vector2(xs[c], y), new Vector2(270, 40), s, 26, col, TextAnchor.MiddleLeft, col == Dim);
-            for (int c = 0; c < 5; c++) Cell(c, -14, heads[c], Dim);
+            for (int c = 0; c < 4; c++) Cell(c, -14, heads[c], Dim);
             for (int i = 0; i < rm.Order.Length; i++)
             {
                 var r = rm.Order[i]; float y = -66 - i * 52; var col = r == rm.Me ? Gold : GameConfig.TeamColor(r.plane.team);
-                Cell(0, y, (i + 1).ToString(), col); Cell(1, y, r.plane.DisplayName, col); Cell(2, y, r.plane.data.title, col); Cell(3, y, r.Finished ? Clock(r.finish) : "Chưa về", col); if (pts) Cell(4, y, r.Finished ? RaceManager.Points[i].ToString() : "0", col);
+                Cell(0, y, (i + 1).ToString(), col); Cell(1, y, r.plane.DisplayName, col); Cell(2, y, r.plane.data.title, col); Cell(3, y, r.Finished ? Clock(r.finish) : "Chưa về", col);
             }
             EndButtons();
         }

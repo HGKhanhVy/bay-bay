@@ -18,14 +18,24 @@ namespace BayBay
         public static void Shake(float amount) => shake = Mathf.Min(1, shake + amount);
         void Awake() { shake = 0; cam = GetComponent<Camera>(); dist = distance; }
 
+        /// Đặt máy bay vào giữa khoảng trống của menu và lùi camera vừa đủ để xoay hướng nào cũng không chui vào bảng.
+        void FrameShowroom(float radius)
+        {
+            cam.fieldOfView = 40;
+            var spot = HUD.I ? HUD.I.ShowroomSpot : new Vector3(0, 0, 470);
+            // Menu thiết kế trên khung 1920 x 1080, thu phóng vừa màn hình: đổi sang tan góc nhìn.
+            float unit = Mathf.Min(cam.pixelWidth / 1920f, cam.pixelHeight / 1080f) * 2 / cam.pixelHeight * Mathf.Tan(20 * Mathf.Deg2Rad);
+            float t = spot.z * unit, d = Mathf.Max(16.6f, radius * Mathf.Sqrt(1 + 1 / (t * t)));
+            var look = Quaternion.LookRotation(new Vector3(16, -5.1f, 0));
+            transform.SetPositionAndRotation(ShowroomPos - look * new Vector3(spot.x * unit * d, spot.y * unit * d, d), look);
+        }
+
         void LateUpdate()
         {
             var mm = MatchManager.I; float dt = Time.deltaTime;
             if (mm.State == MatchState.Menu)
             {
-                cam.fieldOfView = 40;
-                transform.position = ShowroomPos + new Vector3(-16, 4.5f, 1.5f);
-                transform.LookAt(ShowroomPos + new Vector3(0, -.6f, 1.5f));
+                FrameShowroom(mm.ShowroomRadius);
                 return;
             }
             var p = mm.Player;

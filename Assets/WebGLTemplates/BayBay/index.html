@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bay Bay</title>
-<meta name="claude:search" content="Bay Bay, game máy bay 3D trong hẻm núi: không chiến 3 đấu 3, đua tốc độ và đua đạo cụ. Chọn một trong 11 máy bay, chơi với bot hoặc tạo phòng mã 4 số. Camera bám sau đuôi, chơi bằng bàn phím và chuột trên máy tính.">
+<meta name="claude:search" content="Bay Bay, game máy bay 3D trong hẻm núi: không chiến 3 đấu 3, đua tốc độ và đua đạo cụ. Chọn một trong 14 máy bay, chơi với bot hoặc tạo phòng mã 4 số. Camera bám sau đuôi, chơi bằng bàn phím và chuột trên máy tính.">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #2a1f52; color: #fff; font-family: system-ui, "Segoe UI", Arial, sans-serif; }
   #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
@@ -60,7 +60,8 @@
   window.requestAnimationFrame = f => { queue.set(++nextId, f); if (!armed) { armed = true; raf(t => { armed = false; flush(t); }); } return nextId; };
   window.cancelAnimationFrame = id => { queue.delete(id); };
   try { const w = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 33)"], { type: "text/javascript" }))); w.onmessage = () => { if (queue.size && (document.hidden || performance.now() - last > 500)) flush(performance.now()); }; } catch (e) { }
-  addEventListener("keydown", e => { if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault(); });
+  // Chỉ chặn khi đang bay; ở menu thì để yên, không thì gõ tên bị mất dấu cách.
+  addEventListener("keydown", e => { if (!playing) return; if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault(); });
   const fail = e => { msg.textContent = "Không tải được game: " + (e && e.message || e) + ". Hãy thử Chrome hoặc Edge bản mới."; };
   const s = document.createElement("script");
   s.src = "Build/{{{ LOADER_FILENAME }}}";

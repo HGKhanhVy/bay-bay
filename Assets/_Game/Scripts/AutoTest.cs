@@ -117,7 +117,7 @@ namespace BayBay
                 yield return null;
             }
             if (!rm) yield break;
-            Debug.Log($"RACE hits={rm.Hits} skills={rm.SkillsUsed} fps={frames / (Time.realtimeSinceStartup - real):0} end " + string.Join(" ", rm.Order.Select(r => $"{r.rank}:{r.plane.DisplayName}:{r.finish:0.00}")) + $" team={rm.TeamPoints()} win={rm.WinningTeam}");
+            Debug.Log($"RACE hits={rm.Hits} skills={rm.SkillsUsed} fps={frames / (Time.realtimeSinceStartup - real):0} end " + string.Join(" ", rm.Order.Select(r => $"{r.rank}:{r.plane.DisplayName}:{r.finish:0.00}")));
             yield return new WaitForSecondsRealtime(1); ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, tag + "_end.png"));
         }
 

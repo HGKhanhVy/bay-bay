@@ -18,14 +18,14 @@ namespace BayBay
         {
             Selected = index; string[] names = { "Én Xanh", "Hải Âu", "Cú Mèo", "Đại Bàng", "Chim Sẻ" };
             var pool = Enumerable.Range(0, config.planes.Length).Where(i => i != index).OrderBy(_ => Random.value).Prepend(index).ToArray();
-            var ps = Enumerable.Range(0, 6).Select(i => Entrant(pool[i % pool.Length], i == 0 ? Team.Blue : Team.Red, i == 0 ? "Bạn" : names[i - 1], i == 0, i)).ToArray();
+            var ps = Enumerable.Range(0, 6).Select(i => Entrant(pool[i % pool.Length], i == 0 ? Team.Blue : Team.Red, i == 0 ? NetGame.PlayerName : names[i - 1], i == 0, i)).ToArray();
             RunRace(ps, 0, _ => true, i => i != 0);
         }
 
         void BuildRaceRoom()
         {
             var room = NetGame.I.Room; int me = NetGame.I.MySeat;
-            Slots = room.Select((s, i) => Entrant(s.plane, i < 3 ? Team.Blue : Team.Red, s.name, i == me, i)).ToArray();
+            Slots = room.Select((s, i) => Entrant(s.plane, i == me ? Team.Blue : Team.Red, s.name, i == me, i)).ToArray();
             RunRace(Slots, me, i => i == me || NetGame.IsHost && !room[i].Human, i => !room[i].Human);
         }
 
@@ -47,7 +47,7 @@ namespace BayBay
         {
             if (State == MatchState.Ended) return;
             MenuOpen = false; State = MatchState.Ended; Time.timeScale = 1; MouseLock.Set(false);
-            var rm = RaceManager.I; bool win = RaceManager.Teams ? rm.WinningTeam == Player.team : rm.Me.rank == 1;
+            var rm = RaceManager.I; bool win = rm.Me.Finished && rm.Me.rank == 1;
             Sfx.PlayUI(win || rm.Me.rank <= 3 ? Sfx.Win : Sfx.Lose); HUD.I.OnRaceEnd(win);
         }
     }
