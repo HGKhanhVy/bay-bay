@@ -36,10 +36,38 @@
     if (navigator.keyboard && navigator.keyboard.unlock) { try { navigator.keyboard.unlock(); } catch (e) { } }
     if (document.fullscreenElement && document.exitFullscreen) { try { const p = document.exitFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) { } }
   };
+  // Read physical positions even when Telex/IME changes key, keyCode or composition.
+  const codes = ["KeyW","KeyA","KeyS","KeyD","KeyQ","KeyE","KeyF","KeyR",
+    "KeyK","KeyC","Space","Tab","ArrowUp","ArrowLeft","ArrowDown","ArrowRight","ShiftLeft","ShiftRight"];
+  const keys = { held: 0, pressed: 0 };
+  const releaseKeys = () => { keys.held = keys.pressed = 0; };
+  const typing = e => e.target instanceof HTMLElement &&
+    (e.target.isContentEditable || e.target.matches("input,textarea,select"));
+  addEventListener("keydown", e => {
+    if (!playing || document.hidden || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    const index = codes.indexOf(e.code);
+    if (index < 0) return;
+    e.preventDefault();
+    const bit = 1 << index;
+    if (!e.repeat && !(keys.held & bit)) {
+      keys.held |= bit;
+      keys.pressed |= bit;
+    }
+  }, true);
+  addEventListener("keyup", e => {
+    const index = codes.indexOf(e.code);
+    if (index >= 0) keys.held &= ~(1 << index);
+  }, true);
+  addEventListener("blur", releaseKeys);
+  addEventListener("pagehide", releaseKeys);
+  document.addEventListener("visibilitychange", releaseKeys);
+  document.addEventListener("pointerlockchange", () => { if (!document.pointerLockElement) releaseKeys(); });
   window.bayBay = {
+    keys,
     play(on) {
+      if (!on || !playing) releaseKeys();
       playing = on;
-      if (on) { this.full(true); grab(); }
+      if (on) { canvas.focus(); this.full(true); grab(); }
       else { if (document.pointerLockElement) document.exitPointerLock(); unfull(); }
     },
     full(force) {
@@ -60,16 +88,14 @@
   window.requestAnimationFrame = f => { queue.set(++nextId, f); if (!armed) { armed = true; raf(t => { armed = false; flush(t); }); } return nextId; };
   window.cancelAnimationFrame = id => { queue.delete(id); };
   try { const w = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 33)"], { type: "text/javascript" }))); w.onmessage = () => { if (queue.size && (document.hidden || performance.now() - last > 500)) flush(performance.now()); }; } catch (e) { }
-  // Chỉ chặn khi đang bay; ở menu thì để yên, không thì gõ tên bị mất dấu cách.
-  addEventListener("keydown", e => { if (!playing) return; if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault(); });
   const fail = e => { msg.textContent = "Không tải được game: " + (e && e.message || e) + ". Hãy thử Chrome hoặc Edge bản mới."; };
   const s = document.createElement("script");
-  s.src = "Build/b4387fb2e6bae9d3f0a4aa9b69475899.loader.js";
+  s.src = "Build/8ad7c22feba95ce6b2c4c94b12fd2cf2.loader.js";
   s.onerror = () => fail("thiếu tệp");
   s.onload = () => createUnityInstance(canvas, {
-    dataUrl: "Build/9aea44cfbb119fa2781a0b00b939b163.data.unityweb",
-    frameworkUrl: "Build/c781afe98c0b75a0f0862f50710b7a82.framework.js.unityweb",
-    codeUrl: "Build/9d87a6c34f4ef4bbc39b54fe5523fa3f.wasm.unityweb",
+    dataUrl: "Build/298a4119db35f4b3307b1f63e387d867.data.unityweb",
+    frameworkUrl: "Build/190417e0680146b15ab57270f809ae36.framework.js.unityweb",
+    codeUrl: "Build/087c824023206eb24921fa0777bf939f.wasm.unityweb",
     streamingAssetsUrl: "StreamingAssets",
     companyName: "BayBay", productName: "Bay Bay", productVersion: "1.0",
     devicePixelRatio: Math.min(devicePixelRatio || 1, 1.5)
