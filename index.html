@@ -64,12 +64,12 @@
   addEventListener("keydown", e => { if (!playing) return; if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault(); });
   const fail = e => { msg.textContent = "Không tải được game: " + (e && e.message || e) + ". Hãy thử Chrome hoặc Edge bản mới."; };
   const s = document.createElement("script");
-  s.src = "Build/4f5705bdd23bbecf8e2a329217ee8106.loader.js";
+  s.src = "Build/b4387fb2e6bae9d3f0a4aa9b69475899.loader.js";
   s.onerror = () => fail("thiếu tệp");
   s.onload = () => createUnityInstance(canvas, {
-    dataUrl: "Build/ed82a5fe7cbc0db5876bf82b59905de8.data.unityweb",
+    dataUrl: "Build/9aea44cfbb119fa2781a0b00b939b163.data.unityweb",
     frameworkUrl: "Build/c781afe98c0b75a0f0862f50710b7a82.framework.js.unityweb",
-    codeUrl: "Build/3a54bbe7fd15eb5c0307416c4af543fb.wasm.unityweb",
+    codeUrl: "Build/9d87a6c34f4ef4bbc39b54fe5523fa3f.wasm.unityweb",
     streamingAssetsUrl: "StreamingAssets",
     companyName: "BayBay", productName: "Bay Bay", productVersion: "1.0",
     devicePixelRatio: Math.min(devicePixelRatio || 1, 1.5)
