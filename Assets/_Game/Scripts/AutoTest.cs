@@ -73,24 +73,35 @@ namespace BayBay
             Place(target, origin + Vector3.right * 90);
             yield return new WaitForFixedUpdate();
             p.aimPoint = target.Pos;
-            float hp = target.Hp;
-            bool ok = p.UseSkill(0);
-            yield return new WaitForSeconds(.6f);
-            float q = hp-target.Hp;
-            if (p.data.name=="Kite") ok &= p.UseSkill(0) && !p.UseSkill(0);
-            if (p.data.name=="Mirage") ok &= p.Intercept() && p.Intercept() && !p.Intercept();
-            hp=target.Hp;
+            bool ok = !p.UseSkill(3);
+            p.command=0;
+            ok &= p.UseSkill(2) && !p.UseSkill(2);
+            float before=p.Hp;
+            p.Strike(100,target,p.Forward);
+            ok &= before==p.Hp;
+            yield return new WaitForSeconds(.55f);
+            ok &= p.UseSkill(0) && !p.UseSkill(0);
+            yield return new WaitForSeconds(.8f);
             ok &= p.UseSkill(1);
-            if (p.data.name=="Mirage") Place(p,origin+Vector3.right*40);
-            yield return new WaitForSeconds(2.4f);
-            float e=hp-target.Hp;
-            ok &= p.data.name switch {
-                "Kite" => q==0 && e==260,
-                "Anvil" => q==210 && e==200,
-                "Mirage" => p.FlightSpeed>p.CruiseSpeed*1.15f,
-                _ => false
-            };
-            Debug.Log($"FLIGHTCHECK {p.data.name} ok={ok} Q={q} E={e} speed={p.FlightSpeed}");
+            if(p.data.name=="Mirage")ok &= p.Intercept() && p.Intercept() && !p.Intercept();
+            if(p.data.name=="Kite")
+            {
+                yield return new WaitForSeconds(.4f);
+                ok &= p.UseSkill(1) && !p.UseSkill(1);
+            }
+            yield return new WaitForSeconds(.5f);
+            using(var ms=new System.IO.MemoryStream())
+            {
+                var w=new System.IO.BinaryWriter(ms);
+                p.WriteAim(w);p.WriteState(w);ms.Position=0;
+                var reader=new System.IO.BinaryReader(ms);
+                p.ReadAim(reader);p.ReadState(reader);
+                ok &= ms.Position==ms.Length;
+            }
+            for(int n=0;n<9 && p.Charge<100;n++){p.Gain(14); yield return new WaitForSeconds(1.02f);}
+            ok &= p.UseSkill(3) && p.Charge==0;
+            yield return new WaitForSeconds(3);
+            Debug.Log($"FLIGHTCHECK {p.data.name} ok={ok} Q={p.Skill(0).id} E={p.Skill(1).id} C={p.Skill(2).id} Ultimate={p.Skill(3).id} hp={p.Hp} dps={p.data.DPS}");
             Application.Quit(ok ? 0 : 1);
         }
 
@@ -102,12 +113,28 @@ namespace BayBay
             RoomService.Local = Arg("-cloud") == null; RoomService.LocalCode = Arg("-code") ?? "4321";
             MatchManager mm; var net = NetGame.I; string who = role + plane; float Now() => (float)(DateTime.UtcNow - DateTime.UtcNow.Date).TotalSeconds;
             void Shot(string n) => ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, $"net_{who}_{n}.png"));
+            bool verifyDraw=role=="join" && Arg("-verifyDraw")!=null && AuthClient.ServerUrl=="http://127.0.0.1:18765";
+            if(verifyDraw)
+            {
+                string uid="NET"+Guid.NewGuid().ToString("N").Substring(0,8);
+                bool ok=false;
+                yield return AuthClient.Register(uid,uid+"@example.invalid",Guid.NewGuid().ToString("N"),(success,err)=>ok=success);
+                if(ok)yield return AuthClient.FetchBootstrap((success,err)=>ok=success);
+                if(ok)yield return AuthClient.SetGachaTarget("lim_s1","PhantomX",(success,err)=>ok=success);
+                if(ok)yield return AuthClient.PullGacha("lim_s1",1,(success,result,err)=>ok=success && AuthClient.Owns("PhantomX"));
+                if(!ok){Debug.LogError("NET draw failed");Application.Quit(1);yield break;}
+                HUD.I.ApplyServerBootstrapToUI();
+            }
             NetGame.PlayerName = "Test " + plane; HUD.I.Pick(plane);
             yield return new WaitForSeconds(role == "host" ? .5f : 2);
             if (role == "host") { net.SetMode((GameMode)int.Parse(Arg("-mode") ?? "0")); net.Create(); } else net.Join(Arg("-code") ?? "4321");
             for (float t = 0; t < 25 && !net.Joined; t += Time.unscaledDeltaTime) yield return null;
             Debug.Log($"NET joined={net.Joined} code={net.Code} seat={net.MySeat} status={net.Status}");
             if (!net.Joined) { Application.Quit(); yield break; }
+            if (verifyDraw)
+            {
+                yield return AuthClient.Equip("PhantomX",(ok,msg)=>Debug.Log($"NET equipped={ok} plane={net.Room[net.MySeat].plane}"));
+            }
             if (Arg("-swap") != null) { net.Swap(); yield return new WaitForSeconds(1); Debug.Log($"NET swapped seat={net.MySeat}"); }
             float leave = float.Parse(Arg("-leave") ?? "9999");
             for (int round = 1; round <= int.Parse(Arg("-rounds") ?? "1"); round++)
@@ -176,6 +203,7 @@ namespace BayBay
                 string path = System.IO.Path.Combine(dir, n + ".png");
                 if (!view) { ScreenCapture.CaptureScreenshot(path); return; }
                 var previous = RenderTexture.active;
+                Canvas.ForceUpdateCanvases();
                 Camera.main.Render();
                 RenderTexture.active = view;
                 var pixels = new Texture2D(view.width, view.height, TextureFormat.RGB24, false);
@@ -189,6 +217,27 @@ namespace BayBay
             int mode = int.Parse(Arg("-mode") ?? "0"); NetGame.I.SetMode((GameMode)mode); yield return null;
             HUD.I.Pick(plane);
             yield return new WaitForSeconds(1);
+            if (Arg("-kitdemo") != null && view)
+            {
+                var ui=HUD.I.GetComponent<Canvas>();
+                ui.renderMode=RenderMode.ScreenSpaceCamera; ui.worldCamera=Camera.main; ui.planeDistance=Camera.main.nearClipPlane+.02f;
+                mm.StartMatch(plane);
+                yield return new WaitForSeconds(mode==0?2.6f:.65f);
+                if(mode==0)
+                {
+                    var pilot=mm.Player;
+                    Shot($"ready{plane}"); pilot.UseSkill(0); pilot.command=1; pilot.UseSkill(2);
+                    yield return new WaitForSeconds(.19f); Shot($"hud{plane}");
+                    pilot.UseSkill(3,true);
+                    yield return new WaitForSeconds(.22f); Shot($"ult{plane}");
+                }
+                else
+                {
+                    RaceManager.I.Me.bot=true; Time.timeScale=3;
+                    yield return new WaitForSeconds(11); Shot($"racekit{mode}");
+                }
+                Application.Quit(); yield break;
+            }
             if (Arg("-flightkeys") != null)
             {
                 mm.StartMatch(plane);
@@ -200,7 +249,7 @@ namespace BayBay
             mm.StartMatch(plane);
             mm.Player.GetComponent<PlayerInput>().enabled = false;
             mm.Player.gameObject.AddComponent<BotBrain>().lane = new Vector3(0, ArenaGrid.MidY, 0);
-            if (Arg("-flightcheck") != null) { yield return FlightCheck(mm.Player); yield break; }
+            if (Arg("-flightcheck") != null) { Time.timeScale=5; yield return FlightCheck(mm.Player); yield break; }
             if (Arg("-skills") != null)
             {
                 var me0 = mm.Player; me0.GetComponent<BotBrain>().enabled = false;

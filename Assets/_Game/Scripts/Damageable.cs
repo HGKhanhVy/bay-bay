@@ -41,13 +41,17 @@ namespace BayBay
         protected abstract void Die(PlaneController source);
 
         /// Gây sát thương vùng lên phe địch của `team`.
-        public static void Explode(Vector3 pos, float radius, float damage, Team team, PlaneController source)
+        public static void Explode(Vector3 pos, float radius, float damage, Team team, PlaneController source,bool ultimate=false)
         {
             for (int i = All.Count - 1; i >= 0; i--)
             {
                 if (i >= All.Count) continue;
                 var d = All[i];
-                if (d.Alive && d.HostileTo(team) && Vector3.Distance(d.Pos, pos) < radius + d.radius) d.TakeDamage(damage, source);
+                if (d.Alive && d.HostileTo(team) && Vector3.Distance(d.Pos, pos) < radius + d.radius)
+                {
+                    if(d is PlaneController p)p.Strike(damage,source,(pos-p.Pos).normalized,0,ultimate);
+                    else d.TakeDamage(damage,source);
+                }
             }
         }
 

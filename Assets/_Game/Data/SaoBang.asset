@@ -18,25 +18,39 @@ MonoBehaviour:
     l\u1ED3. C\xE2n b\u1EB1ng, d\u1EC5 l\xE0m quen."
   prefab: {fileID: 6613056263872932735, guid: b605c5bd3c9df9a49b6b70ed1f9c0728, type: 3}
   icon: {fileID: 21300000, guid: 95eb4d6a479830b4592d8083d6849194, type: 3}
-  maxHp: 950
-  speed: 47
-  turn: 104
-  damage: 62
+  maxHp: 1050
+  speed: 48
+  turn: 100
+  damage: 63.6
   fireInterval: 0.24
   bulletSpeed: 250
-  range: 240
+  range: 245
   alternateMuzzles: 1
   wingFold: 34
   wingTilt: 0
   skill1:
     id: 8
-    title: "M\u01B0a r\u1ED1c-k\xE9t"
-    description: "B\u1EAFn li\xEAn ti\u1EBFp 10 qu\u1EA3 r\u1ED1c-k\xE9t v\u1EC1
-      ph\xEDa t\xE2m ng\u1EAFm."
-    cooldown: 10
+    title: "M\u01b0a rocket"
+    description: "B\u1eafn 6 rocket theo h\u00ecnh qu\u1ea1t"
+    cooldown: 8
   skill2:
-    id: 0
-    title: "L\u1ED9n l\u01B0\u1EDBt"
-    description: "L\u1ED9n v\xF2ng lao t\u1EDBi, n\xE9 \u0111\u1EA1n trong ch\u1ED1c
-      l\xE1t v\xE0 g\u1EE1 l\xE0m ch\u1EADm."
+    id: 25
+    title: "Qu\u00e1 t\u1ea3i"
+    description: "T\u0103ng t\u1ed1c 3s, gi\u1ea3m 4s h\u1ed3i Q"
+    cooldown: 12
+  maneuver:
+    id: 22
+    title: "L\u1ed9n n\u00e9"
+    description: "N\u00e9 theo h\u01b0\u1edbng"
     cooldown: 6
+  ultimate:
+    id: 37
+    title: "Thi\u00ean th\u1ea1ch"
+    description: "G\u1ecdi 4 \u0111\u1ee3t t\u00ean l\u1eeda v\u00e0o v\u00f9ng ng\u1eafm"
+    cooldown: 30
+  passive: "Gia t\u1ed1c"
+  trait: "Bay li\u00ean t\u1ee5c t\u0103ng t\u1ed1c t\u1edbi 10%"
+  roleId: 6
+  airRole: 0
+  grade: 0
+  salvos: 1

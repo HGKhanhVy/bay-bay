@@ -214,11 +214,12 @@ namespace BayBay
             public Sprite icon;
             public bool isNew;
             public bool isPlane;
+            public int materialTier;
+            public int shardCount;
             public PlaneData plane;
         }
 
         static Sprite factoryStdBg, factoryLimBg, factoryGlowSprite, factoryShadowSprite;
-        static readonly TimeSpan SeasonInitLeft = new(13, 8, 42, 0);
         static double factoryCountdownEnd;
 
         RectTransform factoryScreen, factoryResultOverlay, factoryInfoModal, factoryPoolContainer;
@@ -252,12 +253,12 @@ namespace BayBay
         FactoryFlashFade factoryFlash;
         FactoryHeroFloat factoryHeroFloat;
 
-        // Trạng thái Gacha & tiền tệ (lưu cục bộ PlayerPrefs để test mượt, sẵn sàng nối server Go sau)
-        bool factoryIsLimited;
+        // Trạng thái Gacha & tiền tệ (đồng bộ 100% từ Go Server + MongoDB khi đăng nhập)
+        bool factoryIsLimited, factoryPullBusy;
         string stdTargetAsset = "XichUng";
         string limTargetAsset = "Inferno";
         int stdTickets = 12, limTickets = 4;
-        int stdPity = 54, limPity = 62;
+        int stdPity = 0, limPity = 0;
         bool limGuaranteedUp;
         readonly HashSet<string> ownedPlanes = new();
         readonly List<string> gachaHistory = new();
@@ -270,8 +271,25 @@ namespace BayBay
         static readonly Color FacViolet = new(.75f, .52f, .99f);
         static readonly Color FacGlass = new(.04f, .062f, .125f, .80f);
 
-        static readonly string[] StdSelectable = { "XichUng", "SaoBang", "ThietGiap", "CaMap", "CuDem", "UngNhan", "BoNgua", "Anvil", "OngTho" };
-        static readonly string[] LimSelectable = { "Inferno", "PhantomX", "Seraph", "Mirage" };
+        [Serializable] class BannerFile { public GachaBannerDTO[] banners; }
+        static GachaBannerDTO[] defaults;
+        static GachaBannerDTO Banner(bool limited)
+        {
+            string id=limited?"lim_s1":"std_s1";
+            var online=AuthClient.LoggedIn?AuthClient.GetBanner(id):null;
+            if(online?.topPool?.Length>0 && online.highPool?.Length>0 && online.selectableTargets?.Length>0)return online;
+            defaults ??= JsonUtility.FromJson<BannerFile>(Resources.Load<TextAsset>("Data/banners").text).banners;
+            return Array.Find(defaults,b=>b.bannerId==id);
+        }
+        static string[] StdSelectable=>Banner(false).selectableTargets;
+        static string[] LimSelectable=>Banner(true).selectableTargets;
+        static string Percent(float rate)=>(rate*100).ToString("0.##")+"%";
+        static bool IsOpen(bool limited)
+        {
+            if(!AuthClient.LoggedIn)return !limited || factoryCountdownEnd>Time.realtimeSinceStartupAsDouble;
+            var b=AuthClient.GetBanner(limited?"lim_s1":"std_s1");
+            return b!=null && b.rewardVersion>=1 && b.active && b.topPool?.Length>0 && b.remainingSeconds>Time.realtimeSinceStartupAsDouble-AuthClient.BootstrapTime;
+        }
 
         static Sprite LoadFactorySprite(string path)
         {
@@ -306,13 +324,17 @@ namespace BayBay
 
         void LoadFactoryState()
         {
-            if (factoryCountdownEnd <= 0)
-                factoryCountdownEnd = Time.realtimeSinceStartupAsDouble + SeasonInitLeft.TotalSeconds;
+            if(!long.TryParse(PlayerPrefs.GetString("BB_Fac_SeasonEnd",""),out var end))
+            {
+                end=DateTimeOffset.UtcNow.AddDays(Banner(true).durationDays).ToUnixTimeSeconds();
+                PlayerPrefs.SetString("BB_Fac_SeasonEnd",end.ToString()); PlayerPrefs.Save();
+            }
+            factoryCountdownEnd=Time.realtimeSinceStartupAsDouble+Math.Max(0,end-DateTimeOffset.UtcNow.ToUnixTimeSeconds());
 
             stdTickets = PlayerPrefs.GetInt("BB_Fac_StdTkt", 12);
             limTickets = PlayerPrefs.GetInt("BB_Fac_LimTkt", 4);
-            stdPity = PlayerPrefs.GetInt("BB_Fac_StdPity", 54);
-            limPity = PlayerPrefs.GetInt("BB_Fac_LimPity", 62);
+            stdPity = PlayerPrefs.GetInt("BB_Fac_StdPity", 0);
+            limPity = PlayerPrefs.GetInt("BB_Fac_LimPity", 0);
             limGuaranteedUp = PlayerPrefs.GetInt("BB_Fac_LimGuar", 0) == 1;
             stdTargetAsset = PlayerPrefs.GetString("BB_Fac_StdTarget", "XichUng");
             limTargetAsset = PlayerPrefs.GetString("BB_Fac_LimTarget", "Inferno");
@@ -444,12 +466,12 @@ namespace BayBay
             // --- LEFT SIDEBAR: 2 THẺ BỂ GACHA + THẺ CƠ CHẾ ---
             (factoryTabStdBorder, factoryTabStdBg, factoryTabStdBar, factoryTabStdThumb) = MakeBannerTab(
                 new Vector2(36, -146), "VĨNH VIỄN", new Color(.08f, .72f, .65f), new Color(.01f, .18f, .16f),
-                "PHI CƠ\nTHƯỜNG", "Bể tiêu chuẩn • 10 phi cơ", "XichUng", null, false);
+                "PHI CƠ\nTHƯỜNG", "Chọn mục tiêu theo bậc", "XichUng", null, false);
 
             Text limSub;
             (factoryTabLimBorder, factoryTabLimBg, factoryTabLimBar, factoryTabLimThumb, limSub) = MakeBannerTabWithSub(
-                new Vector2(36, -322), "★ UP! 50%", FacOrange, new Color(.2f, .07f, .01f),
-                "PHI CƠ\nSIÊU HẠN", "Còn 13N 08G 42P", "Inferno", true);
+                new Vector2(36, -322), "★ UP!", FacOrange, new Color(.2f, .07f, .01f),
+                "PHI CƠ\nSIÊU HẠN", "Đang tải", "Inferno", true);
             factoryTabLimTimerTxt = limSub;
 
             factorySideNoteBorder = Img(factoryScreen, tl, new Vector2(36, -502), new Vector2(336, 178), new Color(1, 1, 1, .16f));
@@ -498,7 +520,7 @@ namespace BayBay
             }
 
             // Chỉ dẫn tương tác nhẹ ngay dưới bệ phóng 3D
-            var hint3D = Txt(factoryScreen, Bottom, new Vector2(0, 112), new Vector2(560, 26),
+            var hint3D = Txt(factoryScreen, Bottom, new Vector2(0, 146), new Vector2(560, 26),
                 "Kéo chuột để xoay 360°  •  Click máy bay để bay 1 vòng 3D", 13, new Color(.84f, .92f, 1f, .78f), TextAnchor.MiddleCenter, true);
             NoShadow(hint3D);
 
@@ -547,9 +569,9 @@ namespace BayBay
             factoryRateCardBorder = Img(factoryScreen, tr, new Vector2(-36, -348), new Vector2(364, 168), new Color(1, 1, 1, .18f));
             var rc = Img(factoryRateCardBorder.transform, Mid, Vector2.zero, new Vector2(360, 164), FacGlass).transform;
             var rHead = Txt(rc, tl, new Vector2(22, -18), new Vector2(300, 20), "TỈ LỆ CHẾ TẠO", 12, Dim, TextAnchor.MiddleLeft, true); NoShadow(rHead);
-            (factoryRate1Lbl, factoryRate1Val) = MakeRateRow(rc, -50, "Phi cơ Bậc S", "2.5%", Gold);
-            (factoryRate2Lbl, factoryRate2Val) = MakeRateRow(rc, -88, "Phi cơ Bậc A", "18.0%", FacSky);
-            (factoryRate3Lbl, factoryRate3Val) = MakeRateRow(rc, -126, "Mảnh & Vật phẩm", "79.5%", new Color(.82f, .86f, .93f));
+            (factoryRate1Lbl, factoryRate1Val) = MakeRateRow(rc, -50, "Phi cơ Bậc S", "1%", Gold);
+            (factoryRate2Lbl, factoryRate2Val) = MakeRateRow(rc, -88, "Phi cơ Bậc A", "4%", FacSky);
+            (factoryRate3Lbl, factoryRate3Val) = MakeRateRow(rc, -126, "Mảnh & Vật phẩm", "95%", new Color(.82f, .86f, .93f));
 
             // 2 nút phụ Tỉ lệ / Lịch sử
             MakeSmallOutlineBtn(factoryScreen, tr, new Vector2(-223, -532), new Vector2(177, 48), "Tỉ lệ & Quy tắc", OpenRatesModal);
@@ -591,7 +613,7 @@ namespace BayBay
             var d10Sep = Txt(factoryDraw10Bg.transform, Bottom, new Vector2(-14, 14), new Vector2(18, 26), "|", 14, new Color(0, 0, 0, .35f), TextAnchor.MiddleCenter, false); NoShadow(d10Sep);
             var d10Alt = Txt(factoryDraw10Bg.transform, Bottom, new Vector2(56, 14), new Vector2(78, 26), "2,700", 15, Ink, TextAnchor.MiddleLeft, true); NoShadow(d10Alt); d10Alt.name = "Draw10AltTxt";
             factoryDraw10TagBg = Img(factoryDraw10Bg.transform, tr, Vector2.zero, new Vector2(114, 22), new Color(.02f, .19f, .18f));
-            factoryDraw10TagTxt = Txt(factoryDraw10TagBg.transform, Mid, Vector2.zero, new Vector2(108, 20), "ĐẢM BẢO A+", 10, new Color(.65f, .98f, .92f), TextAnchor.MiddleCenter, true); NoShadow(factoryDraw10TagTxt);
+            factoryDraw10TagTxt = Txt(factoryDraw10TagBg.transform, Mid, Vector2.zero, new Vector2(108, 20), "CÓ MẢNH / PHI CƠ", 10, new Color(.65f, .98f, .92f), TextAnchor.MiddleCenter, true); NoShadow(factoryDraw10TagTxt);
 
             // Toast thông báo nhỏ
             var toast = Img(factoryScreen, Bottom, new Vector2(0, 152), new Vector2(560, 46), new Color(.06f, .09f, .18f, .94f));
@@ -649,13 +671,15 @@ namespace BayBay
             return (l, v);
         }
 
-        void MakeSmallOutlineBtn(Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, string label, Action onClick)
+        Button MakeSmallOutlineBtn(Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, string label, Action onClick)
         {
             var edge = Img(parent, anchor, pos, size, new Color(1, 1, 1, .18f));
             edge.raycastTarget = true;
-            edge.gameObject.AddComponent<Button>().onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); onClick(); });
+            var button=edge.gameObject.AddComponent<Button>();
+            button.onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); onClick(); });
             var fill = Img(edge.transform, Mid, Vector2.zero, size - new Vector2(4, 4), new Color(.05f, .078f, .15f, .86f));
             var t = Txt(fill.transform, Mid, Vector2.zero, size - new Vector2(12, 6), label, 14, Color.white, TextAnchor.MiddleCenter, true); NoShadow(t);
+            return button;
         }
 
         Text MakeFactoryCurrency(Vector2 anchor, Vector2 pos, Vector2 size, Color borderCol, string iconName, string val, bool hasPlus)
@@ -706,15 +730,86 @@ namespace BayBay
             factoryInfoModal.gameObject.SetActive(false);
         }
 
+        void SetDrawBusy(bool busy)
+        {
+            factoryPullBusy=busy;
+            var pending=AuthClient.PendingDraw;
+            bool same=pending==null || pending.bannerId==Banner(factoryIsLimited).bannerId;
+            factoryDraw1Border.GetComponent<Button>().interactable=!busy && same && (pending==null || pending.count==1);
+            factoryDraw10Border.GetComponent<Button>().interactable=!busy && same && (pending==null || pending.count==10);
+            string action=factoryIsLimited?"TRIỆU HỒI":"CHẾ TẠO";
+            factoryDraw1MainTxt.text=pending==null?action+" ×1":same && pending.count==1?"XÁC NHẬN LẠI ×1":"TẠM KHÓA";
+            factoryDraw10MainTxt.text=pending==null?action+" ×10":same && pending.count==10?"XÁC NHẬN LẠI ×10":"TẠM KHÓA";
+        }
+
         void SetFactoryTab(bool limited)
         {
+            if(factoryPullBusy || pendingRewards!=null)return;
+            if(AuthClient.HasPending){ShowFactoryToast("Hãy xác nhận lại lượt quay trước.");return;}
             factoryIsLimited = limited;
             if (factoryHeroFloat) factoryHeroFloat.ResetPose();
             RefreshFactory();
         }
 
+        public void ApplyServerBootstrapToUI(bool drawOnly=false)
+        {
+            if (AuthClient.LoggedIn && AuthClient.CurrentProfile != null)
+            {
+                if (!drawOnly && mm && mm.config && AuthClient.CatalogAircrafts != null && AuthClient.CatalogAircrafts.Length > 0)
+                    AircraftCatalogSync.ApplyOnline(mm.config, AuthClient.CatalogAircrafts, AuthClient.CatalogVersion, AuthClient.CatalogRoles);
+
+                playerGold = AuthClient.CurrentProfile.gold;
+                playerGem = AuthClient.CurrentProfile.gem;
+                playerEnergy = AuthClient.CurrentProfile.energy;
+                stdTickets = AuthClient.GetItemQty(Banner(false).costTicketItem);
+                limTickets = AuthClient.GetItemQty(Banner(true).costTicketItem);
+
+                var stdSt = AuthClient.GetGachaState("std_s1");
+                if (stdSt != null)
+                {
+                    stdPity = stdSt.pityCount;
+                    if (!string.IsNullOrEmpty(stdSt.targetAircraftId)) stdTargetAsset = stdSt.targetAircraftId;
+                }
+                var limSt = AuthClient.GetGachaState("lim_s1");
+                if (limSt != null)
+                {
+                    limPity = limSt.pityCount;
+                    limGuaranteedUp = limSt.guaranteedUp;
+                    if (!string.IsNullOrEmpty(limSt.targetAircraftId)) limTargetAsset = limSt.targetAircraftId;
+                }
+                var limB = AuthClient.GetBanner("lim_s1");
+                factoryCountdownEnd=AuthClient.BootstrapTime+(limB?.remainingSeconds??0);
+                if(Array.IndexOf(StdSelectable,stdTargetAsset)<0)stdTargetAsset=Banner(false).defaultTargetId;
+                if(Array.IndexOf(LimSelectable,limTargetAsset)<0)limTargetAsset=Banner(true).defaultTargetId;
+
+                ownedPlanes.Clear();
+                if (AuthClient.OwnedAircrafts != null)
+                    foreach (var pa in AuthClient.OwnedAircrafts)
+                        if (pa != null && !string.IsNullOrEmpty(pa.aircraftId)) ownedPlanes.Add(pa.aircraftId);
+
+
+            }
+            if(!drawOnly)RefreshLobbyHub();
+            RefreshFactory(drawOnly);
+        }
+
         void SelectFactoryTarget(string assetName, bool limited)
         {
+            if (factoryPullBusy || pendingRewards!=null || !IsOpen(limited)) return;
+            if(AuthClient.HasPending){ShowFactoryToast("Hãy xác nhận lượt quay trước khi đổi mục tiêu.");return;}
+            if (AuthClient.LoggedIn)
+            {
+                SetDrawBusy(true);
+                StartCoroutine(AuthClient.SetGachaTarget(Banner(limited).bannerId,assetName,(ok,err)=>{
+                    if(!this)return;
+                    SetDrawBusy(false);
+                    if(!menu)return;
+                    if(!ok){ShowFactoryToast(err);return;}
+                    Sfx.PlayUI("Select",.45f);
+                    ApplyServerBootstrapToUI();
+                }));
+                return;
+            }
             if (limited)
             {
                 if (limTargetAsset == assetName) return;
@@ -733,17 +828,17 @@ namespace BayBay
             RefreshFactory();
         }
 
-        static GachaRarity PlaneTier(string asset) => asset switch
+        static GachaRarity PlaneTier(string asset)
         {
-            "Inferno" or "PhantomX" or "Seraph" => GachaRarity.SSR,
-            "XichUng" or "SaoBang" or "ThietGiap" or "Mirage" => GachaRarity.S,
-            "OngTho" or "Kite" => GachaRarity.B,
-            _ => GachaRarity.A
-        };
+            var it=Array.Find(AircraftCatalogSync.ActiveItems,p=>p.id==asset);
+            return ParseServerRarity(it?.rarity);
+        }
 
-        void RefreshFactory()
+        void RefreshFactory(bool drawOnly=false)
         {
             if (!factoryScreen) return;
+            var pending=AuthClient.PendingDraw;
+            if(pending!=null) factoryIsLimited=pending.bannerId=="lim_s1";
             bool lim = factoryIsLimited;
 
             // Tiền tệ
@@ -752,6 +847,12 @@ namespace BayBay
             if (factoryStdTicketTxt) factoryStdTicketTxt.text = $"{stdTickets} Vé thường";
             if (factoryLimTicketTxt) factoryLimTicketTxt.text = $"{limTickets} Vé siêu hạn";
 
+            var rule=Banner(lim);
+            if(drawOnly)
+            {
+                RefreshDrawStats(lim,rule);
+                return;
+            }
             // Nền + vignette theo banner
             factoryMainBgImg.sprite = lim ? factoryLimBg : factoryStdBg;
             factoryOuterBgImg.color = lim ? new Color(.065f, .025f, .055f, 1) : new Color(.025f, .055f, .105f, 1);
@@ -785,18 +886,18 @@ namespace BayBay
             factoryMechanicsTitleTxt.text = lim ? "CAM KẾT GIỚI HẠN" : "CƠ CHẾ CHẾ TẠO";
             factoryMechanicsTitleTxt.color = lim ? new Color(1f, .9f, .54f) : Dim;
             factoryMechanicsBodyTxt.text = lim
-                ? $"• Bấm thẻ ở dưới để chọn <b>phi cơ mục tiêu</b>.\n• Dùng <b>Vé Siêu Hạn (✦)</b> hoặc <b>Tinh thể (◆)</b>.\n• Thua 50/50 lần đầu → lần SSR kế tiếp <b>100% ra {targetName}</b>."
+                ? $"• Bấm thẻ ở dưới để chọn <b>phi cơ mục tiêu</b>.\n• Dùng <b>Vé Siêu Hạn (✦)</b> hoặc <b>Tinh thể (◆)</b>.\n• Trượt mục tiêu SSR → lần SSR kế tiếp <b>100% ra {targetName}</b>."
                 : $"• Bấm thẻ ở dưới để chọn <b>mục tiêu UP</b>.\n• Dùng <b>Vé Thường (⬡)</b> hoặc <b>Hợp kim (◈)</b>.\n• Đang tăng tỉ lệ nhận <b>{targetName}</b> khi trúng bậc tương ứng.";
 
             // Center showcase
             if (heroPlane)
             {
                 if (factoryHeroJet) factoryHeroJet.sprite = heroPlane.icon;
-                if (factoryStage3D) factoryStage3D.ShowPlane(heroPlane, lim);
+                if (factoryStage3D && step != MenuStep.Workshop) factoryStage3D.ShowPlane(heroPlane, lim);
                 factoryHeroTitleTxt.text = targetName;
                 factorySkill1Txt.text = heroPlane.skill1 != null && !string.IsNullOrEmpty(heroPlane.skill1.title) ? heroPlane.skill1.title : "Kỹ năng 1";
                 factorySkill2Txt.text = heroPlane.skill2 != null && !string.IsNullOrEmpty(heroPlane.skill2.title) ? heroPlane.skill2.title : "Kỹ năng 2";
-                factoryHeroSubTxt.text = !string.IsNullOrEmpty(heroPlane.role) ? heroPlane.role : (lim ? "Phi cơ giới hạn mùa 1" : "Phi cơ tiêu chuẩn");
+                factoryHeroSubTxt.text = AircraftCatalogSync.RoleName(heroPlane)+"   /   "+heroPlane.role;
             }
             if (factoryHeroTitleTxt) factoryHeroTitleTxt.color = lim ? new Color(1f, .86f, .32f) : Color.white;
             factoryRarityBg.color = lim ? (targetTier == GachaRarity.SSR ? FacOrange : FacGold) : RarityColor(targetTier);
@@ -808,41 +909,20 @@ namespace BayBay
             factorySkill2Border.color = lim ? new Color(FacOrange.r, FacOrange.g, FacOrange.b, .55f) : new Color(1, 1, 1, .24f);
             factorySkill3Border.color = lim ? FacGold : new Color(FacCyan.r, FacCyan.g, FacCyan.b, .65f);
             factorySkill3Bg.color = lim ? new Color(.48f, .16f, .04f, .84f) : new Color(.04f, .16f, .20f, .84f);
-            factorySkill3Txt.text = lim ? (limGuaranteedUp ? "ĐÃ KÍCH HOẠT 100% UP!" : "UP! +50% tỉ lệ SSR") : "UP! 60% khi ra cùng bậc";
+
             factorySkill3Txt.color = lim ? new Color(1f, .95f, .62f) : new Color(.62f, .96f, .9f);
             factoryHeroGlow.color = lim ? new Color(FacOrange.r, FacOrange.g, FacOrange.b, .52f) : new Color(FacCyan.r, FacCyan.g, FacCyan.b, .45f);
 
-            // Right pity & rate cards
-            int pity = lim ? limPity : stdPity;
-            int maxPity = lim ? 90 : 80;
-            float ratio = Mathf.Clamp01(pity / (float)maxPity);
-            factoryPityCardBorder.color = lim ? new Color(FacGold.r, FacGold.g, FacGold.b, .48f) : new Color(FacCyan.r, FacCyan.g, FacCyan.b, .42f);
-            factoryPityLabelTxt.text = lim ? "BẢO HIỂM SIÊU HẠN" : "BẢO HIỂM BẬC S";
-            factoryPityLabelTxt.color = lim ? FacGold : FacCyan;
-            factoryPityCountTxt.text = $"{pity} <size=20><color=#94A3B8>/ {maxPity}</color></size>";
-            factoryPityPctTxt.text = $"{ratio * 100f:0.0}%";
-            factoryPityPctTxt.color = lim ? new Color(1f, .9f, .54f) : new Color(.62f, .96f, .9f);
-            factoryPityBarFill.rectTransform.anchorMax = new Vector2(ratio, 1);
-            factoryPityBarFill.color = lim ? FacOrange : FacCyan;
-            factoryPityDescTxt.text = lim
-                ? $"Còn tối đa <color=#FDE047><b>{maxPity - pity} lần</b></color> chắc chắn nhận SSR. Trạng thái: <color=#FCA5A5><b>{(limGuaranteedUp ? "100% UP" : "50/50 UP")}</b></color>."
-                : $"Chắc chắn nhận <b>Phi cơ Bậc S</b> trong tối đa <color=#5EEAD4><b>{maxPity - pity} lần</b></color> chế tạo nữa.";
-
+            RefreshDrawStats(lim,rule);
             factoryRateCardBorder.color = lim ? new Color(FacGold.r, FacGold.g, FacGold.b, .26f) : new Color(1, 1, 1, .18f);
             factoryRate1Lbl.text = lim ? "SSR Siêu Hạn (UP)" : "Phi cơ Bậc S";
-            factoryRate1Val.text = lim ? "1.0%" : "2.5%";
+            factoryRate1Val.text = Percent(rule.rateTop);
             factoryRate1Val.color = Gold;
             factoryRate2Lbl.text = lim ? "Bậc S / Bậc A" : "Phi cơ Bậc A";
-            factoryRate2Val.text = lim ? "19.5%" : "18.0%";
+            factoryRate2Val.text = Percent(rule.rateHigh);
             factoryRate2Val.color = lim ? new Color(1f, .74f, .46f) : FacSky;
             factoryRate3Lbl.text = lim ? "Linh kiện & Mảnh" : "Mảnh & Vật phẩm";
-            factoryRate3Val.text = "79.5%";
-
-            int ownedCount = ownedPlanes.Count;
-            int totalPlanes = mm && mm.config && mm.config.planes != null ? mm.config.planes.Length : 14;
-            factoryJetCountBtnBg.color = lim ? new Color(.28f, .12f, .06f, .86f) : new Color(.06f, .18f, .22f, .86f);
-            factoryJetCountBtnTxt.text = lim ? $"Xem kho máy bay ({ownedCount}/{totalPlanes} đã mở)" : $"Xem kho máy bay ({ownedCount}/{totalPlanes} đã mở)";
-            factoryJetCountBtnTxt.color = lim ? new Color(1f, .94f, .54f) : Color.white;
+            factoryRate3Val.text = Percent(1-rule.rateHigh-rule.rateTop);
 
             // Pool strip
             RebuildFactoryPoolStrip(lim);
@@ -857,23 +937,49 @@ namespace BayBay
 
             factoryDraw1Border.color = lim ? new Color(FacGold.r, FacGold.g, FacGold.b, .62f) : new Color(FacCyan.r, FacCyan.g, FacCyan.b, .58f);
             factoryDraw1Bg.color = lim ? new Color(.22f, .09f, .07f, .95f) : new Color(.06f, .14f, .24f, .95f);
-            factoryDraw1MainTxt.text = lim ? "TRIỆU HỒI ×1" : "CHẾ TẠO ×1";
             factoryDraw1CostTxt.text = "1";
             var d1a = factoryDraw1Bg.transform.Find("Draw1AltTxt")?.GetComponent<Text>();
-            if (d1a) d1a.text = lim ? "160" : "300";
+            if (d1a) d1a.text = rule.singleCost.ToString();
 
             factoryDraw10Border.color = lim ? new Color(1, .98f, .9f, .95f) : new Color(.82f, .98f, .98f, .95f);
             factoryDraw10Bg.color = lim ? FacGold : FacCyan;
-            factoryDraw10MainTxt.text = lim ? "TRIỆU HỒI ×10" : "CHẾ TẠO ×10";
             factoryDraw10MainTxt.color = lim ? new Color(.18f, .07f, .01f) : Ink;
             factoryDraw10CostTxt.text = "10";
             factoryDraw10CostTxt.color = lim ? new Color(.18f, .07f, .01f) : Ink;
             var d10a = factoryDraw10Bg.transform.Find("Draw10AltTxt")?.GetComponent<Text>();
-            if (d10a) { d10a.text = lim ? "1,600" : "2,700"; d10a.color = lim ? new Color(.18f, .07f, .01f) : Ink; }
+            if (d10a) { d10a.text = rule.tenCost.ToString("N0"); d10a.color = lim ? new Color(.18f, .07f, .01f) : Ink; }
             factoryDraw10TagBg.color = lim ? new Color(.27f, .10f, .01f) : new Color(.02f, .19f, .18f);
             factoryDraw10TagTxt.color = lim ? Gold : new Color(.65f, .98f, .92f);
 
+            SetDrawBusy(factoryPullBusy);
             UpdateFactoryTimers();
+        }
+
+        void RefreshDrawStats(bool lim,GachaBannerDTO rule)
+        {
+            factorySkill3Txt.text = lim ? (limGuaranteedUp ? "ĐÃ KÍCH HOẠT 100% UP!" : $"UP! {Percent(rule.upChance)} khi ra SSR") : $"UP! {Percent(rule.upChance)} khi ra cùng bậc";
+            // Pity and ownership change on a draw. Rates and target cards do not.
+            int pity = lim ? limPity : stdPity;
+            int maxPity = rule.pityMax;
+            float ratio = Mathf.Clamp01(pity / (float)maxPity);
+            factoryPityCardBorder.color = lim ? new Color(FacGold.r, FacGold.g, FacGold.b, .48f) : new Color(FacCyan.r, FacCyan.g, FacCyan.b, .42f);
+            factoryPityLabelTxt.text = lim ? "BẢO HIỂM SIÊU HẠN" : "BẢO HIỂM BẬC S";
+            factoryPityLabelTxt.color = lim ? FacGold : FacCyan;
+            factoryPityCountTxt.text = $"{pity} <size=40><color=#94A3B8>/ {maxPity}</color></size>";
+            factoryPityPctTxt.text = $"{ratio * 100f:0.0}%";
+            factoryPityPctTxt.color = lim ? new Color(1f, .9f, .54f) : new Color(.62f, .96f, .9f);
+            factoryPityBarFill.rectTransform.anchorMax = new Vector2(ratio, 1);
+            factoryPityBarFill.color = lim ? FacOrange : FacCyan;
+            factoryPityDescTxt.text = lim
+                ? $"Còn tối đa <color=#FDE047><b>{maxPity - pity} lần</b></color> chắc chắn nhận SSR. Trạng thái: <color=#FCA5A5><b>{(limGuaranteedUp ? "100% UP" : Percent(rule.upChance)+" UP")}</b></color>."
+                : $"Chắc chắn nhận <b>Phi cơ Bậc S</b> trong tối đa <color=#5EEAD4><b>{maxPity - pity} lần</b></color> chế tạo nữa.";
+
+            int ownedCount = ownedPlanes.Count;
+            int totalPlanes = mm && mm.config && mm.config.planes != null ? mm.config.planes.Length : 14;
+            factoryJetCountBtnBg.color = lim ? new Color(.28f, .12f, .06f, .86f) : new Color(.06f, .18f, .22f, .86f);
+            factoryJetCountBtnTxt.text = $"Xem kho máy bay ({ownedCount}/{totalPlanes} đã mở)";
+            factoryJetCountBtnTxt.color = lim ? new Color(1f, .94f, .54f) : Color.white;
+
         }
 
         void RebuildFactoryPoolStrip(bool lim)
@@ -882,32 +988,27 @@ namespace BayBay
                 Destroy(factoryPoolContainer.GetChild(i).gameObject);
 
             factoryPoolBoxBorder.color = lim ? new Color(FacGold.r, FacGold.g, FacGold.b, .34f) : new Color(FacCyan.r, FacCyan.g, FacCyan.b, .28f);
-            factoryPoolTitleTxt.text = lim ? "CHỌN PHI CƠ SIÊU HẠN MỤC TIÊU (UP 50/50)" : "CHỌN PHI CƠ MỤC TIÊU TRONG BỂ THƯỜNG (UP 60%)";
+            factoryPoolTitleTxt.text = $"CHỌN MỤC TIÊU  •  UP {Percent(Banner(lim).upChance)} KHI RA CÙNG BẬC";
             factoryPoolTitleTxt.color = lim ? new Color(1f, .9f, .54f) : new Color(.64f, .96f, .92f);
 
             if (lim)
             {
-                (string asset, string tier, Color col)[] items =
-                {
-                    ("Inferno",  "SSR • Hỏa lực",  FacOrange),
-                    ("PhantomX", "SSR • Ẩn pha",   FacViolet),
-                    ("Seraph",   "SSR • Thánh vực",FacSky),
-                    ("Mirage",   "S • Phân thân",  FacGold),
-                };
+                var items=LimSelectable;
+                float width=800f/items.Length;
                 for (int i = 0; i < items.Length; i++)
                 {
-                    string asset = items[i].asset;
+                    string asset = items[i];
                     bool selected = limTargetAsset == asset;
-                    var col = items[i].col;
-                    var card = Img(factoryPoolContainer, new Vector2(0, .5f), new Vector2(i * 202, 0), new Vector2(194, 62), selected ? FacGold : new Color(col.r, col.g, col.b, .38f));
+                    var col = RarityColor(PlaneTier(asset));
+                    var card = Img(factoryPoolContainer, new Vector2(0, .5f), new Vector2(i * width, 0), new Vector2(width-8, 62), selected ? FacGold : new Color(col.r, col.g, col.b, .38f));
                     card.raycastTarget = true;
                     card.gameObject.AddComponent<Button>().onClick.AddListener(() => SelectFactoryTarget(asset, true));
-                    var fill = Img(card.transform, Mid, Vector2.zero, new Vector2(190, 58), selected ? new Color(.24f, .12f, .05f, .96f) : new Color(.06f, .08f, .14f, .90f));
+                    var fill = Img(card.transform, Mid, Vector2.zero, new Vector2(width-12, 58), selected ? new Color(.24f, .12f, .05f, .96f) : new Color(.06f, .08f, .14f, .90f));
                     var p = FindPlaneByAsset(asset);
                     var ic = Img(fill.transform, new Vector2(0, .5f), new Vector2(5, 0), new Vector2(64, 48), Color.white);
                     ic.preserveAspect = true; if (p && p.icon) ic.sprite = p.icon;
                     var nt = Txt(fill.transform, new Vector2(0, 1), new Vector2(72, -8), new Vector2(114, 22), p ? p.title : asset, 14, selected ? new Color(1f, .95f, .64f) : Color.white, TextAnchor.MiddleLeft, true); NoShadow(nt);
-                    var tt = Txt(fill.transform, new Vector2(0, 0), new Vector2(72, 9), new Vector2(114, 18), selected ? "★ ĐANG CHỌN" : items[i].tier, 10, selected ? FacGold : col, TextAnchor.MiddleLeft, true); NoShadow(tt);
+                    var tt = Txt(fill.transform, new Vector2(0, 0), new Vector2(72, 9), new Vector2(114, 18), selected ? "★ ĐANG CHỌN" : PlaneTier(asset).ToString(), 10, selected ? FacGold : col, TextAnchor.MiddleLeft, true); NoShadow(tt);
                 }
             }
             else
@@ -918,10 +1019,11 @@ namespace BayBay
                     var tier = PlaneTier(asset);
                     var col = RarityColor(tier);
                     bool selected = stdTargetAsset == asset;
-                    var card = Img(factoryPoolContainer, new Vector2(0, .5f), new Vector2(i * 89, 0), new Vector2(82, 62), selected ? FacCyan : new Color(1, 1, 1, .18f));
+                    float width=800f/StdSelectable.Length;
+                    var card = Img(factoryPoolContainer, new Vector2(0, .5f), new Vector2(i * width, 0), new Vector2(width-7, 62), selected ? FacCyan : new Color(1, 1, 1, .18f));
                     card.raycastTarget = true;
                     card.gameObject.AddComponent<Button>().onClick.AddListener(() => SelectFactoryTarget(asset, false));
-                    var fill = Img(card.transform, Mid, Vector2.zero, new Vector2(78, 58), selected ? new Color(.06f, .24f, .28f, .96f) : new Color(.08f, .12f, .20f, .88f));
+                    var fill = Img(card.transform, Mid, Vector2.zero, new Vector2(width-11, 58), selected ? new Color(.06f, .24f, .28f, .96f) : new Color(.08f, .12f, .20f, .88f));
                     var p = FindPlaneByAsset(asset);
                     var ic = Img(fill.transform, Mid, new Vector2(0, 2), new Vector2(66, 48), Color.white);
                     ic.preserveAspect = true; if (p && p.icon) ic.sprite = p.icon;
@@ -941,9 +1043,9 @@ namespace BayBay
             if (!factoryScreen || !factoryScreen.gameObject.activeSelf) return;
             double rem = Math.Max(0, factoryCountdownEnd - Time.realtimeSinceStartupAsDouble);
             var ts = TimeSpan.FromSeconds(rem);
-            string compact = $"Còn {ts.Days}N {ts.Hours:00}G {ts.Minutes:00}P";
+            string compact = !IsOpen(true)?"Đã đóng":$"Còn {ts.Days}N {ts.Hours:00}G {ts.Minutes:00}P";
             if (factoryTabLimTimerTxt) factoryTabLimTimerTxt.text = compact;
-            if (factoryTimerTxt) factoryTimerTxt.text = factoryIsLimited ? $"⏱ Kết thúc sau {ts.Days}N {ts.Hours:00}G {ts.Minutes:00}P" : "Xoay tua hàng tuần";
+            if (factoryTimerTxt) factoryTimerTxt.text = !IsOpen(factoryIsLimited)?"Bể đã đóng":factoryIsLimited ? $"⏱ Kết thúc sau {ts.Days}N {ts.Hours:00}G {ts.Minutes:00}P" : "Bể tiêu chuẩn";
 
             if (factoryToastGo && factoryToastGo.activeSelf && Time.unscaledTime >= factoryToastUntil)
                 factoryToastGo.SetActive(false);
@@ -962,12 +1064,104 @@ namespace BayBay
             factoryToastUntil = Time.unscaledTime + 2.6f;
         }
 
+        readonly Dictionary<string,Sprite> shardIcons = new();
+
+        Sprite ShardIcon(string aircraftId)
+        {
+            if (!string.IsNullOrEmpty(aircraftId))
+            {
+                if (!shardIcons.TryGetValue(aircraftId, out var sprite))
+                    shardIcons[aircraftId] = sprite = Resources.Load<Sprite>("Workshop/Shards/" + aircraftId);
+                if (sprite) return sprite;
+            }
+            EnsureParts();
+            return partArt[3];
+        }
+
+        GachaResultItem ShardReward(string id, string title, GachaRarity rarity, int count, bool practice = false)
+        {
+            return new GachaResultItem
+            {
+                name = title, rarity = rarity, icon = ShardIcon(id), shardCount = count,
+                sub = $"+{count} mảnh" + (practice ? " luyện tập" : "")
+            };
+        }
+
+        Sprite RewardIcon(string id)
+        {
+            EnsureParts();
+            int slot=Array.IndexOf(PartKeys,(id??"").Split('_')[0]);
+            return slot<0?LoadUIIcon("Icon_Alloy"):MaterialIcon(slot);
+        }
+
+        GachaResultItem ServerReward(GachaPullItemDTO it)
+        {
+            if (it.kind == "shard")
+            {
+                return ShardReward(it.aircraftId, it.name, ParseServerRarity(it.rarity), it.qtyAdded);
+            }
+            var pd = it.kind == "aircraft" ? FindPlaneByAsset(it.aircraftId) : null;
+            string sub = it.kind == "aircraft"
+                ? (it.isNew ? "Phi cơ mới!" : it.shardsAdded>0?$"+{it.shardsAdded} mảnh":$"+1 bản phụ • +{it.goldAdded} Hợp kim")
+                : $"×{Mathf.Max(1, it.qtyAdded)} • +{it.goldAdded} Hợp kim";
+            return new GachaResultItem
+            {
+                name = it.name,
+                sub = sub,
+                rarity = ParseServerRarity(it.rarity),
+                icon = pd ? pd.icon : RewardIcon(it.itemId),
+                materialTier=ItemGrade(it.itemId),
+                isNew = it.isNew,
+                plane = it.kind=="aircraft"?pd:null,
+                isPlane = it.kind == "aircraft"
+            };
+        }
+
         void DoGachaPull(int count)
         {
-            if (pendingRewards != null || factoryResultOverlay.gameObject.activeSelf) return;
+            if (factoryPullBusy || pendingRewards != null || factoryResultOverlay.gameObject.activeSelf) return;
             bool lim = factoryIsLimited;
+
+            var rule=Banner(lim);
+            if(!IsOpen(lim) && !AuthClient.HasPending){ShowFactoryToast("Bể quay đã đóng hoặc chưa tải xong.");return;}
+            // Khi đã đăng nhập: quay 100% ở Server Go (crypto/rand + lưu MongoDB + sổ cái ledger)
+            if (AuthClient.LoggedIn)
+            {
+                var pending=AuthClient.PendingDraw;
+                if(pending!=null && (pending.count!=count || pending.bannerId!=rule.bannerId))return;
+                BeginDraw(lim,count);
+                string bannerId = rule.bannerId;
+                StartCoroutine(AuthClient.PullGacha(bannerId, count, (ok, resp, err) =>
+                {
+                    if(!this)return;
+                    var received=Time.realtimeSinceStartupAsDouble;
+                    bool visible=menu && factoryScreen.gameObject.activeInHierarchy;
+                    EndDraw(visible && ok && resp!=null);
+                    if(!visible)
+                    {
+                        if(ok && resp!=null && menu)ApplyServerBootstrapToUI();
+                        return;
+                    }
+                    if (!ok || resp == null)
+                    {
+                        Sfx.PlayUI("Alarm", 0.34f);
+                        Debug.Log($"Gacha ×{count} unconfirmed pending={AuthClient.HasPending} elapsed={(received-drawStarted)*1000:F0}ms");
+                        ShowFactoryToast(AuthClient.HasPending ? "Chưa xác nhận. Nhấn XÁC NHẬN LẠI để kiểm tra cùng lượt." : err);
+                        return;
+                    }
+                    ApplyServerBootstrapToUI(true);
+
+                    EnsureParts();
+                    var results = new List<GachaResultItem>(resp.results.Length);
+                    foreach (var it in resp.results) results.Add(ServerReward(it));
+                    PresentRewards(results, lim);
+                    Debug.Log($"Gacha ×{count} response={(received-drawStarted)*1000:F0}ms ui={(Time.realtimeSinceStartupAsDouble-received)*1000:F0}ms");
+                }));
+                return;
+            }
+
             int ticketCost = count;
-            int altCost = lim ? (count == 10 ? 1600 : 160) : (count == 10 ? 2700 : 300);
+            int altCost = count==10 ? rule.tenCost : rule.singleCost;
 
             if (lim)
             {
@@ -982,88 +1176,85 @@ namespace BayBay
                 else { Sfx.PlayUI("Alarm", 0.34f); ShowFactoryToast("Không đủ Vé Thường (⬡) hoặc Hợp kim (◈)!"); return; }
             }
 
-            var results = new List<GachaResultItem>(count);
-            bool gotHigh = false;
+            var localResults = new List<GachaResultItem>(count);
+            string streakKey=lim?"BB_PracticeLimStreak":"BB_PracticeStdStreak";
+            int streak=PlayerPrefs.GetInt(streakKey,0);
             for (int i = 0; i < count; i++)
             {
-                bool forceAPlus = (count == 10 && i == count - 1 && !gotHigh);
+                bool forceAPlus=streak>=9;
                 var item = RollOne(lim, forceAPlus);
-                if (item.rarity >= GachaRarity.A) gotHigh = true;
-                results.Add(item);
+                streak=item.rarity==GachaRarity.Material?streak+1:0;
+                PlayerPrefs.SetInt(streakKey,streak);
+                localResults.Add(item);
                 gachaHistory.Insert(0, $"[{(lim ? "SIÊU HẠN" : "THƯỜNG")}] {RarityTag(item.rarity)} — {item.name}{(item.isNew ? " (MỚI!)" : "")}");
             }
 
             SaveFactoryState();
             RefreshFactory();
-            PresentRewards(results, lim);
+            PresentRewards(localResults, lim);
         }
 
-        GachaResultItem RollOne(bool lim, bool forceAPlus)
+        static GachaRarity ParseServerRarity(string r) => r switch
         {
-            if (lim)
+            "SSR" => GachaRarity.SSR,
+            "S" => GachaRarity.S,
+            "A" => GachaRarity.A,
+            "B" => GachaRarity.B,
+            _ => GachaRarity.Material
+        };
+
+        GachaResultItem RollOne(bool lim,bool forceAPlus)
+        {
+            var rule=Banner(lim);
+            int pity=lim?++limPity:++stdPity;
+            float roll=UnityEngine.Random.value;
+            bool top=pity>=rule.pityMax || roll<rule.rateTop;
+            var target=lim?limTargetAsset:stdTargetAsset;
+            float x=roll-rule.rateHigh-rule.rateTop;
+            var pool=top?rule.topPool:rule.highPool;
+            if(!top && x>=0)
             {
-                limPity++;
-                float r = UnityEngine.Random.value;
-                bool isSsr = limPity >= 90 || r < 0.01f;
-                if (isSsr)
+                if(x>=.40f && !forceAPlus)return MakeMaterialResult(lim);
+                var tier=lim?(x<.12f?GachaRarity.SSR:x<.28f?GachaRarity.S:GachaRarity.A)
+                    :(x<.14f?GachaRarity.S:GachaRarity.A);
+                var candidates=tier==(lim?GachaRarity.SSR:GachaRarity.S)?rule.topPool:Array.FindAll(pool,id=>PlaneTier(id)==tier);
+                string model=target;
+                if(x<.40f && (Array.IndexOf(candidates,target)<0 || UnityEngine.Random.value>=rule.upChance))
                 {
-                    limPity = 0;
-                    string asset;
-                    if (limGuaranteedUp || UnityEngine.Random.value < 0.5f)
-                    {
-                        asset = limTargetAsset;
-                        limGuaranteedUp = false;
-                    }
-                    else
-                    {
-                        var alts = new List<string>();
-                        foreach (var a in LimSelectable) if (a != limTargetAsset) alts.Add(a);
-                        asset = alts[UnityEngine.Random.Range(0, alts.Count)];
-                        limGuaranteedUp = true;
-                    }
-                    return MakePlaneResult(asset, PlaneTier(asset));
+                    var others=Array.FindAll(candidates,id=>id!=target);
+                    if(others.Length>0)model=others[UnityEngine.Random.Range(0,others.Length)];
                 }
-                if (forceAPlus || r < 0.205f)
-                {
-                    string[] aPool = { "Mirage", "SaoBang", "CaMap", "CuDem", "UngNhan", "BoNgua" };
-                    string pick = aPool[UnityEngine.Random.Range(0, aPool.Length)];
-                    return MakePlaneResult(pick, PlaneTier(pick));
-                }
-                return MakeMaterialResult(true);
+                var plane=FindPlaneByAsset(model);
+                int qty=PlaneTier(model)==GachaRarity.SSR?5:PlaneTier(model)==GachaRarity.S?4:3;
+                SavePracticeItem("shard_"+model,qty);
+                return ShardReward(model, "Mảnh " + plane.title, PlaneTier(model), qty, true);
             }
-            else
-            {
-                stdPity++;
-                float r = UnityEngine.Random.value;
-                bool isS = stdPity >= 80 || r < 0.025f;
-                if (isS)
-                {
-                    stdPity = 0;
-                    string[] sPool = { "XichUng", "SaoBang", "ThietGiap" };
-                    string pick = (PlaneTier(stdTargetAsset) == GachaRarity.S && UnityEngine.Random.value < 0.6f)
-                        ? stdTargetAsset : sPool[UnityEngine.Random.Range(0, sPool.Length)];
-                    return MakePlaneResult(pick, GachaRarity.S);
-                }
-                if (forceAPlus || r < 0.205f)
-                {
-                    string[] aPool = { "CaMap", "CuDem", "UngNhan", "BoNgua", "Anvil" };
-                    string pick = (PlaneTier(stdTargetAsset) == GachaRarity.A && UnityEngine.Random.value < 0.6f)
-                        ? stdTargetAsset : aPool[UnityEngine.Random.Range(0, aPool.Length)];
-                    return MakePlaneResult(pick, GachaRarity.A);
-                }
-                return MakeMaterialResult(false);
+            if(top){if(lim)limPity=0;else stdPity=0;}
+            else if(lim){
+                var tier=UnityEngine.Random.value<23f/43?GachaRarity.S:GachaRarity.A;
+                pool=Array.FindAll(pool,id=>PlaneTier(id)==tier);
             }
+            bool eligible=Array.IndexOf(pool,target)>=0;
+            string pick;
+            if(eligible && ((lim && limGuaranteedUp) || UnityEngine.Random.value<rule.upChance))pick=target;
+            else {
+                var choices=Array.FindAll(pool,x=>x!=target);
+                pick=choices[UnityEngine.Random.Range(0,choices.Length)];
+            }
+            if(lim && top)limGuaranteedUp=pick!=target;
+            return MakePlaneResult(pick,PlaneTier(pick));
         }
 
         GachaResultItem MakePlaneResult(string asset, GachaRarity rarity)
         {
             var p = FindPlaneByAsset(asset);
             bool isNew = ownedPlanes.Add(asset);
-            if (!isNew) playerGold += rarity == GachaRarity.SSR ? 1200 : rarity == GachaRarity.S ? 600 : 250;
+            if (!isNew) SavePracticeItem("copy_"+asset,1);
+            if (!isNew) playerGold += rarity == GachaRarity.SSR ? 800 : rarity == GachaRarity.S ? 400 : 180;
             return new GachaResultItem
             {
                 name = p ? p.title : asset,
-                sub = isNew ? "Phi cơ mới!" : "Trùng → +Hợp kim",
+                sub = isNew ? "Phi cơ mới!" : "+1 bản phụ • +Hợp kim",
                 rarity = rarity,
                 icon = p ? p.icon : null,
                 isNew = isNew,
@@ -1074,17 +1265,24 @@ namespace BayBay
 
         GachaResultItem MakeMaterialResult(bool lim)
         {
-            string[] names = lim
-                ? new[] { "Lõi Plasma", "Mảnh Hợp kim Hiếm", "Linh kiện Động cơ" }
-                : new[] { "Mảnh Hợp kim", "Thép Hàng Không", "Nhiên liệu Bay" };
+            int key=UnityEngine.Random.Range(0,3),qty=4;
+            if(UnityEngine.Random.Range(0,5)==0){
+                int role=FindPlaneByAsset(lim?limTargetAsset:stdTargetAsset).roleId;
+                if(UnityEngine.Random.value<.5f)role=(role+UnityEngine.Random.Range(0,5))%6+1;
+                key=role+2;qty=2;
+            }
+            int roll=UnityEngine.Random.Range(0,100),tier=roll<65?1:roll<93?2:3;
+            string id=PartKeys[key]+"_"+tier;
+            SavePracticeItem(id,qty);
             int bonus = UnityEngine.Random.Range(lim ? 120 : 80, lim ? 260 : 180);
             playerGold += bonus;
             return new GachaResultItem
             {
-                name = names[UnityEngine.Random.Range(0, names.Length)],
-                sub = $"+{bonus} Hợp kim",
+                name = materialNames[key]+" "+Roman[tier-1],
+                sub = $"×{qty} • +{bonus} Hợp kim",
                 rarity = GachaRarity.Material,
-                icon = null,
+                icon = RewardIcon(id),
+                materialTier=tier,
                 isNew = false,
                 isPlane = false
             };
@@ -1142,7 +1340,8 @@ namespace BayBay
 
         void BuildResultCard(GachaResultItem item, Vector2 pos, Vector2 size, float delay, bool big)
         {
-            var col = RarityColor(item.rarity);
+            bool shard = item.shardCount > 0;
+            var col = shard && item.rarity == GachaRarity.SSR ? new Color(.82f,.54f,1f) : RarityColor(item.rarity);
             var edge = Img(factoryResultGrid, Mid, pos, size, col);
             var bg = Img(edge.transform, Mid, Vector2.zero, size - new Vector2(6, 6), new Color(.06f, .09f, .16f, .98f));
 
@@ -1151,8 +1350,21 @@ namespace BayBay
 
             if (item.icon)
             {
-                var ic = Img(bg.transform, Mid, new Vector2(0, big ? 16 : 12), big ? new Vector2(220, 150) : new Vector2(138, 86), Color.white);
-                ic.preserveAspect = true; ic.sprite = item.icon;
+                var iconSize = shard ? Vector2.one * (big ? 188 : 102)
+                    : big ? new Vector2(220, 150) : new Vector2(138, 86);
+                var ic = Img(bg.transform, Mid, new Vector2(0, big ? 16 : shard ? 8 : 12), iconSize, Color.white);
+                ic.type = Image.Type.Simple;
+                ic.preserveAspect = true;
+                ic.sprite = item.icon;
+                GradeMark(ic,item.materialTier);
+                if (shard)
+                {
+                    var badge = Img(bg.transform, Mid, big ? new Vector2(93,-51) : new Vector2(60,-23),
+                        big ? new Vector2(66,34) : new Vector2(46,26), Ink);
+                    var qty = Txt(badge.transform, Mid, Vector2.zero, badge.rectTransform.sizeDelta,
+                        $"×{item.shardCount}", big ? 25 : 19, col, TextAnchor.MiddleCenter, true);
+                    NoShadow(qty);
+                }
             }
             else
             {
@@ -1167,7 +1379,7 @@ namespace BayBay
             }
 
             var nm = Txt(bg.transform, Bottom, new Vector2(0, big ? 44 : 28), new Vector2(size.x - 16, 26), item.name, big ? 24 : 16, Color.white, TextAnchor.MiddleCenter, true); NoShadow(nm);
-            var sb = Txt(bg.transform, Bottom, new Vector2(0, big ? 18 : 8), new Vector2(size.x - 16, 20), item.sub, big ? 15 : 11, item.isNew ? Gold : Dim, TextAnchor.MiddleCenter); NoShadow(sb);
+            var sb = Txt(bg.transform, Bottom, new Vector2(0, big ? 18 : 8), new Vector2(size.x - 16, 20), shard ? "Ghép tại Xưởng" : item.sub, big ? 15 : 11, item.isNew ? Gold : Dim, TextAnchor.MiddleCenter); NoShadow(sb);
 
             var cg = edge.gameObject.AddComponent<CanvasGroup>();
             var pop = edge.gameObject.AddComponent<GachaRevealPop>();
@@ -1180,14 +1392,38 @@ namespace BayBay
             factoryInfoTitleTxt.text = factoryIsLimited ? "TỈ LỆ & QUY TẮC — SIÊU HẠN" : "TỈ LỆ & QUY TẮC — THƯỜNG";
             var targetP = FindPlaneByAsset(factoryIsLimited ? limTargetAsset : stdTargetAsset);
             string tName = targetP ? targetP.title.ToUpperInvariant() : (factoryIsLimited ? limTargetAsset : stdTargetAsset).ToUpperInvariant();
-            factoryInfoBodyTxt.text = factoryIsLimited
-                ? $"<b>• SSR Siêu Hạn UP ({tName}):</b> 1.0%\n<b>• Phi cơ khác trong bể:</b> theo cơ chế 50/50.\n<b>• Bậc S / Bậc A:</b> 19.5%\n<b>• Linh kiện & Mảnh:</b> 79.5%\n\n<b>Bảo hiểm:</b>\n• Mỗi <b>90 lần</b> chắc chắn nhận 1 Phi cơ SSR/UP.\n• Nếu lần SSR trước không ra {tName} → lần tiếp theo <b>100% là {tName}</b>.\n• Quay ×10 luôn đảm bảo ít nhất 1 mục Bậc A trở lên."
-                : $"<b>• Mục tiêu UP hiện tại:</b> {tName} (ưu tiên <b>60%</b> khi trúng đúng bậc).\n<b>• Phi cơ Bậc S:</b> 2.5%\n<b>• Phi cơ Bậc A:</b> 18.0%\n<b>• Mảnh & Vật phẩm:</b> 79.5%\n\n<b>Bảo hiểm:</b>\n• Mỗi <b>80 lần</b> chắc chắn nhận 1 Phi cơ Bậc S.\n• Quay ×10 luôn đảm bảo ít nhất 1 mục Bậc A trở lên.";
+            var b=Banner(factoryIsLimited);
+            string top=factoryIsLimited?"SSR":"S";
+
+            var rates=factoryIsLimited?"SSR 0,7%   •   S 2,3%   •   A 2%":"S 1%   •   A 4%";
+            var pieces=factoryIsLimited?"SSR ×5  12%   •   S ×4  16%   •   A ×3  12%":"S ×4  14%   •   A ×3  26%";
+            factoryInfoBodyTxt.text=$"<b>Mục tiêu {tName}</b>  •  {Percent(b.upChance)} khi trúng cùng hạng.\n"+
+                $"Nguyên chiếc    {rates}\nMảnh phi cơ     {pieces}\n"+
+                "Linh kiện ×4  44%    •    Đá ×2  11% (50% đúng vai trò)\n"+
+                "Cấp I / II / III    65% / 28% / 7%   •   Cấp IV và V chỉ ghép.\n\n"+
+                $"Đảm bảo một {top} trong {b.pityMax} lượt. Mảnh không đặt lại bảo hiểm.\n"+
+                "Sau 9 lượt chỉ nhận nguyên liệu, lượt sau có phi cơ hoặc mảnh.\n"+
+                "Phi cơ trùng thành bản phụ dùng để đột phá."+
+                (factoryIsLimited?$"\nNếu SSR lệch mục tiêu, SSR kế tiếp chắc chắn là {tName}.":"");
             factoryInfoModal.gameObject.SetActive(true);
         }
 
         void OpenHistoryModal()
         {
+            if(AuthClient.LoggedIn)
+            {
+                gachaHistory.Clear();
+                if (AuthClient.RecentLogs != null)
+                    foreach (var lg in AuthClient.RecentLogs)
+                    {
+                        if(gachaHistory.Count>=12)break;
+                        if (lg?.results == null) continue;
+                        string bTag = lg.bannerId == "lim_s1" ? "SIÊU HẠN" : "THƯỜNG";
+                        foreach (var r in lg.results)
+                            if (r != null)
+                                gachaHistory.Add($"[{bTag}] {r.rarity} — {r.name}{(r.isNew ? " (MỚI!)" : r.kind=="aircraft" && r.shardsAdded==0?" (Bản phụ)":$" ×{Math.Max(r.shardsAdded,r.qtyAdded)}")}");
+                    }
+            }
             factoryInfoBoxBorder.color = factoryIsLimited ? FacGold : FacCyan;
             factoryInfoTitleTxt.text = "LỊCH SỬ CHẾ TẠO GẦN ĐÂY";
             factoryInfoBodyTxt.text = gachaHistory.Count == 0

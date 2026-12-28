@@ -18,10 +18,10 @@ MonoBehaviour:
     ch\u1EB7n \u0111\u01B0\u1EDDng \u0111u\u1ED5i."
   prefab: {fileID: 8618870479618320759, guid: 65a5b969d6190aa4d9bfd4b83d715d02, type: 3}
   icon: {fileID: 21300000, guid: 60e9ca3801dad4143a3c3b2f401b9252, type: 3}
-  maxHp: 820
-  speed: 46
-  turn: 96
-  damage: 66
+  maxHp: 900
+  speed: 47
+  turn: 102
+  damage: 65.0
   fireInterval: 0.25
   bulletSpeed: 260
   range: 235
@@ -29,14 +29,28 @@ MonoBehaviour:
   wingFold: 16
   wingTilt: 0
   skill1:
-    id: 5
-    title: "T\xE0ng h\xECnh"
-    description: "\u1EA8n m\xECnh 5 gi\xE2y, bay nhanh h\u01A1n. B\u1EAFn s\u1EBD
-      l\u1ED9 di\u1EC7n."
-    cooldown: 11
-  skill2:
     id: 9
-    title: "Th\u1EE7y l\xF4i"
-    description: "Th\u1EA3 4 qu\u1EA3 th\u1EE7y l\xF4i sau \u0111u\xF4i, n\u1ED5
-      khi \u0111\u1ECBch t\u1EDBi g\u1EA7n."
-    cooldown: 9
+    title: "M\u00ecn truy \u0111u\u1ed5i"
+    description: "Th\u1ea3 3 m\u00ecn ph\u00eda sau"
+    cooldown: 7
+  skill2:
+    id: 5
+    title: "T\u00e0ng h\u00ecnh"
+    description: "\u1ea8n th\u00e2n 4s t\u1edbi khi khai h\u1ecfa"
+    cooldown: 11
+  maneuver:
+    id: 22
+    title: "L\u1ed9n n\u00e9"
+    description: "N\u00e9 theo h\u01b0\u1edbng"
+    cooldown: 6
+  ultimate:
+    id: 42
+    title: "M\u00e0n \u0111\u00eam"
+    description: "Ph\u00e1 kh\u00f3a radar v\u00e0 th\u1ea3 b\u00e3i m\u00ecn"
+    cooldown: 30
+  passive: "\u0110\u00e1nh l\u00e9n"
+  trait: "Lo\u1ea1t \u0111\u1ea7u sau \u1ea9n th\u00e2n +65% s\u00e1t th\u01b0\u01a1ng"
+  roleId: 3
+  airRole: 0
+  grade: 0
+  salvos: 1

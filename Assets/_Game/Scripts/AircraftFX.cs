@@ -9,7 +9,7 @@ namespace BayBay
         internal readonly float Pitch, Width, Length, Spin;
         internal readonly Vector3 Bolt;
         internal readonly Vector3[] Outline;
-        internal readonly string Motor, Burn, Skid, Boost, Mini, Drift, Fly, Gun, Hit, Break, Q, E;
+        internal readonly string Motor, Burn, Skid, Boost, Mini, Drift, Fly, Gun, Hit, Break, Q, E, C, Ult;
 
         AircraftFX(string id, Color core, Color edge, float pitch, float width, float length,
             Vector3 bolt, int points, float inset, float aspect, float spin)
@@ -17,7 +17,7 @@ namespace BayBay
             Core=core; Edge=edge; Pitch=pitch; Width=width; Length=length; Bolt=bolt; Spin=spin;
             Motor=id+"_Motor"; Burn=id+"_Burn"; Skid=id+"_Skid"; Boost=id+"_Boost";
             Mini=id+"_Mini"; Drift=id+"_Drift"; Fly=id+"_Fly"; Gun=id+"_Gun";
-            Hit=id+"_Hit"; Break=id+"_Break"; Q=id+"_Q"; E=id+"_E";
+            Hit=id+"_Hit"; Break=id+"_Break"; Q=id+"_Q"; E=id+"_E"; C=id+"_C"; Ult=id+"_Ult";
             Outline=new Vector3[points];
             for(int i=0;i<points;i++)
             {

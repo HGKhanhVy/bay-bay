@@ -18,25 +18,39 @@ MonoBehaviour:
     qua c\xE1c c\u1ED5ng t\u0103ng t\u1ED1c."
   prefab: {fileID: 6182665943231773125, guid: 426983f99083ada46bafd9113f5c1fd8, type: 3}
   icon: {fileID: 21300000, guid: 4788920817ca8224a85247ae3babe26b, type: 3}
-  maxHp: 960
-  speed: 45
-  turn: 106
-  damage: 28
+  maxHp: 1150
+  speed: 49
+  turn: 115
+  damage: 30.1
   fireInterval: 0.14
   bulletSpeed: 250
-  range: 220
+  range: 235
   alternateMuzzles: 1
   wingFold: 0
   wingTilt: 0
   skill1:
-    id: 20
-    title: "Ph\xE2n Th\xE2n"
-    description: "Hai b\u1EA3n sao h\xFAt kh\xF3a v\xE0 t\xEAn l\u1EEDa trong 4 gi\xE2y.
-      Tan khi tr\xFAng \u0111\u1EA1n."
-    cooldown: 10
+    id: 35
+    title: "Khi\u00ean \u00e1nh s\u00e1ng"
+    description: "T\u0103ng t\u1ed1c v\u00e0 t\u1ea1o khi\u00ean \u0111\u1ed3ng \u0111\u1ed9i"
+    cooldown: 9
   skill2:
+    id: 20
+    title: "Ph\u00e2n th\u00e2n"
+    description: "T\u1ea1o 2 b\u1ea3n sao \u0111\u1ee1 \u0111\u1ea1n trong 4s"
+    cooldown: 12
+  maneuver:
+    id: 22
+    title: "L\u1ed9n n\u00e9"
+    description: "N\u00e9 theo h\u01b0\u1edbng"
+    cooldown: 7
+  ultimate:
     id: 21
-    title: "H\xE0nh Lang \xC1nh S\xE1ng"
-    description: "3 c\u1ED5ng trong 6 gi\xE2y. Qua c\u1ED5ng t\u0103ng 30% t\u1ED1c
-      \u0111\u1ED9, mi\u1EC5n l\xE0m ch\u1EADm 2,5 gi\xE2y."
-    cooldown: 15
+    title: "M\u00ea cung"
+    description: "C\u1ed5ng t\u0103ng t\u1ed1c, b\u1ea3o h\u1ed9 v\u00e0 g\u00e2y nhi\u1ec5u"
+    cooldown: 30
+  passive: "Kh\u00fac x\u1ea1"
+  trait: "Qua \u1ea3nh \u1ea3o \u0111\u01b0\u1ee3c t\u0103ng t\u1ed1c"
+  roleId: 4
+  airRole: 2
+  grade: 1
+  salvos: 1

@@ -5,15 +5,15 @@ namespace BayBay
     public sealed class EchoTarget : Damageable
     {
         PlaneController owner;
-        float born, side, flashAt;
+        float lifetime,born, side, flashAt;
         bool racing;
 
-        public static EchoTarget Create(PlaneController pilot, int sign, bool race)
+        public static EchoTarget Create(PlaneController pilot, int sign, bool race,float duration=4)
         {
             var g = new GameObject("Mirage echo");
             g.transform.SetParent(pilot.transform.parent,false);
             var echo = g.AddComponent<EchoTarget>();
-            echo.owner=pilot; echo.side=sign; echo.born=Time.time; echo.racing=race;
+            echo.lifetime=duration;echo.owner=pilot; echo.side=sign; echo.born=Time.time; echo.racing=race;
             echo.team=pilot.team; echo.radius=pilot.radius; echo.Hp=echo.maxHp=1;
             if (!race)
             {
@@ -38,7 +38,7 @@ namespace BayBay
         }
         void LateUpdate()
         {
-            if (!owner || !owner.Alive || Time.time-born>=4 || !MatchManager.InFlight) { Destroy(gameObject); return; }
+            if (!owner || !owner.Alive || Time.time-born>=lifetime || !MatchManager.InFlight) { Destroy(gameObject); return; }
             Pose();
             if (owner.fire && Time.time>flashAt)
             {

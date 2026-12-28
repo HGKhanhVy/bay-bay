@@ -21,7 +21,7 @@ namespace BayBay
         {
             if (hubEntered || AuthClient.LoggedIn || AuthClient.PracticeMode || NetGame.I.Joined) return true;
             var args = Environment.GetCommandLineArgs();
-            if (Array.IndexOf(args, "-autotest") >= 0) return true;
+            if (Array.IndexOf(args, "-autotest") >= 0 || Array.IndexOf(args,"-summonTest")>=0) return true;
             var url = Application.absoluteURL ?? "";
             if (url.Contains("phong=")) return true;
             return false;
@@ -57,11 +57,11 @@ namespace BayBay
             var bg = Img(parent, anchor, pos, size, new Color(.025f, .036f, .084f, .96f));
             bg.raycastTarget = true;
             var f = bg.gameObject.AddComponent<InputField>();
-            var t = Txt(bg.transform, Mid, Vector2.zero, Vector2.zero, "", fs, Color.white, TextAnchor.MiddleLeft, false);
+            var t = Txt(bg.transform, Mid, Vector2.zero, Vector2.zero, "", fs, Color.white, TextAnchor.MiddleLeft, false, false);
             t.supportRichText = false; NoShadow(t);
             t.rectTransform.anchorMin = Vector2.zero; t.rectTransform.anchorMax = Vector2.one;
             t.rectTransform.offsetMin = new Vector2(18, 4); t.rectTransform.offsetMax = new Vector2(-rightPad, -4);
-            var h = Txt(bg.transform, Mid, Vector2.zero, Vector2.zero, hint, fs - 1, new Color(.64f, .71f, .86f, .44f), TextAnchor.MiddleLeft, false);
+            var h = Txt(bg.transform, Mid, Vector2.zero, Vector2.zero, hint, fs - 1, new Color(.64f, .71f, .86f, .44f), TextAnchor.MiddleLeft, false, false);
             NoShadow(h);
             h.rectTransform.anchorMin = Vector2.zero; h.rectTransform.anchorMax = Vector2.one;
             h.rectTransform.offsetMin = new Vector2(18, 4); h.rectTransform.offsetMax = new Vector2(-rightPad, -4);
@@ -318,6 +318,8 @@ namespace BayBay
 
         void EnterPracticeMode()
         {
+            if(authBusy || AuthClient.LoggedIn)return;
+            AircraftCatalogSync.ApplyOffline(mm.config);
             AuthClient.PracticeMode = true;
             EnterHubFromAuth();
         }
@@ -329,7 +331,26 @@ namespace BayBay
             RefreshAccountButton();
             RefreshLobbyHub();
             if (NetGame.I.Joined) SetStep(MenuStep.Room);
-            else if (AuthClient.LoggedIn) SetStep(MenuStep.LobbyHub);
+            else if (AuthClient.LoggedIn)
+            {
+                authBusy=true;
+                SetAuthMsg("Đang tải kho phi cơ...",Gold);
+                StartCoroutine(AuthClient.FetchBootstrap((ok, err) =>
+                {
+                    if(!this || !menu)return;
+                    authBusy=false;
+                    if(!ok){
+                        AuthClient.ClearSession();
+                        OpenAuthScreen();
+                        SetAuthMsg(err,Color.red); return;
+                    }
+                    ApplyServerBootstrapToUI();
+                    int slot=System.Array.FindIndex(mm.config.planes,p=>p.name==AuthClient.CurrentProfile.selectedAircraftId && AuthClient.Owns(p.name));
+                    if(slot<0)slot=System.Array.FindIndex(mm.config.planes,p=>AuthClient.Owns(p.name));
+                    if(slot>=0)Pick(slot);
+                    SetStep(MenuStep.LobbyHub);
+                }));
+            }
             else SetStep(MenuStep.Modes);
             if (!NetGame.I.Joined && !AuthClient.LoggedIn) JoinFromLink();
         }

@@ -13,6 +13,7 @@ namespace BayBay
         public string name = "";
         /// Khách đã bấm sẵn sàng. Chủ phòng thì không cần.
         public bool ready;
+        public int check;
         public int token;                 // chỉ chủ phòng giữ, để nhận ra khách cũ khi họ nối lại
         public bool Human => peer >= 0;
     }
@@ -27,10 +28,10 @@ namespace BayBay
         public static bool IsClient => Online && (I.Rejoining || !I.link.isHost);
         public static bool IsHost => Online && !I.Rejoining && I.link.isHost;
 
-        const byte Version = 27; // Đổi tên trong phòng.
+        const byte Version = 29; // Room-scoped aircraft receipt.
         const int Seats = 6;
         const float SendEvery = 1 / 20f;
-        enum Msg : byte { Hello, Refuse, Room, Pick, Swap, Start, World, Me, Skill, Kill, Pop, Bump, End, Feed, RaceWorld, RaceMe, RaceAct, RaceEnd, Ready, Back, Name }
+        enum Msg : byte { Hello, Refuse, Room, Pick, Swap, Start, World, Me, Skill, Kill, Pop, Bump, End, Feed, RaceWorld, RaceMe, RaceAct, RaceEnd, Ready, Back, Name, EquipDenied }
 
         public string Code { get; private set; } = "";
         public string Status { get; private set; } = "";
@@ -79,7 +80,7 @@ namespace BayBay
                 var (l, code) = await RoomService.Create(Seats - 1);
                 if (a != attempt) { l.Dispose(); RoomService.Close(); return; }
                 Attach(l); Code = code; Room = NewRoom(); MySeat = 0;
-                Room[0].peer = 0; Room[0].name = PlayerName; Room[0].plane = MatchManager.Selected;
+                MatchManager.I.PrepareRoom(); Room[0].peer = 0; Room[0].name = PlayerName; Room[0].plane = MatchManager.Selected;
                 Say("");
             }
             catch (Exception e) { if (a == attempt) Say(RoomService.Explain(e)); }
@@ -127,6 +128,7 @@ namespace BayBay
 
         void OnConnected(int id)
         {
+            if(!link.isHost && !Rejoining)MatchManager.I.PrepareRoom();
             if (!link.isHost) link.Send(0, Pack(Msg.Hello, w => { w.Write(Version); w.Write(PlayerName); w.Write((byte)MatchManager.Selected); w.Write(token); }), true);
         }
 
@@ -151,7 +153,7 @@ namespace BayBay
         // ---------------- Phòng chờ ----------------
         public void Pick(int plane)
         {
-            if (!Joined || InMatch) return;
+            if (!Joined || InMatch || !MatchManager.I.CanFly(plane,true)) return;
             if (IsHost) { Room[MySeat].plane = plane; SendRoom(); }
             else link.Send(0, Pack(Msg.Pick, w => w.Write((byte)plane)), true);
         }
@@ -171,7 +173,29 @@ namespace BayBay
         public int ReadyGuests => Room.Count(s => s.peer > 0 && s.ready);
         /// Mọi khách đã sẵn sàng; phòng chỉ có chủ phòng thì bắt đầu với bot luôn được.
         public bool AllReady => ReadyGuests == Guests;
-        public void SetReady(bool v) { if (Joined && IsClient && !InMatch) link.Send(0, Pack(Msg.Ready, w => w.Write(v)), true); }
+        public void SetReady(bool v)
+        {
+            if(!Joined || !IsClient || InMatch)return;
+            string proof=AuthClient.CurrentProfile?.equipProof??"";
+            link.Send(0,Pack(Msg.Ready,w=>{w.Write(v);if(v)w.Write(proof);}),true);
+        }
+        void CheckReady(Seat seat,bool ready,string proof)
+        {
+            int check=++seat.check;
+            seat.ready=false;
+            string id=MatchManager.I.config.planes[seat.plane].name;
+            if(!ready || MatchManager.Starter(id)){seat.ready=ready;SendRoom();return;}
+            int peer=seat.peer;
+            void Complete(bool ok)
+            {
+                if(!IsHost || InMatch || !Room.Contains(seat) || seat.peer!=peer || seat.check!=check)return;
+                seat.ready=ok;
+                SendRoom();
+                if(!ok)link.Send(peer,Pack(Msg.EquipDenied,w=>{}),true);
+            }
+            if(proof.Length!=48){Complete(false);return;}
+            StartCoroutine(AuthClient.VerifyEquip(id,proof,Code,Complete));
+        }
         void ClearReady() { foreach (var s in Room) s.ready = false; }
 
         void DoSwap(int peer)
@@ -195,7 +219,7 @@ namespace BayBay
         /// Chủ phòng bấm bắt đầu: chỗ trống giao cho bot rồi cả phòng cùng vào trận.
         public void StartMatch()
         {
-            if (!IsHost || InMatch || !AllReady) return;
+            if (!IsHost || InMatch || !AllReady || !MatchManager.I.CanFly(Room[MySeat].plane,true)) return;
             string[] names = { "Én Xanh", "Hải Âu", "Cú Mèo", "Đại Bàng", "Chim Sẻ", "Bồ Câu", "Diều Hâu", "Họa Mi", "Sếu Đỏ" };
             int n = 0; int planes = MatchManager.I.config.planes.Length;
             for (int i = 0; i < Seats; i++)
@@ -294,15 +318,15 @@ namespace BayBay
             var p = InMatch && mm && !mm.Racing && mm.Slots != null ? mm.Slots[seat] : null;
             switch (m)
             {
-                case Msg.Pick: if (!InMatch) { Room[seat].plane = PlaneIndex(r.ReadByte()); SendRoom(); } break;
+                case Msg.Pick: if (!InMatch) { Room[seat].check++; Room[seat].ready=false; Room[seat].plane = PlaneIndex(r.ReadByte()); SendRoom(); } break;
                 case Msg.Name: if (!InMatch) { Room[seat].name = Clean(r.ReadString()); SendRoom(); } break;
                 case Msg.Swap: if (!InMatch) DoSwap(from); break;
-                case Msg.Ready: if (!InMatch) { Room[seat].ready = r.ReadBoolean(); SendRoom(); } break;
+                case Msg.Ready: if (!InMatch) { bool v=r.ReadBoolean(); CheckReady(Room[seat],v,v?r.ReadString():""); } break;
                 case Msg.Me: if (p) p.ReadMotion(r, true); break;
                 case Msg.Bump: if (p) p.TakeDamage(p.maxHp * .04f, null); break;
                 case Msg.Skill:
-                    r.ReadByte(); int i = r.ReadByte() & 1;
-                    if (!p || p.CooldownLeft(i) > .5f) break;
+                    r.ReadByte(); int i = r.ReadByte();
+                    if (!p || i>=4 || !p.CanCast(i) || p.CooldownLeft(i) > .15f) break;
                     p.ReadAim(r); p.UseSkill(i, true);
                     break;
             }
@@ -315,6 +339,7 @@ namespace BayBay
             {
                 case Msg.Refuse: Leave(r.ReadString()); return;
                 case Msg.Back: MySeat = r.ReadByte(); ReadRoom(r); Rejoining = false; heard = Time.unscaledTime; Debug.Log("Đã nối lại"); return;
+                case Msg.EquipDenied: HUD.I.EquipDenied();return;
                 case Msg.Room when Rejoining: // cuộc đua đã xong, cả phòng đang ở phòng chờ
                     Rejoining = InMatch = false; MySeat = r.ReadByte(); r.ReadBoolean(); ReadRoom(r); mm.Restart(false); return;
                 case Msg.Room: MySeat = r.ReadByte(); InMatch = r.ReadBoolean() && InMatch; Busy = false; Status = ""; ReadRoom(r); return;
@@ -326,7 +351,7 @@ namespace BayBay
             switch (m)
             {
                 case Msg.World: if (mm.State == MatchState.Playing) mm.ReadWorld(r); break;
-                case Msg.Skill: { var p = At(r.ReadByte()); int i = r.ReadByte() & 1; if (p && !p.IsPlayer) { p.ReadAim(r); p.UseSkill(i, true); } break; }
+                case Msg.Skill: { var p = At(r.ReadByte()); int i = r.ReadByte(); if (i<4 && p && !p.IsPlayer) { p.ReadAim(r); p.UseSkill(i, true); } break; }
                 case Msg.Kill: { var v = At(r.ReadByte()); var k = At(r.ReadByte()); if (v) v.NetDie(k, r.ReadSingle()); break; }
                 case Msg.Pop:
                 {

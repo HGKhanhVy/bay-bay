@@ -377,6 +377,8 @@ namespace BayBay.EditorTools
         // ---------------- Build ----------------
         [MenuItem("BayBay/Build Windows")]
         public static void BuildWindows() => Build("Builds/Windows/BayBay.exe", BuildOptions.None);
+        public static void BuildStaged() => Build("Builds/Windows-Staged/BayBay.exe", BuildOptions.None);
+        public static void BuildRoles() => Build("Builds/Windows-Roles/BayBay.exe", BuildOptions.None);
         public static void BuildTest() => Build("Builds/Test/BayBay.exe", BuildOptions.Development);
 
         [MenuItem("BayBay/Build Web")]

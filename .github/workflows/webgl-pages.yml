@@ -1,4 +1,4 @@
-name: Bay Bay WebGL and Pages
+name: Bay Bay API and Pages
 
 on:
   push:
@@ -27,22 +27,52 @@ jobs:
           HAS_PASSWORD: ${{ secrets.UNITY_PASSWORD != '' }}
           HAS_LICENSE: ${{ secrets.UNITY_LICENSE != '' }}
         run: |
-          missing=()
-          if [[ "$HAS_EMAIL" != true ]]; then missing+=(UNITY_EMAIL); fi
-          if [[ "$HAS_PASSWORD" != true ]]; then missing+=(UNITY_PASSWORD); fi
-          if [[ "$HAS_LICENSE" != true ]]; then missing+=(UNITY_LICENSE); fi
-          if (( ${#missing[@]} )); then
-            echo "::warning::Build skipped. Missing repository secrets: ${missing[*]}"
-            echo "### WebGL chưa được build" >> "$GITHUB_STEP_SUMMARY"
-            echo "Thêm ${missing[*]} tại [Actions secrets]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/settings/secrets/actions), sau đó chạy lại workflow trên main. Bản đang chơi được giữ nguyên." >> "$GITHUB_STEP_SUMMARY"
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
+          if [[ "$HAS_EMAIL" == true && "$HAS_PASSWORD" == true && "$HAS_LICENSE" == true ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Using prebuilt WebGL from the Windows workstation." >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
+
+  server:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Test and compile the Linux server
+        working-directory: server
+        run: |
+          go test ./...
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/api" ./cmd/server
+      - name: Release Bay Bay API to kiot-fe
+        env:
+          DEPLOY_KEY: ${{ secrets.BAYBAY_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then exit 0; fi
+          umask 077
+          key="$RUNNER_TEMP/baybay-key"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          unset DEPLOY_KEY
+          echo '34.57.251.132 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAe2569B/yVKcisCdWDp51gPHcQxIVsUt9xGxxl8wALa' > "$RUNNER_TEMP/baybay-hosts"
+          digest=$(sha256sum "$RUNNER_TEMP/api" | cut -d' ' -f1)
+          ssh -T -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=20 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/baybay-hosts" \
+            baybay-deploy@34.57.251.132 "deploy $GITHUB_SHA $digest" < "$RUNNER_TEMP/api"
+          curl -fsS --retry 4 --max-time 12 https://baybay-34-57-251-132.sslip.io/api/health |
+            jq -e --arg revision "$GITHUB_SHA" '.ok and .db == "mongodb" and .revision == $revision'
 
   build:
     needs: setup
-    if: needs.setup.outputs.ready == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -50,12 +80,35 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Fetch the matching workstation WebGL build
+        if: needs.setup.outputs.ready != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: webgl-staging
+          path: Builds/Web
+
+      - name: Check WebGL inputs against this main commit
+        if: needs.setup.outputs.ready != 'true'
+        run: |
+          set -euo pipefail
+          expected=$(git ls-tree "$GITHUB_SHA" -- Assets Packages ProjectSettings | git hash-object --stdin)
+          if [[ "$(cat Builds/Web/source.txt)" != "$expected" ]]; then
+            echo "::error::Run the Windows WebGL pre-push hook on this commit or configure Unity CI secrets."
+            exit 1
+          fi
+          if [[ -n "$(find Builds/Web -type l -print -quit)" ]]; then exit 1; fi
+          rm -rf Builds/Web/.git
+          rm -f Builds/Web/source.txt
+
       - name: Make room for the Unity WebGL editor on the temporary runner
+        if: needs.setup.outputs.ready == 'true'
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
           df -h /
 
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: needs.setup.outputs.ready == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: Library
           key: webgl-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/**') }}-${{ hashFiles('Assets/**', 'ProjectSettings/**') }}
@@ -63,6 +116,7 @@ jobs:
             webgl-${{ hashFiles('ProjectSettings/ProjectVersion.txt', 'Packages/**') }}-
 
       - name: Build the production Arena with Unity
+        if: needs.setup.outputs.ready == 'true'
         uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -98,7 +152,7 @@ jobs:
           compression-level: 0
 
   publish:
-    needs: build
+    needs: [build, server]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -132,6 +186,7 @@ jobs:
           if [[ -d web/StreamingAssets ]]; then cp -R web/StreamingAssets site/; fi
           cd site
           touch .nojekyll
+          echo "$GITHUB_SHA" > release.txt
           git add -A
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"

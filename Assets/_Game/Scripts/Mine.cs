@@ -6,14 +6,14 @@ namespace BayBay
     public class Mine : MonoBehaviour
     {
         PlaneController owner; Team team;
-        Vector3 vel; float born;
+        Vector3 vel; float born; bool ultimate;
 
-        public static void Drop(PlaneController owner, Vector3 pos, Vector3 vel)
+        public static void Drop(PlaneController owner, Vector3 pos, Vector3 vel,bool ult=false)
         {
             var g = GameObject.CreatePrimitive(PrimitiveType.Sphere); DestroyImmediate(g.GetComponent<Collider>()); g.name = "Mine";
             g.GetComponent<Renderer>().sharedMaterial = MatchManager.I.config.GlowMat(owner.team);
             g.transform.position = pos;
-            var m = g.AddComponent<Mine>(); m.owner = owner; m.team = owner.team; m.vel = vel; m.born = Time.time;
+            var m = g.AddComponent<Mine>(); m.ultimate=ult;m.owner = owner; m.team = owner.team; m.vel = vel; m.born = Time.time;
         }
 
         void Update()
@@ -28,7 +28,7 @@ namespace BayBay
             {
                 if (p.team == team || !p.Alive || (p.Pos - transform.position).sqrMagnitude > 13 * 13) continue;
                 Fx.Explosion(transform.position, 2);
-                Damageable.Explode(transform.position, 18, 170, team, owner);
+                Damageable.Explode(transform.position, 18, 170, team, owner,ultimate);
                 Destroy(gameObject);
                 return;
             }

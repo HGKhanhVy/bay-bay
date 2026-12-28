@@ -8,11 +8,11 @@ namespace BayBay
     /// Giao diện chế độ đua: chọn chế độ ở màn chờ, HUD lúc đua, bảng xếp hạng.
     public partial class HUD
     {
-        const string BattleKeys = "<size=30><b>Điều khiển — Không chiến</b></size>\n\n<b>Chuột</b>   xoay góc nhìn, máy bay tự bay theo tâm giữa\n<b>Chuột trái</b>   bắn\n<b>Tab / chuột giữa</b>   đổi & ghim mục tiêu\n<b>Giữ C</b>   nhìn tự do (giữ nguyên hướng bay)\n<b>W / Shift</b>   tăng tốc\n<b>S</b>   phanh, quay đầu gắt\n<b>A D</b>   lướt ngang\n<b>Q / chuột phải</b>   kỹ năng 1\n<b>E / Space</b>   kỹ năng 2\n<b>Esc</b>   tạm dừng\n\nBay vào mây để ẩn mình.";
+        const string BattleKeys = "<size=30><b>Điều khiển — Không chiến</b></size>\n\n<b>Chuột</b>   xoay góc nhìn, máy bay tự bay theo tâm giữa\n<b>Chuột trái</b>   bắn\n<b>Tab / chuột giữa</b>   đổi & ghim mục tiêu\n<b>Giữ Alt</b>   nhìn tự do (giữ nguyên hướng bay)\n<b>W / Shift</b>   tăng tốc\n<b>S</b>   phanh, quay đầu gắt\n<b>A D</b>   lướt ngang\n<b>Q / chuột phải</b>   kỹ năng 1\n<b>E</b>   kỹ năng riêng     <b>Space</b>   tuyệt kỹ\n<b>C + hướng</b>   né hoặc đỡ\n<b>Esc</b>   tạm dừng\n\nBay vào mây để ẩn mình.";
         const string RaceKeys = "<b>W</b>   ga\n<b>A D</b>   bẻ lái\n<b>Shift</b> / <b>K</b> / chuột phải   drift\n<b>S</b> / ↓   phanh\n<b>R</b>   quay về giữa đường\n<b>Q</b> / <b>E</b>   kỹ năng của máy bay\n<b>Esc</b>   tạm dừng\n";
         static string HelpFor(GameMode m) => "<size=30><b>Điều khiển — " + (m == GameMode.RaceSpeed ? "Đua tốc độ" : "Đua đạo cụ") + "</b></size>\n\n" + (m == GameMode.RaceSpeed
-            ? RaceKeys + "<b>Space</b>   tăng tốc, xả N2O (tối đa 2 bình)\n\nNhấn <b>W hoặc Space</b> lúc BAY! hoặc sau khi thả drift để tăng tốc."
-            : RaceKeys + "<b>Space</b>   tăng tốc, dùng đạo cụ\n<b>F</b>   đổi chỗ hai đạo cụ\n\nNhấn <b>W hoặc Space</b> lúc BAY! hoặc sau khi thả drift để tăng tốc.");
+            ? RaceKeys + "<b>C</b> né/đỡ   <b>V</b> tuyệt kỹ   <b>Space</b>   tăng tốc, xả N2O (tối đa 2 bình)\n\nNhấn <b>W hoặc Space</b> lúc BAY! hoặc sau khi thả drift để tăng tốc."
+            : RaceKeys + "<b>C</b> né/đỡ   <b>V</b> tuyệt kỹ   <b>Space</b>   tăng tốc, dùng đạo cụ\n<b>F</b>   đổi chỗ hai đạo cụ\n\nNhấn <b>W hoặc Space</b> lúc BAY! hoặc sau khi thả drift để tăng tốc.");
 
         static (string label, float ratio, string value, Color a, Color b)[] RaceStatRows(PlaneData p)
         {
@@ -27,7 +27,6 @@ namespace BayBay
         }
 
         // ---------------- HUD lúc đua ----------------
-        readonly Image[] raceSkillFill = new Image[2]; readonly Text[] raceSkillKey = new Text[2];
         RectTransform race; Text rankText, lapText, clockText, speedText, bigText, toastText, tipText, closeText;
         Image gaugeFill, inkPane, nitroGlow; readonly Image[] slots = new Image[2], slotIcons = new Image[2]; Text slotName;
         readonly Text[] orderRows = new Text[6]; readonly Image[] orderBack = new Image[6];
@@ -36,6 +35,7 @@ namespace BayBay
 
         public void OnRaceStart()
         {
+            TrackSupply(true);
             mm = MatchManager.I; var rm = RaceManager.I; if (menu) Destroy(menu.gameObject);
             world = Full("World", canvas); game = Full("Game", canvas); race = game; var tl = new Vector2(0, 1);
 
@@ -73,12 +73,7 @@ namespace BayBay
                     slotIcons[i] = Img(slots[i].transform, Mid, Vector2.zero, Vector2.one * 56, Color.white); slotIcons[i].type = Image.Type.Simple; slotIcons[i].sprite = RaceManager.Icon(RaceItem.N2O);
                 }
             }
-            for (int i = 0; i < 2; i++)
-            {
-                float x = RaceManager.Items ? 280 : 40, y = 104 - i * 64;
-                raceSkillFill[i] = SlantBar(game, Vector2.zero, new Vector2(x, y), new Vector2(270, 54), new Color(.38f, .3f, .85f), new Color(.5f, .4f, 1));
-                raceSkillKey[i] = Txt(game, Vector2.zero, new Vector2(x + 22, y + 5), new Vector2(240, 44), "", 25, Color.white, TextAnchor.MiddleLeft, true);
-            }
+            BuildKit(rm.Me.plane,true);
             bigText = Txt(game, Mid, new Vector2(0, 190), new Vector2(1200, 220), "", 170, Gold, TextAnchor.MiddleCenter, true);
             toastText = Txt(game, Mid, new Vector2(0, 290), new Vector2(1200, 60), "", 36, Color.white, TextAnchor.MiddleCenter, true);
             tipText = Txt(game, Bottom, new Vector2(0, 210), new Vector2(1200, 90), "", 28, Color.white, TextAnchor.MiddleCenter, true);
@@ -134,13 +129,7 @@ namespace BayBay
                 for (int i = 0; i < 2; i++) { slotIcons[i].enabled = i < me.nitros; slots[i].color = i < me.nitros && Time.time % .6f < .3f && !me.Nitro ? new Color(.95f, .5f, .08f) : Panel; }
             }
 
-            for (int i = 0; i < 2; i++)
-            {
-                var s = me.plane.Skill(i); float wait = rm.SkillWait(me, i), full = RaceManager.SkillInfo[s.id].cooldown;
-                SetBar(raceSkillFill[i], me.CooldownLeft(i) > 0 ? 1 - wait / full : wait > 0 ? 0 : 1);
-                raceSkillKey[i].text = $"<color=#FFC740>{(wait > 0 ? Mathf.CeilToInt(wait).ToString() : i == 0 ? "Q" : "E")}</color>   {s.title}"; raceSkillKey[i].color = wait > 0 ? new Color(1, 1, 1, .55f) : Color.white;
-            }
-
+            KitFrame(me.plane,me);
             float c = rm.Clock; int n = Mathf.CeilToInt(-c);
             bigText.text = me.Finished ? $"HẠNG {me.rank}" : c < 0 ? (n <= 3 ? n.ToString() : "") : c < .9f ? "BAY!" : me.WrongWay ? "SAI CHIỀU" : "";
             bigText.fontSize = me.Finished || me.WrongWay ? 110 : 170;
@@ -160,6 +149,7 @@ namespace BayBay
 
         public void OnRaceEnd(bool win)
         {
+            TrackSupply(false);
             var rm = RaceManager.I; game.gameObject.SetActive(false); world.gameObject.SetActive(false); pause.gameObject.SetActive(false);
             end = Full("End", canvas); end.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .55f);
             string head = rm.Me.Finished ? (win ? "VỀ NHẤT!" : $"HẠNG {rm.Me.rank}") : "CHƯA VỀ ĐÍCH";

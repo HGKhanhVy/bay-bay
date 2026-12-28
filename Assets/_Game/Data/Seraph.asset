@@ -18,25 +18,39 @@ MonoBehaviour:
     v\xE0 che ch\u1EAFn cho c\u1EA3 nh\xF3m."
   prefab: {fileID: 8460892738420789294, guid: b458a4aaea335fe448e9214502a95ccb, type: 3}
   icon: {fileID: 21300000, guid: 25155e715e252824a9cf6ffac58b60d3, type: 3}
-  maxHp: 980
-  speed: 44
-  turn: 99
-  damage: 46
+  maxHp: 1250
+  speed: 48
+  turn: 110
+  damage: 49.5
   fireInterval: 0.22
   bulletSpeed: 245
-  range: 210
+  range: 240
   alternateMuzzles: 1
   wingFold: 0
   wingTilt: 0
   skill1:
     id: 12
-    title: "Ti\u1EBFp s\u1EE9c"
-    description: "Drone h\u1ED3i 3 \u0111\u1EE3t, m\u1ED7i \u0111\u1EE3t 10% m\xE1u
-      cho \u0111\u1ED3ng \u0111\u1ED9i y\u1EBFu nh\u1EA5t trong 100 m."
-    cooldown: 10
+    title: "Repair Beam"
+    description: "Drone c\u1ee9u \u0111\u1ed3ng minh y\u1ebfu nh\u1ea5t"
+    cooldown: 8
   skill2:
+    id: 31
+    title: "Li\u00ean k\u1ebft"
+    description: "Gi\u1ea3m 35% s\u00e1t th\u01b0\u01a1ng cho \u0111\u1ed3ng minh"
+    cooldown: 12
+  maneuver:
+    id: 22
+    title: "L\u1ed9n n\u00e9"
+    description: "N\u00e9 theo h\u01b0\u1edbng"
+    cooldown: 7
+  ultimate:
     id: 13
-    title: "Th\xE1nh v\u1EF1c"
-    description: "G\u1EE1 ch\u1EADm v\xE0 gi\u1EA3m 75% s\xE1t th\u01B0\u01A1ng trong
-      2 gi\xE2y cho c\u1EA3 \u0111\u1ED9i g\u1EA7n b\u1EA1n (75 m)."
-    cooldown: 15
+    title: "Sanctuary"
+    description: "H\u1ed3i m\u00e1u, gi\u1ea3i ch\u1eadm v\u00e0 t\u1ea1o khi\u00ean"
+    cooldown: 30
+  passive: "Thi\u00ean \u00e2n"
+  trait: "H\u1ed3i th\u00eam 40% cho m\u1ee5c ti\u00eau d\u01b0\u1edbi 40%"
+  roleId: 4
+  airRole: 2
+  grade: 2
+  salvos: 1

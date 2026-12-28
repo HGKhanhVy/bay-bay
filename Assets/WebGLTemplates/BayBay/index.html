@@ -38,13 +38,13 @@
   };
   // Read physical positions even when Telex/IME changes key, keyCode or composition.
   const codes = ["KeyW","KeyA","KeyS","KeyD","KeyQ","KeyE","KeyF","KeyR",
-    "KeyK","KeyC","Space","Tab","ArrowUp","ArrowLeft","ArrowDown","ArrowRight","ShiftLeft","ShiftRight"];
+    "KeyK","KeyC","Space","Tab","ArrowUp","ArrowLeft","ArrowDown","ArrowRight","ShiftLeft","ShiftRight","KeyV","AltLeft","AltRight"];
   const keys = { held: 0, pressed: 0 };
   const releaseKeys = () => { keys.held = keys.pressed = 0; };
   const typing = e => e.target instanceof HTMLElement &&
     (e.target.isContentEditable || e.target.matches("input,textarea,select"));
   addEventListener("keydown", e => {
-    if (!playing || document.hidden || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!playing || document.hidden || typing(e) || e.ctrlKey || e.metaKey || (e.altKey && !e.code.startsWith("Alt"))) return;
     const index = codes.indexOf(e.code);
     if (index < 0) return;
     e.preventDefault();

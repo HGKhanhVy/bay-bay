@@ -70,7 +70,7 @@ namespace BayBay
         {
             switch (id)
             {
-                case SkillId.Dash: case SkillId.PhaseShift: dashSpin = racer.steer > 0 ? -360 : 360; break;
+                case SkillId.Dash: case SkillId.PhaseShift: flipAxis=false; dashSpin = racer.steer > 0 ? -360 : 360; break;
                 case SkillId.Disrupt: rig?.OpenBays(1); break;
                 case SkillId.RepairLink: rig?.LaunchDrones(ally, 1.4f); break;
                 case SkillId.Sanctuary: rig?.ExpandWings(2.2f); break;

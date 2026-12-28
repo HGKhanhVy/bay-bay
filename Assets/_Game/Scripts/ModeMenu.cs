@@ -3,9 +3,27 @@ using UnityEngine.UI;
 
 namespace BayBay
 {
+    /// Tự động căn lại MenuLayout mỗi khi người chơi kéo thay đổi kích thước hoặc phóng to cửa sổ.
+    public class ResponsiveMenuWatcher : MonoBehaviour
+    {
+        public System.Action onResize;
+        Vector2 lastSize;
+        void Update()
+        {
+            var rt = transform as RectTransform;
+            if (!rt) return;
+            var s = rt.rect.size;
+            if ((s - lastSize).sqrMagnitude > 1f)
+            {
+                lastSize = s;
+                onResize?.Invoke();
+            }
+        }
+    }
+
     public partial class HUD
     {
-        enum MenuStep { Auth, LobbyHub, Factory, Modes, Aircraft, Room }
+        enum MenuStep { Auth, LobbyHub, Factory, Workshop, Modes, Aircraft, Room }
         MenuStep step;
         RectTransform layout, modeScreen, hangarScreen, lobbyScreen, helpOverlay;
         InputField codeInput, pilotInput;
@@ -38,7 +56,9 @@ namespace BayBay
 
             layout = Rect("MenuLayout", menu, Mid, Vector2.zero, new Vector2(1920, 1080));
             FitMenu();
+            canvas.gameObject.AddComponent<ResponsiveMenuWatcher>().onResize = FitMenu;
             modeScreen = Full("Modes", layout);
+            if (mm && mm.config) AircraftCatalogSync.ApplyOffline(mm.config);
             hangarScreen = Full("Aircraft", layout);
             lobbyScreen = Full("Room", layout);
             BuildModes();
@@ -48,6 +68,7 @@ namespace BayBay
             BuildMix();
             BuildLobbyHub();
             BuildFactory();
+            if(AuthClient.LoggedIn && AuthClient.OwnedAircrafts.Length>0)ApplyServerBootstrapToUI();
             BuildAuth();
             wasJoined = NetGame.I.Joined;
             bool bypass = ShouldBypassAuth();
@@ -195,7 +216,27 @@ namespace BayBay
                 NetGame.I.Join(codeInput.text);
         }
 
+        bool equipping;
         void ConfirmAircraft()
+        {
+            if(previewOnly || equipping || step!=MenuStep.Aircraft || NetGame.I.Busy)return;
+            int i=MatchManager.Selected;
+            if(!mm.CanFly(i))return;
+            if(!AuthClient.LoggedIn){FinishAircraft();return;}
+            equipping=true;
+            confirmLabel.text="ĐANG TRANG BỊ...";
+            StartCoroutine(AuthClient.Equip(mm.config.planes[i].name,(ok,error)=>{
+                equipping=false;
+                if(!this || step!=MenuStep.Aircraft || MatchManager.Selected!=i)return;
+                if(!ok){
+                    confirmLabel.text="THỬ LẠI";
+                    netStatus.text=error;statusBox.SetActive(true);dismissStatusAt=Time.unscaledTime+5;return;
+                }
+                FinishAircraft();
+            }));
+        }
+
+        void FinishAircraft()
         {
             var net = NetGame.I;
             if (step != MenuStep.Aircraft || net.Busy || mm.State != MatchState.Menu) return;
@@ -208,6 +249,12 @@ namespace BayBay
             SetStep(MenuStep.Room);
         }
 
+        public void EquipDenied()
+        {
+            ChangeAircraft();
+            netStatus.text="Không xác nhận được phi cơ. Hãy trang bị lại hoặc chọn phi cơ khởi đầu.";
+            statusBox.SetActive(true); dismissStatusAt=Time.unscaledTime+6;
+        }
         void ChangeAircraft()
         {
             if (NetGame.I.InMatch) return;
@@ -220,16 +267,29 @@ namespace BayBay
         {
             if (mixPanel.gameObject.activeSelf) { PlayerPrefs.Save(); mixPanel.gameObject.SetActive(false); return; }
             if (helpOverlay.gameObject.activeSelf) { helpOverlay.gameObject.SetActive(false); return; }
-            if (step != MenuStep.Aircraft || NetGame.I.Busy) return;
+            if(step==MenuStep.Workshop){ LeaveWorkshop(); return; }
+            if (equipping || step != MenuStep.Aircraft || NetGame.I.Busy) return;
+            if (NetGame.I.Joined && editingPlane && AuthClient.LoggedIn)
+            {
+                int last=System.Array.FindIndex(mm.config.planes,p=>p.name==AuthClient.CurrentProfile.selectedAircraftId);
+                if(last>=0 && mm.CanFly(last))Pick(last);
+            }
             if (NetGame.I.Joined && !editingPlane) NetGame.I.Leave();
             SetStep(NetGame.I.Joined ? MenuStep.Room : AuthClient.LoggedIn ? MenuStep.LobbyHub : MenuStep.Modes);
         }
 
         void SetStep(MenuStep next)
         {
+            if(previewOnly && next!=MenuStep.Aircraft)
+            {
+                mm.ShowPlane(MatchManager.Selected);
+                previewOnly=false;
+            }
             step = next;
+            bool inShop = step == MenuStep.Workshop;
+            if(workshop)workshop.gameObject.SetActive(inShop);
             bool auth = step == MenuStep.Auth, hub = step == MenuStep.LobbyHub, factory = step == MenuStep.Factory, modes = step == MenuStep.Modes, choosing = step == MenuStep.Aircraft;
-            Sfx.Hangar(!modes && !hub && !factory);
+            Sfx.Hangar(!modes && !hub && !factory && !inShop);
             if (authScreen) authScreen.gameObject.SetActive(auth);
             if (authBackdropGo) authBackdropGo.SetActive(auth);
             if (lobbyHubScreen) lobbyHubScreen.gameObject.SetActive(hub);
@@ -237,28 +297,29 @@ namespace BayBay
             if (lobbyModal && !hub) lobbyModal.gameObject.SetActive(false);
             if (factoryScreen) factoryScreen.gameObject.SetActive(factory);
             if (factoryOuterBgObj) factoryOuterBgObj.SetActive(factory);
-            if (factoryStage3D) factoryStage3D.SetActive(factory);
+            if (factoryStage3D) factoryStage3D.SetActive(factory || inShop, inShop);
             if (factoryResultOverlay && !factory) factoryResultOverlay.gameObject.SetActive(false);
             if (factoryInfoModal && !factory) factoryInfoModal.gameObject.SetActive(false);
-            if (headerBar) headerBar.SetActive(!auth && !hub && !factory);
+            if (headerBar) headerBar.SetActive(!auth && !hub && !factory && !inShop);
             modeSky.SetActive(modes);
             modeScreen.gameObject.SetActive(modes);
             hangarScreen.gameObject.SetActive(choosing);
             lobbyScreen.gameObject.SetActive(step == MenuStep.Room);
-            mm.SetShowroomVisible(!modes && !hub && !factory);
-            brand.SetActive(!choosing && !auth && !hub && !factory);
-            if (accountBtn) accountBtn.SetActive(!choosing && !auth && !hub && !factory && !NetGame.I.Joined);
+            mm.SetShowroomVisible(!modes && !hub && !factory && !inShop);
+            brand.SetActive(!choosing && !auth && !hub && !factory && !inShop);
+            if (accountBtn) accountBtn.SetActive(!choosing && !auth && !hub && !factory && !inShop && !NetGame.I.Joined);
             backButton.SetActive(choosing);
             heading.gameObject.SetActive(modes);
             heading.text = AuthClient.LoggedIn ? "Chọn chế độ chơi" : "Chế độ luyện tập & chơi thử";
-            context.gameObject.SetActive(!modes && !auth && !hub && !factory);
+            context.gameObject.SetActive(!modes && !auth && !hub && !factory && !inShop);
             helpOverlay.gameObject.SetActive(false);
             mixPanel.gameObject.SetActive(false);
             statusBox.SetActive(false);
             RefreshAccountButton();
             if (hub) RefreshLobbyHub();
-            if (factory) RefreshFactory();
-            if (choosing) ApplyFilter(0);
+            if (factory) { PrepareSummon(); RefreshFactory(); }
+            if (choosing) { filterRole=0; BuildRoleFilters(); }
+            if(inShop) OpenWorkshop(false);
             ShowMode();
         }
 
@@ -285,7 +346,8 @@ namespace BayBay
             teamLabels[0].color = race ? Color.white : GameConfig.TeamColor(Team.Blue);
             for (int i = 0; i < 6; i++) seatRows[i].rectTransform.anchoredPosition = new Vector2(0, -222 - i * 56 - (i > 2 && !race ? 48 : 0));
             modeSeen = m;
-            Pick(MatchManager.Selected, false);
+            if (step==MenuStep.Aircraft && filterHint && !previewOnly) ApplyFilter(filterRole);
+            else Pick(MatchManager.Selected, false);
         }
     }
 }

@@ -18,25 +18,39 @@ MonoBehaviour:
     xa nh\u01B0ng m\u1ECFng m\xE1u."
   prefab: {fileID: 7919047233813986509, guid: 3d14c6ec60cd6ec48b43704bec8b5708, type: 3}
   icon: {fileID: 21300000, guid: d6520b36fbb407942a052ab6db23e1ab, type: 3}
-  maxHp: 760
+  maxHp: 800
   speed: 44
-  turn: 88
-  damage: 150
+  turn: 85
+  damage: 180.0
   fireInterval: 0.8
   bulletSpeed: 420
-  range: 340
+  range: 360
   alternateMuzzles: 0
   wingFold: 14
   wingTilt: 0
   skill1:
     id: 4
-    title: "Ph\xE1o ray"
-    description: "Tia xuy\xEAn m\u1ECDi \u0111\u1ECBch tr\xEAn \u0111\u01B0\u1EDDng
-      th\u1EB3ng, 330 s\xE1t th\u01B0\u01A1ng."
-    cooldown: 9
+    title: "Ph\u00e1o ray"
+    description: "T\u00edch l\u1ef1c r\u1ed3i b\u1eafn xuy\u00ean m\u1ee5c ti\u00eau"
+    cooldown: 8
   skill2:
-    id: 5
-    title: "T\xE0ng h\xECnh"
-    description: "\u1EA8n m\xECnh 5 gi\xE2y, bay nhanh h\u01A1n. B\u1EAFn s\u1EBD
-      l\u1ED9 di\u1EC7n."
+    id: 26
+    title: "T\u1ea7m nh\u00ecn"
+    description: "Ph\u00f3ng \u0111\u1ea1i v\u00e0 ph\u00e1t hi\u1ec7n \u1ea9n th\u00e2n 5s"
     cooldown: 12
+  maneuver:
+    id: 22
+    title: "L\u1ed9n n\u00e9"
+    description: "N\u00e9 theo h\u01b0\u1edbng"
+    cooldown: 7
+  ultimate:
+    id: 39
+    title: "Ph\u00e1n quy\u1ebft"
+    description: "3 ph\u00e1t ph\u00e1o xuy\u00ean m\u1ee5c ti\u00eau"
+    cooldown: 30
+  passive: "Thi\u1ec7n x\u1ea1"
+  trait: "T\u0103ng \u0111\u1ebfn 25% s\u00e1t th\u01b0\u01a1ng theo t\u1ea7m"
+  roleId: 5
+  airRole: 0
+  grade: 0
+  salvos: 1

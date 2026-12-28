@@ -2,6 +2,9 @@ using UnityEngine;
 
 namespace BayBay
 {
+    public enum AirRole { Strike, Tank, Support }
+    public enum AirGrade { Standard, Premium, Legend }
+
     /// Chỉ số của một loại máy bay. Chỉnh trong Assets/_Game/Data.
     [CreateAssetMenu(menuName = "BayBay/Plane")]
     public class PlaneData : ScriptableObject
@@ -26,5 +29,14 @@ namespace BayBay
         [Header("Kỹ năng")]
         public SkillData skill1 = new();
         public SkillData skill2 = new();
+        public SkillData maneuver, ultimate;
+        public string passive, trait;
+        public int roleId;
+        // Legacy ability profile. The catalog role drives filtering, not combat balance.
+        public AirRole airRole;
+        public AirGrade grade;
+        public int salvos;
+        public float DPS => damage * salvos / fireInterval;
+        public SkillData Slot(int i) => i switch { 0=>skill1, 1=>skill2, 2=>maneuver, _=>ultimate };
     }
 }

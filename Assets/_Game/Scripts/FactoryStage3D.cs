@@ -10,6 +10,13 @@ namespace BayBay
     public sealed class FactoryStage3D : MonoBehaviour
     {
         public static readonly Vector3 StageOrigin = new(900, 140, 0);
+        const float FactoryFov = 38f, WorkshopFov = 30f;
+        const float FactoryDeckY = -1.65f, WorkshopDeckY = .55f;
+        bool inWorkshop;
+        Renderer lowerPlate, upperPlate;
+        internal string DisplayedAircraft => currentAsset;
+        internal bool IsLooping => looping;
+        internal bool WorkshopActive => active && inWorkshop;
         const int TexW = 1280, TexH = 960;
         const float LoopDuration = 1.85f;
         const float TargetRadius = 5.8f;
@@ -28,6 +35,15 @@ namespace BayBay
         readonly List<Transform> flameCores = new();
         readonly List<Transform> exhaustSockets = new();
 
+        sealed class DisplayModel
+        {
+            public GameObject root;
+            public float scale;
+            public TrailRenderer[] trails;
+            public Transform[] flames, cores, sockets;
+        }
+        // Only cache aircraft actually shown. All belong to this stage.
+        readonly Dictionary<string,DisplayModel> displayModels=new();
         GameObject currentModel;
         string currentAsset = "";
         bool isLimited, active, looping, apexSoundPlayed;
@@ -67,7 +83,7 @@ namespace BayBay
             stageCam = camGo.AddComponent<Camera>();
             stageCam.clearFlags = CameraClearFlags.SolidColor;
             stageCam.backgroundColor = new Color(0, 0, 0, 0);
-            stageCam.fieldOfView = 38f;
+            stageCam.fieldOfView = FactoryFov;
             stageCam.nearClipPlane = 0.5f;
             stageCam.farClipPlane = 90f;
             stageCam.targetTexture = OutputTexture;
@@ -130,7 +146,7 @@ namespace BayBay
         {
             pedestalRoot = new GameObject("Pedestal3D").transform;
             pedestalRoot.SetParent(stageRoot, false);
-            pedestalRoot.localPosition = new Vector3(0, -1.65f, 0);
+            pedestalRoot.localPosition = Vector3.up * FactoryDeckY;
 
             // Bệ kim loại bậc dưới
             var lower = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -139,7 +155,8 @@ namespace BayBay
             lower.transform.SetParent(pedestalRoot, false);
             lower.transform.localPosition = new Vector3(0, -0.35f, 0);
             lower.transform.localScale = new Vector3(13.8f, 0.34f, 13.8f);
-            lower.GetComponent<Renderer>().sharedMaterial = matBase;
+            lowerPlate = lower.GetComponent<Renderer>();
+            lowerPlate.sharedMaterial = matBase;
 
             // Đĩa phóng trung tâm
             var upper = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -148,7 +165,8 @@ namespace BayBay
             upper.transform.SetParent(pedestalRoot, false);
             upper.transform.localPosition = new Vector3(0, -0.02f, 0);
             upper.transform.localScale = new Vector3(10.6f, 0.22f, 10.6f);
-            upper.GetComponent<Renderer>().sharedMaterial = matDeck;
+            upperPlate = upper.GetComponent<Renderer>();
+            upperPlate.sharedMaterial = matDeck;
 
             // 3 vòng năng lượng đồng tâm + 1 vòng sóng xung kích bung ra khi cất/hạ cánh hoặc đổi tab
             ringInner = MakeFlatRing("RingInner", pedestalRoot, 0.23f, 8.6f, matRingIn);
@@ -294,7 +312,7 @@ namespace BayBay
             if (shockRing) shockRing.gameObject.SetActive(true);
             ringSpinMul = Mathf.Max(ringSpinMul, 3.6f);
             if (!burstPs) return;
-            Vector3 center = StageOrigin + new Vector3(0, -1.1f, 0);
+            Vector3 center = pedestalRoot.TransformPoint(Vector3.up * .55f);
             for (int i = 0; i < sparkCount; i++)
             {
                 float ang = (i / (float)sparkCount) * Mathf.PI * 2f + Random.Range(-0.18f, 0.18f);
@@ -321,6 +339,14 @@ namespace BayBay
         Vector3 parkedCamera;
         Quaternion parkedRotation;
         float parkedFov;
+
+        internal void PrepareGate()
+        {
+            if(gate) return;
+            CreateGate();
+            gate.gameObject.SetActive(false);
+            crest.enabled=false;
+        }
 
         void CreateGate()
         {
@@ -468,8 +494,26 @@ namespace BayBay
             }
         }
 
-        public void SetActive(bool on)
+        // The two menus are mutually exclusive. Reuse the same camera,
+        // materials, aircraft cache, particles and flight animation.
+        public void SetActive(bool on, bool workshop = false)
         {
+            if (inWorkshop != workshop)
+            {
+                if (revealing) EndReveal();
+                inWorkshop = workshop;
+                // The workshop background already has a physical turntable.
+                lowerPlate.enabled = upperPlate.enabled = !workshop;
+                pedestalRoot.localPosition = Vector3.up * (workshop ? WorkshopDeckY : FactoryDeckY);
+                pedestalRoot.localScale = Vector3.one * (workshop ? .8f : 1f);
+                stageCam.fieldOfView = workshop ? WorkshopFov : FactoryFov;
+                stageCam.transform.LookAt(StageOrigin + Vector3.up * (workshop ? 3.55f : 2.5f));
+                shockTimer = -1;
+                shockRing.gameObject.SetActive(false);
+                burstPs.Clear();
+                exhaustSparkPs.Clear();
+                ResetPose();
+            }
             active = on;
             if (stageRoot) stageRoot.gameObject.SetActive(on);
             if (stageCam) stageCam.enabled = on;
@@ -491,12 +535,25 @@ namespace BayBay
             if (currentAsset == data.name && currentModel) return;
             currentAsset = data.name;
 
-            if (currentModel) { currentModel.SetActive(false); Destroy(currentModel); }
+            if (currentModel) currentModel.SetActive(false);
             trails.Clear();
             flames.Clear();
             flameCores.Clear();
             exhaustSockets.Clear();
 
+            if(displayModels.TryGetValue(currentAsset,out var cached))
+            {
+                currentModel=cached.root;
+                modelScaleFactor=cached.scale;
+                trails.AddRange(cached.trails);
+                flames.AddRange(cached.flames);
+                flameCores.AddRange(cached.cores);
+                exhaustSockets.AddRange(cached.sockets);
+                currentModel.SetActive(true);
+                ApplyTrailColors();
+                ResetPose();
+                return;
+            }
             var pc = data.prefab.GetComponent<PlaneController>();
             var src = pc && pc.visual ? pc.visual.gameObject : data.prefab;
             // Giữ nguyên màu gốc của máy bay (KHÔNG gọi Fx.Tint Team.Blue!)
@@ -557,6 +614,8 @@ namespace BayBay
                 }
             }
 
+            displayModels[currentAsset]=new DisplayModel{root=currentModel,scale=modelScaleFactor,
+                trails=trails.ToArray(),flames=flames.ToArray(),cores=flameCores.ToArray(),sockets=exhaustSockets.ToArray()};
             ApplyTrailColors();
             ResetPose();
         }
@@ -688,6 +747,12 @@ namespace BayBay
 
         public void ResetPose()
         {
+            if(inWorkshop)
+            {
+                heldAt = Time.unscaledTime - 1.6f;
+                stageCam.fieldOfView = WorkshopFov;
+                exhaustSparkPs.Clear();
+            }
             looping = false;
             loopTime = 0f;
             ringSpinMul = 1f;
@@ -707,6 +772,14 @@ namespace BayBay
         {
             if (!active) return;
             float dt = Time.unscaledDeltaTime;
+            if (inWorkshop)
+            {
+                // Follow the flight in a wider frame, including a steep manual orbit.
+                float rest = WorkshopFov + Mathf.SmoothStep(0, 12, Mathf.Abs(pitch - IdlePitch) / 46);
+                float fov = looping ? 52f : rest;
+                stageCam.fieldOfView = Mathf.Lerp(stageCam.fieldOfView, fov,
+                    1f - Mathf.Exp(-(looping ? 13f : 6f) * dt));
+            }
             float t = Time.unscaledTime;
 
             // Sóng xung kích bung nở trên bệ phóng
@@ -800,7 +873,7 @@ namespace BayBay
                     // Phụt hơi thủy lực/khói đáp vòng quanh bệ phóng
                     if (burstPs)
                     {
-                        Vector3 landPos = StageOrigin + new Vector3(0, -0.9f, 0);
+                        Vector3 landPos = pedestalRoot.TransformPoint(Vector3.up * .75f);
                         for (int i = 0; i < 20; i++)
                         {
                             float ang = (i / 20f) * Mathf.PI * 2f;

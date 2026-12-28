@@ -8,6 +8,12 @@ namespace BayBay
     {
         public float reverseUntil;
         float lateral, slipReady, sideShift, tangledUntil, corridorUntil, wellUntil;
+        public void Evade(int dir)
+        {
+            if(dir==1 || dir==-1)lateral=dir*7;
+            if(dir==2)speed*=.83f;
+            Dodge(.48f);
+        }
         public void ShiftLane()
         {
             bool back=Now<reverseUntil;
@@ -20,7 +26,7 @@ namespace BayBay
         {
             if (Shielded || Now<safeUntil || Now<skillSafeUntil) return false;
             if (blades) tangledUntil=Now+1.5f;
-            else lateral=Mathf.Sign(lat-from)*10;
+            else lateral=Mathf.Sign(lat-from)*(plane.data.name=="Anvil"?7:10);
             skillSafeUntil=Now+SkillRest;
             return true;
         }

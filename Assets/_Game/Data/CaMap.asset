@@ -18,10 +18,10 @@ MonoBehaviour:
     kh\xF4ng bu\xF4ng."
   prefab: {fileID: 5151619750490714935, guid: 1a40826e32ee20a4d9a728f6e55863ce, type: 3}
   icon: {fileID: 21300000, guid: 667af2f57c30adb4489ceedcca25d9ae, type: 3}
-  maxHp: 1120
+  maxHp: 1400
   speed: 43
-  turn: 86
-  damage: 36
+  turn: 88
+  damage: 36.75
   fireInterval: 0.15
   bulletSpeed: 240
   range: 220
@@ -29,14 +29,28 @@ MonoBehaviour:
   wingFold: 20
   wingTilt: 0
   skill1:
-    id: 1
-    title: "T\xEAn l\u1EEDa"
-    description: "Ph\xF3ng 3 t\xEAn l\u1EEDa b\xE1m theo m\u1EE5c ti\xEAu \u0111ang
-      kh\xF3a."
-    cooldown: 8
+    id: 28
+    title: "Gi\u00e1p h\u1ea5p th\u1ee5"
+    description: "T\u00edch khi\u00ean t\u1eeb s\u00e1t th\u01b0\u01a1ng trong 4s"
+    cooldown: 12
   skill2:
-    id: 2
-    title: "Khi\xEAn"
-    description: "Gi\u1EA3m 75% s\xE1t th\u01B0\u01A1ng nh\u1EADn v\xE0o trong 3,5
-      gi\xE2y."
-    cooldown: 13
+    id: 29
+    title: "H\u00e0m c\u00e1 m\u1eadp"
+    description: "Lao t\u1edbi h\u00fac v\u0103ng k\u1ebb \u0111\u1ecbch"
+    cooldown: 10
+  maneuver:
+    id: 23
+    title: "Gi\u00e1p h\u01b0\u1edbng"
+    description: "Ch\u1eb7n theo h\u01b0\u1edbng"
+    cooldown: 8
+  ultimate:
+    id: 43
+    title: "Cu\u1ed3ng n\u1ed9"
+    description: "T\u00ean l\u1eeda truy k\u00edch v\u00e0 h\u00fat m\u00e1u"
+    cooldown: 30
+  passive: "\u0110\u00e1nh h\u01a1i m\u00e1u"
+  trait: "T\u0103ng t\u1ed1c khi \u0111u\u1ed5i \u0111\u1ecbch d\u01b0\u1edbi 40% m\u00e1u"
+  roleId: 2
+  airRole: 1
+  grade: 0
+  salvos: 1

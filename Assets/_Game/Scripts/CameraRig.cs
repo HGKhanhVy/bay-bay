@@ -55,7 +55,7 @@ namespace BayBay
                 // Keep long tails and tilted wings in frame when braking.
                 float clearance = p.CameraClearance * (p.brake ? 1 : .52f);
                 dist = Mathf.Lerp(dist, distance + clearance + (finish ? 4 : p.Boosting ? 2.5f : p.brake ? -3 : 0), k);
-                cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, finish ? 52 : p.Boosting ? boostFov : fov, k);
+                cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, finish ? 52 : p.Scoped ? 29 : p.Boosting ? boostFov : fov, k);
             }
             else rot = Quaternion.Euler(12, rot.eulerAngles.y + 14 * dt, 0); // bị hạ: lượn quanh chỗ rơi
             wasAlive = p.Alive;

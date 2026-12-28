@@ -18,25 +18,39 @@ MonoBehaviour:
     h\xECnh v\xE0 truy \u0111u\u1ED5i m\u1EE5c ti\xEAu b\u1ECB ch\u1EADm."
   prefab: {fileID: 3514847091273167501, guid: 36667266f0bd8414d967450b02d91427, type: 3}
   icon: {fileID: 21300000, guid: 589b0a86de72545408bf73f360e742f4, type: 3}
-  maxHp: 810
-  speed: 51
-  turn: 107
-  damage: 32
+  maxHp: 1050
+  speed: 58
+  turn: 118
+  damage: 40.95
   fireInterval: 0.26
   bulletSpeed: 275
-  range: 220
+  range: 245
   alternateMuzzles: 0
   wingFold: 0
   wingTilt: 0
   skill1:
-    id: 10
-    title: "\u1EA8n pha"
-    description: "G\u1EE1 ch\u1EADm, l\u01B0\u1EDBt r\u1ED3i \u1EA9n 3 gi\xE2y. B\u1EAFn
-      s\u1EBD l\u1ED9 di\u1EC7n."
-    cooldown: 9
+    id: 30
+    title: "Xung h\u01b0 kh\u00f4ng"
+    description: "3 xung xuy\u00ean m\u1ed9t ph\u1ea7n gi\u00e1p"
+    cooldown: 6
   skill2:
-    id: 11
-    title: "Ph\xE1 s\xF3ng"
-    description: "Qu\xE9t n\xF3n 110 m, ph\xE1 \u1EA9n, g\xE2y 150 s\xE1t th\u01B0\u01A1ng
-      v\xE0 l\xE0m ch\u1EADm 2 gi\xE2y."
-    cooldown: 10
+    id: 10
+    title: "\u1ea8n pha"
+    description: "Gi\u1ea3i ch\u1eadm, t\u0103ng t\u1ed1c v\u00e0 \u1ea9n 3,3s"
+    cooldown: 12
+  maneuver:
+    id: 22
+    title: "L\u1ed9n n\u00e9"
+    description: "N\u00e9 theo h\u01b0\u1edbng"
+    cooldown: 5
+  ultimate:
+    id: 44
+    title: "H\u01b0 kh\u00f4ng"
+    description: "Nhi\u1ec5u radar, t\u00e1i d\u00f9ng \u0111\u1ec3 lao t\u1edbi d\u1ea5u"
+    cooldown: 30
+  passive: "S\u00e1t th\u1ee7 kh\u00f4ng gian"
+  trait: "\u0110\u1ea1n ph\u1ee5c k\u00edch +45%, \u0111\u00e1nh d\u1ea5u 6s"
+  roleId: 3
+  airRole: 0
+  grade: 2
+  salvos: 2

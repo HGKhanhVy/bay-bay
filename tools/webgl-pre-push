@@ -1,0 +1,59 @@
+#!/bin/bash
+# Installed in .git/hooks/pre-push on the Windows build workstation.
+set -euo pipefail
+[[ "$1" == origin ]] || exit 0
+case "$2" in
+  https://github.com/HGKhanhVy/bay-bay|https://github.com/HGKhanhVy/bay-bay.git|git@github.com:HGKhanhVy/bay-bay.git) ;;
+  *) exit 0 ;;
+esac
+while read -r localref sha remote old; do
+  [[ "$remote" == refs/heads/main && ! "$sha" =~ ^0+$ ]] || continue
+  [[ "$(git config --bool --get baybay.cloudBuild || echo false)" != true ]] || exit 0
+  fingerprint=$(git ls-tree "$sha" -- Assets Packages ProjectSettings | git hash-object --stdin)
+  stage=refs/heads/webgl-staging
+  parent=$(git ls-remote origin "$stage" | cut -f1)
+  args=()
+  if [[ -n "$parent" ]]; then
+    git fetch -q --no-tags origin "$stage"
+    if [[ "$(git show "$parent:source.txt" 2>/dev/null || :)" == "$fingerprint" ]]; then
+      echo "Unity inputs unchanged, reusing WebGL build." >&2
+      exit 0
+    fi
+    args=(-p "$parent")
+  fi
+  clean_sources() {
+    git diff --quiet "$sha" -- Assets Packages ProjectSettings &&
+      [[ -z "$(git ls-files --others --exclude-standard -- Assets Packages ProjectSettings)" ]]
+  }
+  clean_sources || { echo 'Commit or stash pending Unity changes before publishing main.' >&2; exit 1; }
+  if [[ "$(cat Builds/Web/source.txt 2>/dev/null || :)" != "$fingerprint" ]]; then
+    echo "Building WebGL with the project Unity editor. See Logs/WebGL-push.log." >&2
+    version=$(awk '/^m_EditorVersion:/{print $2}' ProjectSettings/ProjectVersion.txt | tr -d '\r')
+    [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+[a-z][0-9]+$ ]] || exit 1
+    unity="/c/Program Files/Unity/Hub/Editor/$version/Editor/Unity.exe"
+    [[ -x "$unity" ]] || { echo "Unity $version is required on this PC." >&2; exit 1; }
+    mkdir -p Logs
+    unset BAYBAY_LOCAL
+    "$unity" -batchmode -nographics -quit -buildTarget WebGL -projectPath "$(pwd -W)" \
+      -executeMethod BayBay.EditorTools.ProjectBuilder.BuildWeb -logFile "$(pwd -W)/Logs/WebGL-push.log" </dev/null
+    grep -q 'BAYBAY build Succeeded errors=0' Logs/WebGL-push.log
+    clean_sources || { echo 'Unity changed the source tree. Review it before pushing.' >&2; exit 1; }
+    printf '%s\n' "$fingerprint" > Builds/Web/source.txt
+  fi
+  test -s Builds/Web/index.html && test -d Builds/Web/Build || exit 1
+  # A separate index keeps generated files out of main and the working index.
+  gitdir=$(git rev-parse --absolute-git-dir)
+  commit=$(
+    cd Builds/Web
+    export GIT_DIR="$gitdir"
+    export GIT_WORK_TREE="$PWD"
+    export GIT_INDEX_FILE="$GIT_DIR/webgl-index.$$"
+    trap 'rm -f "$GIT_INDEX_FILE" "$GIT_INDEX_FILE.lock"' EXIT
+    git read-tree --empty
+    git -c core.autocrlf=false add -f -- index.html Build source.txt
+    if [[ -d StreamingAssets ]]; then git -c core.autocrlf=false add -f -- StreamingAssets; fi
+    git commit-tree "$(git write-tree)" "${args[@]}" -m "WebGL inputs $fingerprint"
+  )
+  git push origin "$commit:$stage" </dev/null
+  exit 0
+done

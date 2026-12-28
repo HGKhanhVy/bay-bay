@@ -44,7 +44,7 @@ namespace BayBay
             Key.Q => 16, Key.E => 32, Key.F => 64, Key.R => 128,
             Key.K => 256, Key.C => 512, Key.Space => 1024, Key.Tab => 2048,
             Key.UpArrow => 4096, Key.LeftArrow => 8192, Key.DownArrow => 16384,
-            Key.RightArrow => 32768, Key.LeftShift => 65536, Key.RightShift => 131072,
+            Key.RightArrow => 32768, Key.LeftShift => 65536, Key.RightShift => 131072, Key.V=>262144, Key.LeftAlt=>524288, Key.RightAlt=>1048576,
             _ => 0
         };
 #endif

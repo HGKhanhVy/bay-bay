@@ -20,10 +20,10 @@ namespace BayBay
         // --- Điều khiển ---
         public float steer;            // [-1, 1]
         public bool gas, gasDown, brake, drift, use, swap, reset;
-        public readonly bool[] skill = new bool[2];
+        public readonly bool[] skill = new bool[4];
         /// Lúc kỹ năng dùng lại được, tính bằng Time.time.
-        public readonly float[] readyAt = new float[2];
-        public float CooldownLeft(int i) => Mathf.Max(0, (i==0 && Now<reverseUntil ? slipReady : readyAt[i]) - Now);
+        public readonly float[] readyAt = new float[4];
+        public float CooldownLeft(int i) => Mathf.Max(0, (i==1 && Now<reverseUntil ? slipReady : readyAt[i]) - Now);
 
         // --- Đường bay ---
         public float total, lat;       // quãng đường tính từ vạch xuất phát (âm là còn ở vạch chờ), độ lệch phải
@@ -34,6 +34,7 @@ namespace BayBay
         int driftDir; float driftTime;
 
         // --- Tăng tốc và đạo cụ ---
+        public float phaseEnd;
         public float gauge; public int nitros;
         public readonly RaceItem[] items = new RaceItem[2];
         float nitroUntil, miniUntil, miniWindow, padUntil, startUntil, shieldUntil, spinUntil, ufoUntil, magnetUntil, dragUntil, inkUntil, safeUntil, cloakUntil, skillSafeUntil, scrapeAt, wrongFor;
@@ -66,14 +67,14 @@ namespace BayBay
         {
             plane = p; this.slot = slot; var d = p.data;
             // Kéo chỉ số không chiến về khoảng hẹp để máy bay nào cũng đua được. Chiếc nặng thì nạp N2O nhanh hơn.
-            top = Mathf.Lerp(77, 81, Mathf.InverseLerp(38, 50, d.speed)); turn = Mathf.Lerp(47, 55, Mathf.InverseLerp(74, 118, d.turn));
-            charge = Mathf.Lerp(1.25f, 1, (Mathf.InverseLerp(38, 50, d.speed) + Mathf.InverseLerp(74, 118, d.turn)) / 2);
+            top = Mathf.Lerp(77, 80.8f, Mathf.InverseLerp(36, 58, d.speed)); turn = Mathf.Lerp(47, 55, Mathf.InverseLerp(70, 125, d.turn));
+            charge = Mathf.Lerp(1.25f, 1, (Mathf.InverseLerp(36, 58, d.speed) + Mathf.InverseLerp(70, 125, d.turn)) / 2);
         }
 
         /// Ba chỉ số khi đua, đưa về 0..1 để hiện ở màn chọn.
         public static (float top, float turn, float charge) StatsOf(PlaneData d)
         {
-            float a = Mathf.InverseLerp(38, 50, d.speed), b = Mathf.InverseLerp(74, 118, d.turn); return (a, b, 1 - (a + b) / 2);
+            float a = Mathf.InverseLerp(36, 58, d.speed), b = Mathf.InverseLerp(70, 125, d.turn); return (a, b, 1 - (a + b) / 2);
         }
 
         public void PlaceOnGrid(int cell)
@@ -91,7 +92,7 @@ namespace BayBay
             else { spinAngle = Mathf.MoveTowards(Mathf.Repeat(spinAngle, 360), spinAngle % 360 > 180 ? 360 : 0, 700 * dt); if (spinAngle >= 360) spinAngle = 0; hop = Mathf.Lerp(hop, 0, 1 - Mathf.Exp(-5 * dt)); }
             camYaw = Mathf.LerpAngle(move, heading, .35f);
             Sync();
-            gasDown = use = swap = reset = skill[0] = skill[1] = false;
+            gasDown = use = swap = reset = skill[0] = skill[1] = skill[2] = skill[3] = false;
         }
 
         void Fly(float dt)
@@ -131,7 +132,7 @@ namespace BayBay
             speed = Mathf.MoveTowards(speed, want, accel * dt);
 
             if (control && use) RaceManager.I.Use(this);
-            for (int i = 0; i < 2; i++) if (control && skill[i]) RaceManager.I.UseSkill(this, i);
+            for (int i = 0; i < 4; i++) if (control && skill[i]) RaceManager.I.UseSkill(this, i);
             if (swap && items[1] != RaceItem.None) (items[0], items[1]) = (items[1], items[0]);
             if (reset) { heading = move = Track.Yaw(total); lat = 0; speed = Mathf.Min(speed, 20); EndDrift(); miniWindow = 0; }
 
@@ -192,6 +193,7 @@ namespace BayBay
             if (into <= 0) return;
             float hit = Mathf.Sin(into * Mathf.Deg2Rad);
             // Quệt nhẹ thì trượt theo vách, đâm thẳng thì mất nhiều tốc độ.
+            if(Now<phaseEnd){heading=move=along;return;}
             if (Now > scrapeAt) { speed *= 1 - hit * .75f; scrapeAt = Now + .35f; Fx.Spark(Pos + RaceTrack.RightOf(Track.Forward(total)) * (side * 3), new Color(1, .7f, .3f), 8, 8); if (hit > .3f) { Sfx.Play("Crash", Pos, .5f); if (plane.IsPlayer) CameraRig.Shake(hit * .4f); } }
             else if (Random.value < .3f) Fx.Spark(Pos + RaceTrack.RightOf(Track.Forward(total)) * (side * 3), new Color(1, .7f, .3f), 1, 6);
             speed = Mathf.Max(speed - speed * .25f * Time.deltaTime, 0);
@@ -203,6 +205,7 @@ namespace BayBay
         /// Hai máy bay chạm nhau: mỗi máy tự đẩy chiếc của mình ra.
         public void Bump(Racer o, float dt)
         {
+            if(Now<phaseEnd || Now<o.phaseEnd)return;
             float ds = total - o.total, dl = lat - o.lat;
             ds = Mathf.Repeat(ds + Track.Length / 2, Track.Length) - Track.Length / 2;
             if (Mathf.Abs(ds) > 6 || Mathf.Abs(dl) > 6) return;

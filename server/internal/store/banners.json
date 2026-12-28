@@ -1,0 +1,82 @@
+{
+  "banners": [
+    {
+      "bannerId": "std_s1",
+      "title": "Phi Cơ Thường",
+      "type": "standard",
+      "pityMax": 80,
+      "costTicketItem": "ticket_std",
+      "costCurrency": "gold",
+      "singleCost": 300,
+      "tenCost": 2700,
+      "rateTop": 0.01,
+      "rateHigh": 0.04,
+      "upChance": 0.6,
+      "selectableTargets": [
+        "XichUng",
+        "SaoBang",
+        "ThietGiap",
+        "CaMap",
+        "CuDem",
+        "UngNhan",
+        "BoNgua",
+        "Anvil",
+        "OngTho",
+        "Kite"
+      ],
+      "defaultTargetId": "XichUng",
+      "topPool": [
+        "XichUng",
+        "SaoBang",
+        "ThietGiap"
+      ],
+      "highPool": [
+        "CaMap",
+        "CuDem",
+        "UngNhan",
+        "BoNgua",
+        "Anvil",
+        "OngTho",
+        "Kite"
+      ],
+      "active": true,
+      "durationDays": 3650,
+      "rewardVersion": 1
+    },
+    {
+      "bannerId": "lim_s1",
+      "title": "Phi Cơ Siêu Hạn",
+      "type": "limited",
+      "pityMax": 90,
+      "costTicketItem": "ticket_lim",
+      "costCurrency": "gem",
+      "singleCost": 160,
+      "tenCost": 1600,
+      "rateTop": 0.007,
+      "rateHigh": 0.043,
+      "upChance": 0.5,
+      "selectableTargets": [
+        "Inferno",
+        "PhantomX",
+        "Seraph"
+      ],
+      "defaultTargetId": "Inferno",
+      "topPool": [
+        "Inferno",
+        "PhantomX",
+        "Seraph"
+      ],
+      "highPool": [
+        "Mirage",
+        "SaoBang",
+        "CaMap",
+        "CuDem",
+        "UngNhan",
+        "BoNgua"
+      ],
+      "active": true,
+      "durationDays": 14,
+      "rewardVersion": 1
+    }
+  ]
+}

@@ -96,11 +96,20 @@ namespace BayBay
             float d = target ? Vector3.Distance(target.Pos, me.Pos) : 999;
             bool los = target && ArenaGrid.Clear(me.Pos, target.Pos);
             bool hitBase = Vector3.Distance(me.Pos, Foe.Pos) < 170 && Ahead(Foe.Pos, .97f);
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < 4; i++)
             {
+                if(!me.CanCast(i))continue;
                 if (me.CooldownLeft(i) > 0 || Random.value < .45f) continue;
                 bool use = me.Skill(i).id switch
                 {
+                    SkillId.Roll or SkillId.Guard => d<105 && (me.Hp<me.maxHp*.85f || Time.time<jinkUntil),
+                    SkillId.Absorb or SkillId.Resonate or SkillId.Thermal => d<110,
+                    SkillId.Link or SkillId.Prism or SkillId.Hive or SkillId.Fortress => AllyHurt() || d<95,
+                    SkillId.Slash or SkillId.Ram or SkillId.Reaper => d<60 && los && Ahead(target.Pos,.6f),
+                    SkillId.Overdrive => retreating || d<180,
+                    SkillId.Scope or SkillId.Judgment => los && d<340 && Ahead(target.Pos,.9f),
+                    SkillId.VoidPulse or SkillId.Blades or SkillId.Dive or SkillId.Meteor or SkillId.Frenzy or SkillId.Falcon => los && d<170 && Ahead(target.Pos,.88f) || hitBase,
+                    SkillId.Abyss or SkillId.Night => d<110,
                     SkillId.SideSlip => d < 110 || Time.time < jinkUntil,
                     SkillId.BladeNet => los && d < 130 && Ahead(target.Pos,.93f),
                     SkillId.TwinWave => los && d < 116 && Ahead(target.Pos,.94f),
@@ -125,7 +134,15 @@ namespace BayBay
                     SkillId.Mines => target && d < 90 && !Ahead(target.Pos, -.3f),
                     _ => false
                 };
-                if (use) me.UseSkill(i);
+                if(use)
+                {
+                    if(i==2)
+                    {
+                        var local=Quaternion.Inverse(me.Facing)*(target ? target.Pos-me.Pos : me.Forward);
+                        me.command=me.data.airRole==AirRole.Tank ? Mathf.Abs(local.x)>Mathf.Abs(local.z)?(int)Mathf.Sign(local.x):local.z<0?2:0 : local.x>0?-1:1;
+                    }
+                    me.UseSkill(i);
+                }
             }
         }
 

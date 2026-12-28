@@ -60,6 +60,7 @@ namespace BayBay
                     StartCoroutine(GravityWell(Pos + dir * reach));
                     break;
                 case SkillId.Corridor:
+                    StartCoroutine(Field(id,5));
                     for (int i = 1; i <= 3; ++i) StartCoroutine(Gate(Pos + Forward * (40*i),Forward));
                     break;
                 case SkillId.Echo: Split(false); break;
@@ -109,11 +110,11 @@ namespace BayBay
                         struck[i].Add(d);
                         hits.TryGetValue(d,out int n);
                         hits[d] = ++n;
-                        d.TakeDamage(net ? 65 : 105,this);
+                        if(net && d is PlaneController victim)victim.Strike(95,this,-v,0,true);else d.TakeDamage(net ? 95 : 105,this);
                         Fx.Spark(closest,tint,9,12);
                         if (d is not PlaneController p || p.Shielded || p.Protected) continue;
                         if (net && n==3) p.netUntil = Time.time + 2;
-                        if (!net && n==2) { p.push = dir; p.pushTime = .25f; }
+                        if (!net && n==2) { p.push = dir; p.pushTime = p.data.name=="Anvil"?.175f:.25f; }
                     }
                 }
                 if (Time.time >= nextFx) nextFx = Time.time + .016f;
@@ -135,7 +136,7 @@ namespace BayBay
                     if (!p || p.team==team || !p.Alive || p.Shielded || p.Protected || p.Boosting) continue;
                     Vector3 delta = center - p.Pos;
                     if (delta.magnitude > 32) continue;
-                    p.pull = Vector3.ClampMagnitude(delta*6,58);
+                    p.pull = Vector3.ClampMagnitude(delta*6,p.data.name=="Anvil"?40.6f:58);
                     p.pullUntil = Time.time + .08f;
                     Fx.Beam(p.Pos,center,Color.cyan);
                 }
@@ -143,7 +144,7 @@ namespace BayBay
             }
             Fx.Pulse(center,Color.cyan,32,.42f);
             Fx.Explosion(center,2);
-            Explode(center,32,200,team,this);
+            Explode(center,32,200,team,this,true);
         }
 
         IEnumerator Gate(Vector3 center, Vector3 normal)
@@ -159,7 +160,7 @@ namespace BayBay
                     var d = p.Pos-center;
                     if (Mathf.Abs(Vector3.Dot(d,normal))>3 || d.sqrMagnitude>169) { inside.Remove(p); continue; }
                     if (!inside.Add(p)) continue;
-                    p.lightUntil=Time.time+2.5f;
+                    p.lightUntil=Time.time+2.5f;p.BarrierFor(p.maxHp*.09f*(p==this?1:supportPower),2.5f);
                     p.slowUntil=0;
                     Fx.Halo(p.transform,Rose,5,.6f);
                 }

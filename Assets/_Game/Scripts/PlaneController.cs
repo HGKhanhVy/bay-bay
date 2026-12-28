@@ -12,7 +12,7 @@ namespace BayBay
     {
         public static readonly List<PlaneController> Planes = new();
         public const float SpeedScale = .62f;
-        const float BoostFactor = 1.5f, BrakeFactor = .42f, DashSpeed = 125, MaxPitch = 55, AimCone = 38;
+        const float BoostFactor = 1.5f, BrakeFactor = .42f, MaxPitch = 55, AimCone = 38;
         public float CruiseSpeed => data.speed * SpeedScale;
 
         public PlaneData data;
@@ -46,12 +46,12 @@ namespace BayBay
         public bool Shielded => Time.time < shieldUntil;
         public bool Slowed => Time.time >= lightUntil && Time.time < slowUntil;
         public bool Cloaked => Time.time < cloakUntil;
-        public bool Protected => Time.time < protectUntil;
+        public bool Protected => Time.time < protectUntil || Evading;
         public bool InCloud { get; private set; }
         public Vector3 WallNormal { get; private set; }
         public float WallTouchedAt { get; private set; } = -9;
 
-        readonly float[] readyAt = new float[2];
+        readonly float[] readyAt = new float[4];
         readonly List<Transform> rotors = new(), barrels = new(), muzzles = new(), flames = new();
         readonly List<float> flameSize = new();
         Rigidbody rb;
@@ -91,8 +91,29 @@ namespace BayBay
         protected override void OnEnable() { base.OnEnable(); Planes.Add(this); }
         protected override void OnDisable() { base.OnDisable(); Planes.Remove(this); }
 
+        PlaneData runtimeData;
+        float supportPower=1;
+        void OnDestroy(){if(runtimeData) Destroy(runtimeData);}
+
         public void Setup(Team t, Vector3 spawn, string displayName, bool player)
         {
+            if(player && !NetGame.Online && AuthClient.LoggedIn)
+            {
+                var record=System.Array.Find(AuthClient.OwnedAircrafts,a=>a.aircraftId==data.name);
+                if(record?.upgrades!=null)
+                {
+                    var source=data;
+                    data=runtimeData=Instantiate(source);
+                    data.name=source.name;
+                    var stats=new WorkshopStats(record);
+                    data.maxHp*=stats.hp;
+                    data.turn*=stats.turn;
+                    data.speed*=stats.speed;
+                    data.damage*=stats.damage;
+                    if(data.roleId==4) supportPower=stats.support;
+                    maxHp=data.maxHp;
+                }
+            }
             team = t; ConfigureFlight(); DisplayName = displayName; IsPlayer = player; spawnPoint = spawn; name = displayName;
             Fx.Tint(visual, t, true);
             var points = visual.GetComponentsInChildren<Transform>();
@@ -112,7 +133,7 @@ namespace BayBay
 
         void Spawn()
         {
-            ResetFlightSkills();
+            ResetFlightSkills(); ResetCombat();
             Hp = maxHp; Energy = 1; exhausted = false;
             phase=burning=guard=closePass=false;
             transform.position = spawnPoint; rb.position = spawnPoint;
@@ -136,6 +157,7 @@ namespace BayBay
                 return;
             }
             float dt = Time.deltaTime;
+            if (MatchManager.Playing) CombatFrame(dt);
             if (Remote) Follow(dt); else if (MatchManager.Playing) Steer(dt);
             Animate(dt);
 
@@ -145,7 +167,8 @@ namespace BayBay
             SetShown(!pt || VisibleTo(pt.team));
             FlightFeedback();
 
-            if (fire && MatchManager.Playing && Time.time >= nextFire) Shoot();
+            if (Jammed) {lockTarget=null;assist=false;}
+            if (fire && Time.time>=rollEnd && MatchManager.Playing && Time.time >= nextFire) Shoot();
             if (Slowed && Random.value < dt * 20) Fx.Spark(Pos, new Color(.6f, .5f, 1), 1, 3);
         }
 
@@ -153,7 +176,7 @@ namespace BayBay
         {
             steer = Vector2.ClampMagnitude(steer, 1.2f);
             // Bay chậm thì quay đầu gắt hơn.
-            float agility = (Time.time < netUntil ? .65f : 1) * data.turn * (Boosting ? .72f : brake ? 1.3f : 1) * (Slowed ? .7f : 1);
+            float agility = (Time.time < netUntil ? .65f : 1) * data.turn * (Boosting ? .72f : brake ? 1.3f : 1) * (Slowed ? (data.name=="Anvil"?.79f:.7f) : 1);
             yawRate = Mathf.Lerp(yawRate, steer.x * agility, 1 - Mathf.Exp(-7 * dt));
             pitchRate = Mathf.Lerp(pitchRate, steer.y * agility * .8f, 1 - Mathf.Exp(-7 * dt));
             heading = Mathf.Repeat(heading + yawRate * dt, 360);
@@ -164,11 +187,11 @@ namespace BayBay
             if (pitch > maxP) pitch = Mathf.MoveTowards(pitch, maxP, 190 * dt);
             if (pitch < minP) pitch = Mathf.MoveTowards(pitch, minP, 190 * dt);
 
-            Boosting = boost && !brake && !exhausted && Energy > 0;
+            Boosting = !Slowed && boost && !brake && !exhausted && Energy > 0;
             Energy = Mathf.Clamp01(Energy + (Boosting ? -dt / 3.2f : dt / 5));
             if (Energy <= 0) exhausted = true; else if (Energy > .25f) exhausted = false;
-            float cruise = CruiseSpeed;
-            float want = (Time.time < lightUntil ? 1.3f : 1) * cruise * (Boosting ? BoostFactor : brake ? BrakeFactor : 1) * (Slowed ? .5f : 1) * (Cloaked ? 1.2f : 1);
+            float cruise = CruiseSpeed*SpeedBonus;
+            float want = (Time.time < lightUntil ? 1.3f : 1) * cruise * (Boosting ? BoostFactor : brake ? BrakeFactor : 1) * (Slowed ? (data.name=="Anvil"?.65f:.5f) : 1) * (Cloaked ? 1.2f : 1);
             speed = Mathf.MoveTowards(speed, want, cruise * (speed < want ? 2.2f : 1.8f) * dt);
         }
 
@@ -179,7 +202,7 @@ namespace BayBay
             nose = Mathf.Lerp(nose, -Mathf.Clamp(pitchRate / data.turn, -1, 1) * 18, k);
             fold = Mathf.Lerp(fold, Boosting || Time.time < dashUntil ? 1 : brake ? -.25f : 0, k);
             dashSpin = Mathf.MoveTowards(dashSpin, 0, 760 * dt);
-            visual.localRotation = Facing * Quaternion.Euler(nose, 0, roll + dashSpin);
+            visual.localRotation = Facing * Quaternion.Euler(nose, 0, roll + (flipAxis?0:dashSpin)) * Quaternion.Euler(flipAxis?dashSpin:0,0,0);
             visual.localPosition = Vector3.up * (Mathf.Sin(Time.time * 2.2f + GetInstanceID() % 7) * .15f);
             if (wingR) wingR.localRotation = Quaternion.Euler(data.wingTilt * fold, data.wingFold * fold, 0);
             if (wingL) wingL.localRotation = Quaternion.Euler(data.wingTilt * fold, -data.wingFold * fold, 0);
@@ -207,7 +230,7 @@ namespace BayBay
             if (racer != null) return;
             if (!Alive || !MatchManager.Playing) { rb.linearVelocity = Vector3.zero; return; }
             if (Remote) { FollowBody(); return; }
-            var v = Time.time < dashUntil ? dashDir * DashSpeed : Forward * speed + Quaternion.Euler(0, heading, 0) * Vector3.right * (strafe * CruiseSpeed * .55f);
+            var v = Time.time < dashUntil ? dashDir * rushSpeed : Forward * speed + Quaternion.Euler(0, heading, 0) * Vector3.right * (strafe * CruiseSpeed * .55f);
             ApplyImpulse(ref v);
             PushOffWalls(ref v);
             float y = rb.position.y;
@@ -273,30 +296,34 @@ namespace BayBay
 
         void Shoot()
         {
-            nextFire = Time.time + data.fireInterval;
+            nextFire = Time.time + data.fireInterval/FireRate;
+            float power=PrimaryDamage();
+            bool tag=data.name=="PhantomX" && (Cloaked || Time.time<ambushEnd);
+            concealed=false; ambushEnd=0;
             Reveal();
             int n = data.alternateMuzzles ? 1 : muzzles.Count;
             for (int i = 0; i < n; i++)
             {
                 var origin = muzzles[(data.alternateMuzzles ? muzzleIndex++ : i) % muzzles.Count].position;
-                Projectile.Fire(this, team, origin, AimDir(origin), data.damage, data.bulletSpeed + speed, data.range);
+                Projectile.Fire(this, team, origin, AimDir(origin), power, data.bulletSpeed + speed, data.range,tag);
                 if (shown) { Fx.Flash(origin, exhaust, 1.1f); Fx.Streak(origin,Forward*12,exhaust,.28f,.065f); }
             }
-            Sfx.Play(Signature?.Gun ?? (data.damage > 100 ? "Cannon" : data.skill1.id is SkillId.PhaseShift or SkillId.RepairLink ? "Plasma" : Sfx.Shoot), Pos, IsPlayer ? .3f : .2f);
+            Sfx.Play(Signature?.Gun ?? (data.damage > 100 ? "Cannon" : data.skill1.id is SkillId.VoidPulse or SkillId.RepairLink ? "Plasma" : Sfx.Shoot), Pos, IsPlayer ? .3f : .2f);
         }
 
         void Reveal() { revealUntil = Time.time + 1; cloakUntil = 0; protectUntil = 0; }
 
         // ---------------- Kỹ năng ----------------
-        public SkillData Skill(int i) => i == 0 ? data.skill1 : data.skill2;
-        public float CooldownLeft(int i) => Mathf.Max(0, (i == 0 && Time.time < returnUntil ? nextSlip : readyAt[i]) - Time.time);
-        PlaneController MissileTarget => lockTarget as PlaneController;
+        public SkillData Skill(int i) => data.Slot(i);
+        public float CooldownLeft(int i) => Mathf.Max(0, (i == 1 && Time.time < returnUntil ? nextSlip : i==3 && Recast ? 0 : readyAt[i]) - Time.time);
+        PlaneController MissileTarget => Jammed ? null : lockTarget as PlaneController;
 
         public bool UseSkill(int i, bool force = false)
         {
-            if (!Alive || !MatchManager.Playing || !force && CooldownLeft(i) > 0) return false;
+            if (!Alive || !MatchManager.Playing || (uint)i>=4 || !force && (!CanCast(i) || CooldownLeft(i) > 0)) return false;
             var s = Skill(i);
-            if (i != 0 || Time.time >= returnUntil) readyAt[i] = Time.time + s.cooldown;
+            if(i==2 && Time.time<rollEnd && !force)return false;
+            Spend(i,s);
             skillAt = Time.time;
             NetGame.I?.OnSkill(this, i);
             var color = GameConfig.TeamColor(team);
@@ -305,7 +332,7 @@ namespace BayBay
             {
                 case SkillId.Dash:
                     dashDir = (Forward + Quaternion.Euler(0, heading, 0) * Vector3.right * (strafe * 1.4f)).normalized;
-                    dashUntil = Time.time + .32f; dashSpin = strafe > 0 ? -360 : 360;
+                    flipAxis=false; rushSpeed=125; dashUntil = Time.time + .32f; dashSpin = strafe > 0 ? -360 : 360;
                     slowUntil = 0; protectUntil = Mathf.Max(protectUntil, Time.time + .35f);
                     Fx.Ring(Pos, color, 9, .35f);
 
@@ -321,7 +348,7 @@ namespace BayBay
                     StartCoroutine(Barrage());
                     break;
                 case SkillId.Shield:
-                    shieldUntil = Time.time + 3.5f;
+                    BarrierFor(maxHp*.25f,5);
                     Fx.Ring(Pos, color, 10, .4f);
 
                     break;
@@ -331,17 +358,17 @@ namespace BayBay
                     break;
                 case SkillId.RailShot:
                     Reveal();
-                    RailShot();
+                    StartCoroutine(Rails(1));
                     break;
                 case SkillId.Cloak:
-                    cloakUntil = Time.time + 5;
+                    cloakUntil = Time.time + 4;
                     revealUntil = 0;
                     Fx.Smoke(Pos, new Color(.75f, .7f, 1, .6f), 14, 2);
 
                     break;
                 case SkillId.HealPulse:
                     foreach (var p in Planes)
-                        if (p.team == team && p.Alive && Vector3.Distance(p.Pos, Pos) < 90) p.Heal(p.maxHp * .28f);
+                        if (p.team == team && p.Alive && Vector3.Distance(p.Pos, Pos) < 90) GiveHealth(p,.22f);
                     Fx.Pulse(Pos, new Color(.35f, 1, .45f), 90, .7f);
 
                     break;
@@ -354,12 +381,12 @@ namespace BayBay
 
                     break;
                 case SkillId.Mines:
-                    for (int m = 0; m < 4; m++) Mine.Drop(this, Pos - Forward * 6, Facing * new Vector3((m - 1.5f) * 9, (m % 2 * 2 - 1) * 5, -16));
+                    for (int m = 0; m < 3; m++) Mine.Drop(this, Pos - Forward * 6, Facing * new Vector3((m - 1) * 9, (m % 2 * 2 - 1) * 5, -16));
 
                     break;
                 case SkillId.PhaseShift:
                     dashDir = (Forward + Quaternion.Euler(0, heading, 0) * Vector3.right * (strafe * 1.4f)).normalized;
-                    dashUntil = Time.time + .32f; dashSpin = strafe > 0 ? -360 : 360;
+                    flipAxis=false; rushSpeed=125; dashUntil = Time.time + .32f; dashSpin = strafe > 0 ? -360 : 360;
                     slowUntil = 0; revealUntil = 0; cloakUntil = Time.time + 3.3f;
                     Fx.Ring(Pos, new Color(.6f, .2f, 1), 9, .35f); Fx.Smoke(Pos, new Color(.55f, .3f, 1, .6f), 14, 2);
 
@@ -372,7 +399,7 @@ namespace BayBay
                     StartCoroutine(RepairLink());
                     break;
                 case SkillId.Sanctuary:
-                    rig?.ExpandWings(2.2f);
+                    rig?.ExpandWings(5); StartCoroutine(Field(SkillId.Sanctuary,5));
                     foreach (var p in Planes)
                         if (p.team == team && p.Alive && Vector3.Distance(p.Pos, Pos) < 75) { p.slowUntil = 0; p.shieldUntil = Mathf.Max(p.shieldUntil, Time.time + 2); }
                     Fx.Pulse(rig?.Origin("Sanctuary_Origin") ?? Pos, new Color(.45f, 1, .9f), 75, .7f);
@@ -386,7 +413,7 @@ namespace BayBay
                     Reveal(); rig?.OpenBays(2.4f); rig?.OpenBelly(2.4f); rig?.ExpandWings(2.6f);
                     StartCoroutine(Apocalypse(Pos, AimDir(Pos)));
                     break;
-                default: CastFlight(s.id); break;
+                default: CastFleet(s.id); break;
             }
             return true;
         }
@@ -428,7 +455,7 @@ namespace BayBay
                 if (weak && weak.Alive)
                 {
                     if (weak != this && weak.Hp<weak.maxHp && IsPlayer && i==0) Sfx.PlayUI("Assist",.42f);
-                    weak.Heal(weak.maxHp * .1f);
+                    GiveHealth(weak,.1f);
                     foreach (var n in new[] { "Drone_Beam_L", "Drone_Beam_R" }) Fx.Beam(rig?.Origin(n) ?? Pos, weak.Pos, cyan, rig?.Point(n), weak.transform);
                     Fx.Ring(weak.Pos, cyan, 8, .35f);
                     Sfx.Play(Sfx.Heal, weak.Pos, .45f);
@@ -464,18 +491,18 @@ namespace BayBay
             {
                 var p = At(i);
                 Fx.Explosion(p, 3.2f); Fx.Pulse(p, new Color(1, .5f, .15f), r, .4f);
-                Explode(p, r, 180, team, this);
+                Explode(p, r, 180, team, this,true); StartCoroutine(BurnZone(p,r));
                 yield return new WaitForSeconds(.28f);
             }
         }
 
-        IEnumerator Barrage()
+        IEnumerator Barrage(int count=6)
         {
-            for (int i = 0; i < 10 && Alive; i++)
+            for (int i = 0; i < count && Alive; i++)
             {
-                var spread = Random.insideUnitCircle * 7;
+                var spread = new Vector2(Mathf.Lerp(-13,13,(float)i/(count-1)),(i%2==0?1:-1)*2);
                 var origin = Pos + Facing * new Vector3(i % 2 == 0 ? 2.2f : -2.2f, .8f, 0);
-                Projectile.FireMissile(this, origin, Quaternion.AngleAxis(spread.x, Vector3.up) * Quaternion.AngleAxis(spread.y, Facing * Vector3.right) * AimDir(origin), 48, 150, 260, 6, .9f, MissileTarget);
+                Projectile.FireMissile(this, origin, Quaternion.AngleAxis(spread.x, Vector3.up) * Quaternion.AngleAxis(spread.y, Facing * Vector3.right) * AimDir(origin), 48, 150, 260, 6, .9f, MissileTarget,count>6);
                 Sfx.Play("Burst", Pos, .4f);
                 yield return new WaitForSeconds(.08f);
             }
@@ -495,20 +522,20 @@ namespace BayBay
             }
         }
 
-        void RailShot()
+        void RailShot(bool ultimate)
         {
             float len = 420; var a = muzzles[0].position; var f = AimDir(a);
             if (Physics.Raycast(Pos, f, out var wall, len, ObstacleMask))
             {
                 len = wall.distance;
                 var d = wall.collider.GetComponentInParent<Damageable>();
-                if (d && d.HostileTo(team)) d.TakeDamage(330, this);
+                if (d && d.HostileTo(team)) if(d is PlaneController victim)victim.Strike(330,this,-f,0,ultimate);else d.TakeDamage(330,this);
             }
             for (int i = All.Count - 1; i >= 0; i--)
             {
                 if (i >= All.Count || All[i] is BaseCore || !All[i].Alive || !All[i].HostileTo(team)) continue;
                 var p = All[i]; var v = p.Pos - Pos; float t = Vector3.Dot(v, f);
-                if (t > 0 && t < len + 2 && (v - f * t).magnitude < p.radius + 2.2f) { p.TakeDamage(330, this); Fx.Spark(p.Pos, Color.white, 14, 9); }
+                if (t > 0 && t < len + 2 && (v - f * t).magnitude < p.radius + 2.2f) { if(p is PlaneController victim)victim.Strike(330,this,-f,0,ultimate);else p.TakeDamage(330,this); Fx.Spark(p.Pos, Color.white, 14, 9); }
             }
             Fx.Beam(a, Pos + f * len, GameConfig.TeamColor(team));
             Fx.Spark(Pos + f * len, GameConfig.TeamColor(team), 12, 7);
@@ -526,15 +553,20 @@ namespace BayBay
 
         public override void TakeDamage(float amount, PlaneController source)
         {
-            if (Protected || NetGame.IsClient) return;
-            if (Shielded) { amount *= .25f; Fx.Halo(transform,Color.cyan,4.5f,.19f); Sfx.Play("Shatter",Pos,.33f); }
+            Strike(amount,source,source?(source.Pos-Pos).normalized:Vector3.zero);
+        }
+
+        internal void Strike(float amount,PlaneController source,Vector3 incoming,float pierce=0,bool ultimate=false)
+        {
+            if (!Alive || Protected || NetGame.IsClient || !MatchManager.Playing) return;
+            amount=Defend(amount,source,incoming,pierce,ultimate);
             base.TakeDamage(amount, source);
             if (IsPlayer) CameraRig.Shake(.15f);
         }
 
         protected override void Die(PlaneController source)
         {
-            Deaths++;
+            Lost(source); Deaths++;
             float respawn = MatchManager.I.config.respawnSeconds + Mathf.Min(7, MatchManager.I.Elapsed / 30);
             RespawnAt = Time.time + respawn;
             Fx.Explosion(Pos, 2.6f, Signature);
@@ -591,11 +623,11 @@ namespace BayBay
 
         public void WriteAim(BinaryWriter w)
         {
-            w.Half(heading); w.Half(pitch); w.Half(strafe); w.Write(aimPoint); w.Write(assist); w.Write(MatchManager.I.IdOf(lockTarget));
+            w.Write((sbyte)command); w.Half(heading); w.Half(pitch); w.Half(strafe); w.Write(aimPoint); w.Write(assist); w.Write(MatchManager.I.IdOf(lockTarget));
         }
         public void ReadAim(BinaryReader r)
         {
-            heading = netHeading = r.Half(); pitch = netPitch = Mathf.Clamp(r.Half(), -89, 89); strafe = Mathf.Clamp(r.Half(), -1, 1);
+            command=Mathf.Clamp((int)r.ReadSByte(),-1,2); heading = netHeading = r.Half(); pitch = netPitch = Mathf.Clamp(r.Half(), -89, 89); strafe = Mathf.Clamp(r.Half(), -1, 1);
             aimPoint = r.Vec3(); assist = r.ReadBoolean(); lockTarget = MatchManager.I.ById(r.ReadByte());
             if (assist && lockTarget) aimPoint = PlayerInput.Lead(this, lockTarget);
         }
@@ -603,19 +635,22 @@ namespace BayBay
         /// Máu và trạng thái, chỉ chủ phòng ghi.
         public void WriteState(BinaryWriter w)
         {
-            w.Write((byte)Deaths); w.Half(Hp > 0 ? Mathf.Max(Hp, .1f) : 0); w.Write((byte)Kills); w.Half(DamageDealt / 10);
+            w.Write((byte)Deaths); w.Half(Hp > 0 ? Mathf.Max(Hp, .1f) : 0); w.Write((byte)Kills); w.Half(DamageDealt / 10); w.Half(Charge);w.Half(Barrier);w.Half(Mathf.Max(0,barrierEnd-Time.time));w.Half(Mathf.Max(0,jamEnd-Time.time));w.Half(heat);w.Write(MatchManager.I.IdOf(marked));w.Half(Mathf.Max(0,markEnd-Time.time));
             foreach (float t in new[] { shieldUntil, slowUntil, cloakUntil, protectUntil, netUntil, lightUntil }) w.Half(Mathf.Max(0, t - Time.time));
         }
 
         public void ReadState(BinaryReader r)
         {
             byte life = r.ReadByte(); float hp = r.Half(); Kills = r.ReadByte(); DamageDealt = r.Half() * 10;
+            float meter=r.Half(), armor=r.Half(), ttl=r.Half(), jam=r.Half(), power=r.Half();var mark=MatchManager.I.ById(r.ReadByte()) as PlaneController;float markedFor=r.Half();
             float shield = r.Half(), slow = r.Half(), cloak = r.Half(), protect = r.Half(), tangled = r.Half(), light = r.Half();
             if (life != (byte)Deaths) return;                       // tin bị hạ đi đường riêng, chờ nó tới
             if (!Alive) { if (hp <= 0) return; Spawn(); }
             else if (hp <= 0) return;
             if (hp > Hp + 20) { if (IsPlayer) HUD.I.Popup(Pos, "+" + Mathf.RoundToInt(hp - Hp), new Color(.4f, 1, .5f)); Fx.Spark(Pos, new Color(.35f, 1, .45f), 10, 4); }
             Hp = hp;
+            if(!IsPlayer || Time.time>=skillAt+.25f){Charge=meter;barrier=armor;barrierEnd=Time.time+ttl;marked=mark;markEnd=Time.time+markedFor;}
+            jamEnd=Time.time+jam;heat=power;
             netUntil = Time.time + tangled; lightUntil = Time.time + light;
             // Kỹ năng vừa bấm có hiệu lực ngay ở máy mình, chưa để chủ phòng ghi đè.
             if (IsPlayer && Time.time < skillAt + .7f) return;

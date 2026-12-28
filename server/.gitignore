@@ -1,0 +1,5 @@
+data/
+*.exe
+*.log
+.env
+.env.local

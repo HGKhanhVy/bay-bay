@@ -18,25 +18,39 @@ MonoBehaviour:
     th\u1EE7 v\xE0o \u0111i\u1EC3m giao c\u1EE7a b\u1ED1n l\u01B0\u1EE1i c\xE1nh."
   prefab: {fileID: 5541303420839237697, guid: 9fa823821007c9d4093efe96a08d6599, type: 3}
   icon: {fileID: 21300000, guid: 5e5d921ecd117794baf70387ecffc495, type: 3}
-  maxHp: 830
-  speed: 49
-  turn: 116
-  damage: 33
+  maxHp: 1000
+  speed: 56
+  turn: 125
+  damage: 38.35
   fireInterval: 0.13
   bulletSpeed: 280
-  range: 215
+  range: 225
   alternateMuzzles: 1
   wingFold: 0
   wingTilt: 0
   skill1:
-    id: 16
-    title: "\u0110\u1EA3o C\xE1nh"
-    description: "Tr\u01B0\u1EE3t 24 m theo A/D. B\u1EA5m Q l\u1EA7n n\u1EEFa trong
-      2 gi\xE2y \u0111\u1EC3 \u0111\u1EA3o chi\u1EC1u."
+    id: 33
+    title: "Phi \u0111ao plasma"
+    description: "4 l\u01b0\u1ee1i dao h\u1ed9i t\u1ee5 t\u1ea1i t\u00e2m"
     cooldown: 6
   skill2:
+    id: 16
+    title: "\u0110\u1ea3o c\u00e1nh"
+    description: "\u0110\u1ed5i l\u00e0n, b\u1ea5m l\u1ea1i trong 2s \u0111\u1ec3 v\u1ec1"
+    cooldown: 10
+  maneuver:
+    id: 22
+    title: "L\u1ed9n n\u00e9"
+    description: "N\u00e9 theo h\u01b0\u1edbng"
+    cooldown: 5
+  ultimate:
     id: 17
-    title: "L\u01B0\u1EDBi S\u0103n"
-    description: "4 l\u01B0\u1EE1i h\u1ED9i t\u1EE5 \u1EDF 90 m, m\u1ED7i l\u01B0\u1EE1i
-      65 s\xE1t th\u01B0\u01A1ng. Tr\xFAng 3 gi\u1EA3m 35% b\u1EBB l\xE1i 2 gi\xE2y."
-    cooldown: 12
+    title: "L\u01b0\u1edbi t\u1eed th\u1ea7n"
+    description: "L\u01b0\u1edbi g\u00e2y s\u00e1t th\u01b0\u01a1ng v\u00e0 kh\u00f3a l\u00e1i"
+    cooldown: 30
+  passive: "D\u00f2ng kh\u00ed"
+  trait: "\u0110\u1ea3o h\u01b0\u1edbng t\u0103ng 18% nh\u1ecbp b\u1eafn"
+  roleId: 1
+  airRole: 0
+  grade: 1
+  salvos: 1

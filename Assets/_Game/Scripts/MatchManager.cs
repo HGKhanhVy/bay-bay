@@ -93,9 +93,9 @@ namespace BayBay
         }
 #endif
 
-        public void ShowPlane(int index)
+        public void ShowPlane(int index, bool previewOnly=false)
         {
-            Selected = index;
+            if(!previewOnly) Selected = index;
             if (showroom) Destroy(showroom);
             showroom = Instantiate(config.planes[index].prefab.GetComponent<PlaneController>().visual.gameObject, CameraRig.ShowroomPos, Quaternion.identity);
             ShowroomRadius = Reach(showroom);
@@ -128,8 +128,27 @@ namespace BayBay
             if (showroom) showroom.SetActive(on);
         }
 
+        public bool CanFly(int i,bool online=false)
+        {
+            if((uint)i>=config.planes.Length)return false;
+            string id=config.planes[i].name;
+            if(AuthClient.LoggedIn)return AuthClient.Owns(id);
+            if(!online && !NetGame.I.Joined)return true;
+            return Starter(id);
+        }
+        public static bool Starter(string id)
+        {
+            return System.Array.Exists(AircraftCatalogSync.ActiveItems,p=>p.id==id && p.poolTags!=null && System.Array.IndexOf(p.poolTags,"starter")>=0);
+        }
+        public void PrepareRoom()
+        {
+            if(CanFly(Selected,true))return;
+            for(int i=0;i<config.planes.Length;i++)if(CanFly(i,true)){ShowPlane(i);return;}
+        }
+
         public void StartMatch(int index)
         {
+            if(!CanFly(index))return;
             if (Mode != GameMode.Battle) { StartRace(index); return; }
             Selected = index;
             if (showroom) Destroy(showroom);
@@ -166,6 +185,8 @@ namespace BayBay
 
         void BuildRoom()
         {
+            var net=NetGame.I;
+            if(!net.Joined || !CanFly(net.Room[net.MySeat].plane,true)){net.Leave("Phi cơ chưa mở khóa.");return;}
             if (Mode != GameMode.Battle) { BuildRaceRoom(); return; }
             if (showroom) Destroy(showroom);
             State = MatchState.Playing;

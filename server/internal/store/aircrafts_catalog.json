@@ -1,0 +1,1007 @@
+{
+  "configVersion": 4,
+  "aircraftRoles": [
+    {
+      "id": 1,
+      "code": "Fighter",
+      "name": "Chiến Binh",
+      "description": "Tốc độ cao, cơ động, dồn sát thương.",
+      "color": "#FF625B",
+      "icon": "Icon_Fighter",
+      "sortOrder": 1,
+      "active": true
+    },
+    {
+      "id": 2,
+      "code": "Tank",
+      "name": "Đỡ đòn",
+      "description": "Giáp dày, lá chắn, bảo vệ đồng đội.",
+      "color": "#47AAFF",
+      "icon": "Icon_Tank",
+      "sortOrder": 2,
+      "active": true
+    },
+    {
+      "id": 3,
+      "code": "Assassin",
+      "name": "Sát thủ",
+      "description": "Tàng hình, ảnh ảo, phục kích và kết liễu mục tiêu.",
+      "color": "#A855F7",
+      "icon": "Icon_Assassin",
+      "sortOrder": 3,
+      "active": true
+    },
+    {
+      "id": 4,
+      "code": "Support",
+      "name": "Hỗ trợ",
+      "description": "Sửa chữa đồng minh, điều khiển drone hỗ trợ.",
+      "color": "#38E2A2",
+      "icon": "Icon_Support",
+      "sortOrder": 4,
+      "active": true
+    },
+    {
+      "id": 5,
+      "code": "Marksman",
+      "name": "Xạ thủ",
+      "description": "Sát thương tầm xa, độ chính xác cao, phòng thủ thấp.",
+      "color": "#FFD353",
+      "icon": "Icon_Marksman",
+      "sortOrder": 5,
+      "active": true
+    },
+    {
+      "id": 6,
+      "code": "Artillery",
+      "name": "Pháo kích",
+      "description": "Bom năng lượng, tên lửa và kiểm soát khu vực.",
+      "color": "#FF903D",
+      "icon": "Icon_Artillery",
+      "sortOrder": 6,
+      "active": true
+    }
+  ],
+  "aircrafts": [
+    {
+      "id": "Anvil",
+      "roleId": 2,
+      "title": "Anvil",
+      "rank": 1,
+      "rarity": "A",
+      "isLimited": false,
+      "poolTags": [
+        "std"
+      ],
+      "role": "HF-13 • Pháo đài cộng hưởng",
+      "airRole": "Tank",
+      "grade": "Premium",
+      "description": "Hút đối thủ về tâm rồi đánh bật bằng hai sóng xung kích.",
+      "passive": "Khối lượng lớn",
+      "trait": "Giảm 30% lực đẩy và làm chậm",
+      "maxHp": 1800.0,
+      "speed": 39.0,
+      "turn": 78.0,
+      "damage": 58.75,
+      "fireInterval": 0.5,
+      "bulletSpeed": 215.0,
+      "range": 250.0,
+      "alternateMuzzles": false,
+      "salvos": 2,
+      "skill1": "Giáp cộng hưởng",
+      "skill2": "Song chấn",
+      "skills": [
+        {
+          "slot": "skill1",
+          "id": 34,
+          "idName": "Resonate",
+          "title": "Giáp cộng hưởng",
+          "description": "Hấp thụ rồi phát sóng xung kích",
+          "cooldown": 12.0
+        },
+        {
+          "slot": "skill2",
+          "id": 18,
+          "idName": "TwinWave",
+          "title": "Song chấn",
+          "description": "Hai đợt sóng đẩy văng mục tiêu",
+          "cooldown": 10.0
+        },
+        {
+          "slot": "maneuver",
+          "id": 23,
+          "idName": "Guard",
+          "title": "Giáp hướng",
+          "description": "Chặn theo hướng",
+          "cooldown": 8.0
+        },
+        {
+          "slot": "ultimate",
+          "id": 19,
+          "idName": "Gravity",
+          "title": "Điểm kỳ dị",
+          "description": "Hút về tâm rồi phát nổ",
+          "cooldown": 30.0
+        }
+      ],
+      "growth": {
+        "hpPerLevel": 0.06,
+        "damagePerLevel": 0.05,
+        "starMultiplier": 0.12
+      }
+    },
+    {
+      "id": "BoNgua",
+      "roleId": 3,
+      "title": "Bọ Ngựa",
+      "rank": 0,
+      "rarity": "A",
+      "isLimited": false,
+      "poolTags": [
+        "std"
+      ],
+      "role": "Sát thủ cận chiến",
+      "airRole": "Strike",
+      "grade": "Standard",
+      "description": "Hai càng dài, quay đầu gắt nhất đội. Áp sát rồi giật điện.",
+      "passive": "Cuồng sát",
+      "trait": "+18% sát thương trong 55m",
+      "maxHp": 900.0,
+      "speed": 49.0,
+      "turn": 120.0,
+      "damage": 44.1,
+      "fireInterval": 0.28,
+      "bulletSpeed": 240.0,
+      "range": 175.0,
+      "alternateMuzzles": false,
+      "salvos": 2,
+      "skill1": "Song đao",
+      "skill2": "Xung EMP",
+      "skills": [
+        {
+          "slot": "skill1",
+          "id": 27,
+          "idName": "Slash",
+          "title": "Song đao",
+          "description": "Chém chữ X trong 65m",
+          "cooldown": 5.0
+        },
+        {
+          "slot": "skill2",
+          "id": 7,
+          "idName": "Emp",
+          "title": "Xung EMP",
+          "description": "Làm chậm và khóa tăng tốc",
+          "cooldown": 11.0
+        },
+        {
+          "slot": "maneuver",
+          "id": 22,
+          "idName": "Roll",
+          "title": "Lộn kép",
+          "description": "Né theo hướng",
+          "cooldown": 6.0
+        },
+        {
+          "slot": "ultimate",
+          "id": 41,
+          "idName": "Reaper",
+          "title": "Tử thần",
+          "description": "Liên hoàn 4 lần lao chém",
+          "cooldown": 30.0
+        }
+      ],
+      "growth": {
+        "hpPerLevel": 0.06,
+        "damagePerLevel": 0.05,
+        "starMultiplier": 0.12
+      }
+    },
+    {
+      "id": "CaMap",
+      "roleId": 2,
+      "title": "Cá Mập",
+      "rank": 0,
+      "rarity": "A",
+      "isLimited": false,
+      "poolTags": [
+        "std"
+      ],
+      "role": "Săn mồi",
+      "airRole": "Tank",
+      "grade": "Standard",
+      "description": "Thân dày, hai giàn tên lửa. Bám mục tiêu không buông.",
+      "passive": "Đánh hơi máu",
+      "trait": "Tăng tốc khi đuổi địch dưới 40% máu",
+      "maxHp": 1400.0,
+      "speed": 43.0,
+      "turn": 88.0,
+      "damage": 36.75,
+      "fireInterval": 0.15,
+      "bulletSpeed": 240.0,
+      "range": 220.0,
+      "alternateMuzzles": true,
+      "salvos": 1,
+      "skill1": "Giáp hấp thụ",
+      "skill2": "Hàm cá mập",
+      "skills": [
+        {
+          "slot": "skill1",
+          "id": 28,
+          "idName": "Absorb",
+          "title": "Giáp hấp thụ",
+          "description": "Tích khiên từ sát thương trong 4s",
+          "cooldown": 12.0
+        },
+        {
+          "slot": "skill2",
+          "id": 29,
+          "idName": "Ram",
+          "title": "Hàm cá mập",
+          "description": "Lao tới húc văng kẻ địch",
+          "cooldown": 10.0
+        },
+        {
+          "slot": "maneuver",
+          "id": 23,
+          "idName": "Guard",
+          "title": "Giáp hướng",
+          "description": "Chặn theo hướng",
+          "cooldown": 8.0
+        },
+        {
+          "slot": "ultimate",
+          "id": 43,
+          "idName": "Frenzy",
+          "title": "Cuồng nộ",
+          "description": "Tên lửa truy kích và hút máu",
+          "cooldown": 30.0
+        }
+      ],
+      "growth": {
+        "hpPerLevel": 0.06,
+        "damagePerLevel": 0.05,
+        "starMultiplier": 0.12
+      }
+    },
+    {
+      "id": "CuDem",
+      "roleId": 3,
+      "title": "Cú Đêm",
+      "rank": 0,
+      "rarity": "A",
+      "isLimited": false,
+      "poolTags": [
+        "std"
+      ],
+      "role": "Phục kích",
+      "airRole": "Strike",
+      "grade": "Standard",
+      "description": "Cánh liền thân tàng hình. Rải thủy lôi chặn đường đuổi.",
+      "passive": "Đánh lén",
+      "trait": "Loạt đầu sau ẩn thân +65% sát thương",
+      "maxHp": 900.0,
+      "speed": 47.0,
+      "turn": 102.0,
+      "damage": 65.0,
+      "fireInterval": 0.25,
+      "bulletSpeed": 260.0,
+      "range": 235.0,
+      "alternateMuzzles": true,
+      "salvos": 1,
+      "skill1": "Mìn truy đuổi",
+      "skill2": "Tàng hình",
+      "skills": [
+        {
+          "slot": "skill1",
+          "id": 9,
+          "idName": "Mines",
+          "title": "Mìn truy đuổi",
+          "description": "Thả 3 mìn phía sau",
+          "cooldown": 7.0
+        },
+        {
+          "slot": "skill2",
+          "id": 5,
+          "idName": "Cloak",
+          "title": "Tàng hình",
+          "description": "Ẩn thân 4s tới khi khai hỏa",
+          "cooldown": 11.0
+        },
+        {
+          "slot": "maneuver",
+          "id": 22,
+          "idName": "Roll",
+          "title": "Lộn né",
+          "description": "Né theo hướng",
+          "cooldown": 6.0
+        },
+        {
+          "slot": "ultimate",
+          "id": 42,
+          "idName": "Night",
+          "title": "Màn đêm",
+          "description": "Phá khóa radar và thả bãi mìn",
+          "cooldown": 30.0
+        }
+      ],
+      "growth": {
+        "hpPerLevel": 0.06,
+        "damagePerLevel": 0.05,
+        "starMultiplier": 0.12
+      }
+    },
+    {
+      "id": "Inferno",
+      "roleId": 6,
+      "title": "Inferno",
+      "rank": 1,
+      "rarity": "SSR",
+      "isLimited": true,
+      "poolTags": [
+        "lim"
+      ],
+      "role": "BM-05 • Ném bom",
+      "airRole": "Tank",
+      "grade": "Legend",
+      "description": "Máy bay hạng nặng. Bung cánh và mở toàn bộ khoang để ép địch rời vị trí.",
+      "passive": "Lò phản ứng",
+      "trait": "Chịu đòn tích nhiệt, tăng hỏa lực",
+      "maxHp": 1900.0,
+      "speed": 40.0,
+      "turn": 76.0,
+      "damage": 54.0,
+      "fireInterval": 0.4,
+      "bulletSpeed": 230.0,
+      "range": 245.0,
+      "alternateMuzzles": false,
+      "salvos": 2,
+      "skill1": "Giáp địa ngục",
+      "skill2": "Hỏa tiễn",
+      "skills": [
+        {
+          "slot": "skill1",
+          "id": 32,
+          "idName": "Thermal",
+          "title": "Giáp địa ngục",
+          "description": "Khiên nhiệt đốt địch ở gần",
+          "cooldown": 14.0
+        },
+        {
+          "slot": "skill2",
+          "id": 14,
+          "idName": "Volley",
+          "title": "Hỏa tiễn",
+          "description": "Bắn 3 đợt rocket đôi",
+          "cooldown": 12.0
+        },
+        {
+          "slot": "maneuver",
+          "id": 23,
+          "idName": "Guard",
+          "title": "Giáp hướng",
+          "description": "Chặn theo hướng",
+          "cooldown": 8.0
+        },
+        {
+          "slot": "ultimate",
+          "id": 15,
+          "idName": "Apocalypse",
+          "title": "Apocalypse",
+          "description": "Oanh tạc 3 vùng, để lại lửa",
+          "cooldown": 30.0
+        }
+      ],
+      "growth": {
+        "hpPerLevel": 0.06,
+        "damagePerLevel": 0.05,
+        "starMultiplier": 0.12
+      }
+    },
+    {
+      "id": "Kite",
+      "roleId": 1,
+      "title": "Kite",
+      "rank": 1,
+      "rarity": "A",
+      "isLimited": false,
+      "poolTags": [
+        "starter"
+      ],
+      "role": "IX-12 • Đánh chặn",
+      "airRole": "Strike",
+      "grade": "Premium",
+      "description": "Trượt ngang, giữ tâm ngắm rồi ép đối thủ vào điểm giao của bốn lưỡi cánh.",
+      "passive": "Dòng khí",
+      "trait": "Đảo hướng tăng 18% nhịp bắn",
+      "maxHp": 1000.0,
+      "speed": 56.0,
+      "turn": 125.0,
+      "damage": 38.35,
+      "fireInterval": 0.13,
+      "bulletSpeed": 280.0,
+      "range": 225.0,
+      "alternateMuzzles": true,
+      "salvos": 1,
+      "skill1": "Phi đao plasma",
+      "skill2": "Đảo cánh",
+      "skills": [
+        {
+          "slot": "skill1",
+          "id": 33,
+          "idName": "Blades",
+          "title": "Phi đao plasma",
+          "description": "4 lưỡi dao hội tụ tại tâm",
+          "cooldown": 6.0
+        },
+        {
+          "slot": "skill2",
+          "id": 16,
+          "idName": "SideSlip",
+          "title": "Đảo cánh",
+          "description": "Đổi làn, bấm lại trong 2s để về",
+          "cooldown": 10.0
+        },
+        {
+          "slot": "maneuver",
+          "id": 22,
+          "idName": "Roll",
+          "title": "Lộn né",
+          "description": "Né theo hướng",
+          "cooldown": 5.0
+        },
+        {
+          "slot": "ultimate",
+          "id": 17,
+          "idName": "BladeNet",
+          "title": "Lưới tử thần",
+          "description": "Lưới gây sát thương và khóa lái",
+          "cooldown": 30.0
+        }
+      ],
+      "growth": {
+        "hpPerLevel": 0.06,
+        "damagePerLevel": 0.05,
+        "starMultiplier": 0.12
+      }
+    },
+    {
+      "id": "Mirage",
+      "roleId": 4,
+      "title": "Mirage",
+      "rank": 1,
+      "rarity": "S",
+      "isLimited": true,
+      "poolTags": [
+        "lim"
+      ],
+      "role": "SP-14 • Hỗ trợ đánh lạc hướng",
+      "airRole": "Support",
+      "grade": "Premium",
+      "description": "Tạo mồi nhử và dẫn đội hình xuyên qua các cổng tăng tốc.",
+      "passive": "Khúc xạ",
+      "trait": "Qua ảnh ảo được tăng tốc",
+      "maxHp": 1150.0,
+      "speed": 49.0,
+      "turn": 115.0,
+      "damage": 30.1,
+      "fireInterval": 0.14,
+      "bulletSpeed": 250.0,
+      "range": 235.0,
+      "alternateMuzzles": true,
+      "salvos": 1,
+      "skill1": "Khiên ánh sáng",
+      "skill2": "Phân thân",
+      "skills": [
+        {
+          "slot": "skill1",
+          "id": 35,
+          "idName": "Prism",
+          "title": "Khiên ánh sáng",
+          "description": "Tăng tốc và tạo khiên đồng đội",
+          "cooldown": 9.0
+        },
+        {
+          "slot": "skill2",
+          "id": 20,
+          "idName": "Echo",
+          "title": "Phân thân",
+          "description": "Tạo 2 bản sao đỡ đạn trong 4s",
+          "cooldown": 12.0
+        },
+        {
+          "slot": "maneuver",
+          "id": 22,
+          "idName": "Roll",
+          "title": "Lộn né",
+          "description": "Né theo hướng",
+          "cooldown": 7.0
+        },
+        {
+          "slot": "ultimate",
+          "id": 21,
+          "idName": "Corridor",
+          "title": "Mê cung",
+          "description": "Cổng tăng tốc, bảo hộ và gây nhiễu",
+          "cooldown": 30.0
+        }
+      ],
+      "growth": {
+        "hpPerLevel": 0.06,
+        "damagePerLevel": 0.05,
+        "starMultiplier": 0.12
+      }
+    },
+    {
+      "id": "OngTho",
+      "roleId": 4,
+      "title": "Ong Thợ",
+      "rank": 0,
+      "rarity": "A",
+      "isLimited": false,
+      "poolTags": [
+        "std",
+        "starter"
+      ],
+      "role": "Hỗ trợ",
+      "airRole": "Support",
+      "grade": "Standard",
+      "description": "Hai quạt ống. Hồi máu cho cả đội và khống chế địch ở gần.",
+      "passive": "Sửa chữa",
+      "trait": "Hồi máu gần ngoài giao tranh",
+      "maxHp": 1050.0,
+      "speed": 45.0,
+      "turn": 108.0,
+      "damage": 25.35,
+      "fireInterval": 0.13,
+      "bulletSpeed": 230.0,
+      "range": 210.0,
+      "alternateMuzzles": true,
+      "salvos": 1,
+      "skill1": "Hồi phục",
+      "skill2": "Xung EMP",
+      "skills": [
+        {
+          "slot": "skill1",
+          "id": 6,
+          "idName": "HealPulse",
+          "title": "Hồi phục",
+          "description": "Hồi 22% máu trong 90m",
+          "cooldown": 10.0
+        },
+        {
+          "slot": "skill2",
+          "id": 7,
+          "idName": "Emp",
+          "title": "Xung EMP",
+          "description": "Làm chậm và khóa tăng tốc",
+          "cooldown": 10.0
+        },
+        {
+          "slot": "maneuver",
+          "id": 22,
+          "idName": "Roll",
+          "title": "Lộn né",
+          "description": "Né theo hướng",
+          "cooldown": 7.0
+        },
+        {
+          "slot": "ultimate",
+          "id": 40,
+          "idName": "Hive",
+          "title": "Tổ ong",
+          "description": "Drone chữa đồng đội trong 8s",
+          "cooldown": 30.0
+        }
+      ],
+      "growth": {
+        "hpPerLevel": 0.06,
+        "damagePerLevel": 0.05,
+        "starMultiplier": 0.12
+      }
+    },
+    {
+      "id": "PhantomX",
+      "roleId": 3,
+      "title": "Phantom X",
+      "rank": 1,
+      "rarity": "SSR",
+      "isLimited": true,
+      "poolTags": [
+        "lim"
+      ],
+      "role": "ST-03 • Phục kích",
+      "airRole": "Strike",
+      "grade": "Legend",
+      "description": "Đột nhập sau đội hình, phá tàng hình và truy đuổi mục tiêu bị chậm.",
+      "passive": "Sát thủ không gian",
+      "trait": "Đạn phục kích +45%, đánh dấu 6s",
+      "maxHp": 1050.0,
+      "speed": 58.0,
+      "turn": 118.0,
+      "damage": 40.95,
+      "fireInterval": 0.26,
+      "bulletSpeed": 275.0,
+      "range": 245.0,
+      "alternateMuzzles": false,
+      "salvos": 2,
+      "skill1": "Xung hư không",
+      "skill2": "Ẩn pha",
+      "skills": [
+        {
+          "slot": "skill1",
+          "id": 30,
+          "idName": "VoidPulse",
+          "title": "Xung hư không",
+          "description": "3 xung xuyên một phần giáp",
+          "cooldown": 6.0
+        },
+        {
+          "slot": "skill2",
+          "id": 10,
+          "idName": "PhaseShift",
+          "title": "Ẩn pha",
+          "description": "Giải chậm, tăng tốc và ẩn 3,3s",
+          "cooldown": 12.0
+        },
+        {
+          "slot": "maneuver",
+          "id": 22,
+          "idName": "Roll",
+          "title": "Lộn né",
+          "description": "Né theo hướng",
+          "cooldown": 5.0
+        },
+        {
+          "slot": "ultimate",
+          "id": 44,
+          "idName": "Abyss",
+          "title": "Hư không",
+          "description": "Nhiễu radar, tái dùng để lao tới dấu",
+          "cooldown": 30.0
+        }
+      ],
+      "growth": {
+        "hpPerLevel": 0.06,
+        "damagePerLevel": 0.05,
+        "starMultiplier": 0.12
+      }
+    },
+    {
+      "id": "SaoBang",
+      "roleId": 6,
+      "title": "Sao Băng",
+      "rank": 0,
+      "rarity": "S",
+      "isLimited": false,
+      "poolTags": [
+        "std"
+      ],
+      "role": "Tiêm kích đa dụng",
+      "airRole": "Strike",
+      "grade": "Standard",
+      "description": "Cánh ngược, một động cơ khổng lồ. Cân bằng, dễ làm quen.",
+      "passive": "Gia tốc",
+      "trait": "Bay liên tục tăng tốc tới 10%",
+      "maxHp": 1050.0,
+      "speed": 48.0,
+      "turn": 100.0,
+      "damage": 63.6,
+      "fireInterval": 0.24,
+      "bulletSpeed": 250.0,
+      "range": 245.0,
+      "alternateMuzzles": true,
+      "salvos": 1,
+      "skill1": "Mưa rocket",
+      "skill2": "Quá tải",
+      "skills": [
+        {
+          "slot": "skill1",
+          "id": 8,
+          "idName": "Barrage",
+          "title": "Mưa rocket",
+          "description": "Bắn 6 rocket theo hình quạt",
+          "cooldown": 8.0
+        },
+        {
+          "slot": "skill2",
+          "id": 25,
+          "idName": "Overdrive",
+          "title": "Quá tải",
+          "description": "Tăng tốc 3s, giảm 4s hồi Q",
+          "cooldown": 12.0
+        },
+        {
+          "slot": "maneuver",
+          "id": 22,
+          "idName": "Roll",
+          "title": "Lộn né",
+          "description": "Né theo hướng",
+          "cooldown": 6.0
+        },
+        {
+          "slot": "ultimate",
+          "id": 37,
+          "idName": "Meteor",
+          "title": "Thiên thạch",
+          "description": "Gọi 4 đợt tên lửa vào vùng ngắm",
+          "cooldown": 30.0
+        }
+      ],
+      "growth": {
+        "hpPerLevel": 0.06,
+        "damagePerLevel": 0.05,
+        "starMultiplier": 0.12
+      }
+    },
+    {
+      "id": "Seraph",
+      "roleId": 4,
+      "title": "Seraph",
+      "rank": 1,
+      "rarity": "SSR",
+      "isLimited": true,
+      "poolTags": [
+        "lim"
+      ],
+      "role": "SP-06 • Hộ vệ",
+      "airRole": "Support",
+      "grade": "Legend",
+      "description": "Bay sát đội hình, điều drone cứu nguy và che chắn cho cả nhóm.",
+      "passive": "Thiên ân",
+      "trait": "Hồi thêm 40% cho mục tiêu dưới 40%",
+      "maxHp": 1250.0,
+      "speed": 48.0,
+      "turn": 110.0,
+      "damage": 49.5,
+      "fireInterval": 0.22,
+      "bulletSpeed": 245.0,
+      "range": 240.0,
+      "alternateMuzzles": true,
+      "salvos": 1,
+      "skill1": "Repair Beam",
+      "skill2": "Liên kết",
+      "skills": [
+        {
+          "slot": "skill1",
+          "id": 12,
+          "idName": "RepairLink",
+          "title": "Repair Beam",
+          "description": "Drone cứu đồng minh yếu nhất",
+          "cooldown": 8.0
+        },
+        {
+          "slot": "skill2",
+          "id": 31,
+          "idName": "Link",
+          "title": "Liên kết",
+          "description": "Giảm 35% sát thương cho đồng minh",
+          "cooldown": 12.0
+        },
+        {
+          "slot": "maneuver",
+          "id": 22,
+          "idName": "Roll",
+          "title": "Lộn né",
+          "description": "Né theo hướng",
+          "cooldown": 7.0
+        },
+        {
+          "slot": "ultimate",
+          "id": 13,
+          "idName": "Sanctuary",
+          "title": "Sanctuary",
+          "description": "Hồi máu, giải chậm và tạo khiên",
+          "cooldown": 30.0
+        }
+      ],
+      "growth": {
+        "hpPerLevel": 0.06,
+        "damagePerLevel": 0.05,
+        "starMultiplier": 0.12
+      }
+    },
+    {
+      "id": "ThietGiap",
+      "roleId": 2,
+      "title": "Thiết Giáp",
+      "rank": 0,
+      "rarity": "S",
+      "isLimited": false,
+      "poolTags": [
+        "std"
+      ],
+      "role": "Pháo đài bay",
+      "airRole": "Tank",
+      "grade": "Standard",
+      "description": "Trâu và chậm. Đi đầu đỡ đạn, dội bom mở đường.",
+      "passive": "Giáp composite",
+      "trait": "Giảm 10% sát thương nhận vào",
+      "maxHp": 1600.0,
+      "speed": 36.0,
+      "turn": 70.0,
+      "damage": 33.0,
+      "fireInterval": 0.15,
+      "bulletSpeed": 220.0,
+      "range": 205.0,
+      "alternateMuzzles": true,
+      "salvos": 1,
+      "skill1": "Khiên năng lượng",
+      "skill2": "Rải bom",
+      "skills": [
+        {
+          "slot": "skill1",
+          "id": 2,
+          "idName": "Shield",
+          "title": "Khiên năng lượng",
+          "description": "Nhận khiên 25% máu trong 5s",
+          "cooldown": 13.0
+        },
+        {
+          "slot": "skill2",
+          "id": 3,
+          "idName": "BombRun",
+          "title": "Rải bom",
+          "description": "Thả 6 bom dọc đường ngắm",
+          "cooldown": 10.0
+        },
+        {
+          "slot": "maneuver",
+          "id": 23,
+          "idName": "Guard",
+          "title": "Giáp hướng",
+          "description": "Chặn theo hướng",
+          "cooldown": 8.0
+        },
+        {
+          "slot": "ultimate",
+          "id": 38,
+          "idName": "Fortress",
+          "title": "Bất khuất",
+          "description": "Bảo vệ đồng đội trong 6s",
+          "cooldown": 30.0
+        }
+      ],
+      "growth": {
+        "hpPerLevel": 0.06,
+        "damagePerLevel": 0.05,
+        "starMultiplier": 0.12
+      }
+    },
+    {
+      "id": "UngNhan",
+      "roleId": 5,
+      "title": "Ưng Nhãn",
+      "rank": 0,
+      "rarity": "A",
+      "isLimited": false,
+      "poolTags": [
+        "std"
+      ],
+      "role": "Bắn tỉa tầm xa",
+      "airRole": "Strike",
+      "grade": "Standard",
+      "description": "Pháo ray chạy dọc thân. Rất đau từ xa nhưng mỏng máu.",
+      "passive": "Thiện xạ",
+      "trait": "Tăng đến 25% sát thương theo tầm",
+      "maxHp": 800.0,
+      "speed": 44.0,
+      "turn": 85.0,
+      "damage": 180.0,
+      "fireInterval": 0.8,
+      "bulletSpeed": 420.0,
+      "range": 360.0,
+      "alternateMuzzles": false,
+      "salvos": 1,
+      "skill1": "Pháo ray",
+      "skill2": "Tầm nhìn",
+      "skills": [
+        {
+          "slot": "skill1",
+          "id": 4,
+          "idName": "RailShot",
+          "title": "Pháo ray",
+          "description": "Tích lực rồi bắn xuyên mục tiêu",
+          "cooldown": 8.0
+        },
+        {
+          "slot": "skill2",
+          "id": 26,
+          "idName": "Scope",
+          "title": "Tầm nhìn",
+          "description": "Phóng đại và phát hiện ẩn thân 5s",
+          "cooldown": 12.0
+        },
+        {
+          "slot": "maneuver",
+          "id": 22,
+          "idName": "Roll",
+          "title": "Lộn né",
+          "description": "Né theo hướng",
+          "cooldown": 7.0
+        },
+        {
+          "slot": "ultimate",
+          "id": 39,
+          "idName": "Judgment",
+          "title": "Phán quyết",
+          "description": "3 phát pháo xuyên mục tiêu",
+          "cooldown": 30.0
+        }
+      ],
+      "growth": {
+        "hpPerLevel": 0.06,
+        "damagePerLevel": 0.05,
+        "starMultiplier": 0.12
+      }
+    },
+    {
+      "id": "XichUng",
+      "roleId": 1,
+      "title": "Xích Ưng",
+      "rank": 0,
+      "rarity": "S",
+      "isLimited": false,
+      "poolTags": [
+        "std",
+        "starter"
+      ],
+      "role": "Đánh chặn",
+      "airRole": "Strike",
+      "grade": "Standard",
+      "description": "Lao vào thật nhanh, dồn sát thương rồi thoát ra. Cụp cánh khi tăng tốc.",
+      "passive": "Bản năng săn mồi",
+      "trait": "+12% sát thương khi đánh sau lưng",
+      "maxHp": 950.0,
+      "speed": 52.0,
+      "turn": 105.0,
+      "damage": 35.1,
+      "fireInterval": 0.13,
+      "bulletSpeed": 260.0,
+      "range": 230.0,
+      "alternateMuzzles": true,
+      "salvos": 1,
+      "skill1": "Tên lửa truy kích",
+      "skill2": "Ưng kích",
+      "skills": [
+        {
+          "slot": "skill1",
+          "id": 1,
+          "idName": "Missiles",
+          "title": "Tên lửa truy kích",
+          "description": "Phóng 3 tên lửa bám mục tiêu",
+          "cooldown": 7.0
+        },
+        {
+          "slot": "skill2",
+          "id": 24,
+          "idName": "Dive",
+          "title": "Ưng kích",
+          "description": "Lao tới và cường hóa loạt đạn kế",
+          "cooldown": 11.0
+        },
+        {
+          "slot": "maneuver",
+          "id": 22,
+          "idName": "Roll",
+          "title": "Lộn né",
+          "description": "Né theo hướng",
+          "cooldown": 5.0
+        },
+        {
+          "slot": "ultimate",
+          "id": 36,
+          "idName": "Falcon",
+          "title": "Huyết Ưng",
+          "description": "+35% nhịp bắn, +20% tốc độ trong 7s",
+          "cooldown": 30.0
+        }
+      ],
+      "growth": {
+        "hpPerLevel": 0.06,
+        "damagePerLevel": 0.05,
+        "starMultiplier": 0.12
+      }
+    }
+  ]
+}

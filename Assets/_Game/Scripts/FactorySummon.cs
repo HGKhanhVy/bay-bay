@@ -24,6 +24,78 @@ namespace BayBay
         float revealTime;
         bool revealLimited, arrived, celebrated;
 
+        bool waitingDraw, skipRequested;
+        double drawStarted;
+        float precharge;
+        Button skipButton;
+        Text skipCaption;
+        Image summonArt;
+        void PrepareSummon()
+        {
+            if(summonOverlay || !factoryStage3D || !factoryStage3D.OutputTexture)return;
+            factoryStage3D.PrepareGate();
+            Sfx.PrepareSummon(mm.config.planes);
+            BuildSummon();
+        }
+
+        void BeginDraw(bool limited,int count)
+        {
+            drawStarted=Time.realtimeSinceStartupAsDouble;
+            SetDrawBusy(true);
+            waitingDraw=true;
+            skipRequested=false;
+            precharge=0;
+            Sfx.StopSummon();
+            Sfx.Summon(0,"Charge",.42f);
+            if(!summonOverlay){ShowFactoryToast("Đang xác nhận lượt quay…");return;}
+            var color=limited ? FacGold : FacCyan;
+            summonArt.sprite=factoryMainBgImg.sprite;
+            summonIndex.text=(limited?"TRIỆU HỒI SIÊU HẠN":"NHÀ MÁY CHẾ TẠO")+"    /    ×"+count;
+            summonName.text="";
+            summonStatus.text=AuthClient.HasPending ? "ĐANG XÁC NHẬN LẠI LƯỢT QUAY" : "ĐANG TÍCH NĂNG LƯỢNG";
+            summonStatus.color=Color.Lerp(color,Color.white,.38f);
+            summonBadge.gameObject.SetActive(false);
+            summonIcon.enabled=false;
+            GradeMark(summonIcon,0);
+            summonGlow.color=new Color(color.r,color.g,color.b,.38f);
+            summonProgress.color=color;
+            summonProgress.rectTransform.localScale=new Vector3(.04f,1,1);
+            skipButton.interactable=true;
+            skipCaption.text="BỎ QUA  >>";
+            summonOverlay.gameObject.SetActive(true);
+            factoryFlash.transform.SetAsLastSibling();
+            factoryStage3D.BeginReveal(null,limited,color);
+            factoryStage3D.FrameReveal(.1f,0,false,false);
+        }
+
+        void TickDraw()
+        {
+            if(!summonOverlay)return;
+            if(UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame==true) SkipSummon();
+            float elapsed=(float)(Time.realtimeSinceStartupAsDouble-drawStarted);
+            float wave=Mathf.Sin(elapsed*4.5f);
+            precharge=Mathf.Clamp01(.1f+elapsed*1.16f);
+            precharge=Mathf.Min(precharge,.77f+.065f*wave);
+            factoryStage3D.FrameReveal(precharge,0,false,false);
+            summonProgress.rectTransform.localScale=new Vector3(.05f+.22f*precharge,1,1);
+            if(elapsed>2) summonStatus.text="ĐANG CHỜ MÁY CHỦ XÁC NHẬN LƯỢT QUAY";
+        }
+
+        void EndDraw(bool reveal)
+        {
+            waitingDraw=false;
+            SetDrawBusy(false);
+            if(reveal && summonOverlay && !skipRequested)return;
+            Sfx.StopSummon();
+            if(summonOverlay)
+            {
+                summonOverlay.gameObject.SetActive(false);
+                factoryStage3D.EndReveal();
+            }
+            if(!reveal)skipRequested=false;
+            precharge=0;
+        }
+
         void BuildSummon()
         {
             summonOverlay = Full("Summon", factoryScreen);
@@ -31,6 +103,7 @@ namespace BayBay
             backdrop.color = new Color(.018f, .029f, .07f, 1);
             backdrop.raycastTarget = true;
             var art = Full("Backdrop", summonOverlay).gameObject.AddComponent<Image>();
+            summonArt=art;
             art.sprite = factoryMainBgImg.sprite;
             art.color = new Color(.36f, .45f, .61f, .4f);
             art.raycastTarget = false;
@@ -54,8 +127,9 @@ namespace BayBay
             fade.type = Image.Type.Simple;
             summonIndex = Txt(summonOverlay, new Vector2(0,1), new Vector2(66,-54), new Vector2(740,48),
                 "", 23, Color.white, TextAnchor.MiddleLeft, true);
-            MakeSmallOutlineBtn(summonOverlay, new Vector2(1,1), new Vector2(-64,-48),
+            skipButton=MakeSmallOutlineBtn(summonOverlay, new Vector2(1,1), new Vector2(-64,-48),
                 new Vector2(170,56), "BỎ QUA  >>", SkipSummon);
+            skipCaption=skipButton.GetComponentInChildren<Text>(true);
             summonBadge = Img(summonOverlay, Bottom, new Vector2(0,242), new Vector2(220,42), FacGold);
             summonTier = Txt(summonBadge.transform, Mid, Vector2.zero, new Vector2(215,40),
                 "", 20, Ink, TextAnchor.MiddleCenter, true);
@@ -77,7 +151,14 @@ namespace BayBay
                 ShowGachaResults(results, limited);
                 return;
             }
+            if(skipRequested)
+            {
+                skipRequested=false;
+                ShowGachaResults(results,limited);
+                return;
+            }
             if (!summonOverlay) BuildSummon();
+            summonArt.sprite=factoryMainBgImg.sprite;
             pendingRewards = results;
             revealLimited = limited;
             highlights.Clear();
@@ -99,25 +180,32 @@ namespace BayBay
             var item = highlights[revealIndex];
             var tint = item.rarity == GachaRarity.Material ? new Color(.73f,.83f,.94f) : RarityColor(item.rarity);
             arrived = celebrated = false;
-            revealTime = 0;
+            float start=precharge;
+            precharge=0;
+            revealTime=start*ChargeDuration(item);
             summonIndex.text = (revealLimited ? "TRIỆU HỒI SIÊU HẠN" : "NHÀ MÁY CHẾ TẠO")
                 + (highlights.Count > 1 ? $"     /     {revealIndex+1:00}   ·   {highlights.Count:00}" : "");
             summonGlow.color = new Color(tint.r,tint.g,tint.b,.45f);
             summonBadge.color = summonProgress.color = tint;
             summonStatus.color = Color.Lerp(tint, Color.white, .33f);
-            summonProgress.rectTransform.localScale = new Vector3(0,1,1);
+            summonProgress.rectTransform.localScale = new Vector3(start*.22f,1,1);
             summonBadge.gameObject.SetActive(false);
             summonIcon.enabled = false;
+            GradeMark(summonIcon,0);
             summonName.text = "";
             summonStatus.text = "ĐANG TÍCH NĂNG LƯỢNG";
             factoryStage3D.BeginReveal(item.plane, revealLimited, tint);
-            factoryStage3D.FrameReveal(0,0,item.plane != null,false);
+            factoryStage3D.FrameReveal(start,0,item.plane != null,item.rarity==GachaRarity.SSR);
+            if(start>0)return;
             Sfx.StopSummon();
             Sfx.Summon(0,"Charge",.42f);
         }
 
+        static float ChargeDuration(GachaResultItem item)=>item.rarity==GachaRarity.SSR ? 1.15f : item.plane ? .67f : .38f;
+
         void TickSummon()
         {
+            if(waitingDraw){TickDraw();return;}
             if (pendingRewards == null) return;
             if (!factoryScreen.gameObject.activeInHierarchy) { FinishSummon(false); return; }
             if (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true)
@@ -127,7 +215,7 @@ namespace BayBay
             }
             var item = highlights[revealIndex];
             bool rare = item.rarity == GachaRarity.SSR;
-            float charge = rare ? 1.15f : item.plane ? .67f : .38f;
+            float charge=ChargeDuration(item);
             float flight = rare ? 2.35f : item.isNew ? 1.85f : item.plane ? 1.42f : .93f;
             revealTime += Time.unscaledDeltaTime;
             float u = Mathf.Clamp01((revealTime-charge)/flight);
@@ -140,7 +228,9 @@ namespace BayBay
                 factoryStage3D.TriggerSummonVFX((int)item.rarity);
                 TriggerScreenFlash(RarityColor(item.rarity), rare ? .58f : .24f);
                 if (item.plane) Sfx.Summon(3,fx?.Fly ?? "Fly",.49f);
+                summonIcon.sprite=item.icon?item.icon:LoadUIIcon("Icon_Alloy");
                 summonIcon.enabled = !item.plane;
+                GradeMark(summonIcon,item.materialTier);
                 summonBadge.gameObject.SetActive(true);
                 summonTier.text = rare ? "★   SSR   ★" : RarityTag(item.rarity);
                 summonName.text = item.name.ToUpperInvariant();
@@ -159,14 +249,23 @@ namespace BayBay
             if (arrived)
             {
                 float scale = .72f + .28f * Mathf.SmoothStep(0,1,u*5);
-                summonIcon.rectTransform.localScale = summonName.rectTransform.localScale = Vector3.one * scale;
+                summonIcon.rectTransform.localScale = Vector3.one * scale;
+                // HUD.Txt renders at 2x with a half-scale transform.
+                summonName.rectTransform.localScale = Vector3.one * (.5f*scale);
             }
             if (u < 1) return;
             if (++revealIndex < highlights.Count) StartHighlight();
             else FinishSummon(true);
         }
 
-        void SkipSummon() => FinishSummon(true);
+        void SkipSummon()
+        {
+            if(!waitingDraw){FinishSummon(true);return;}
+            skipRequested=true;
+            skipCaption.text="ĐÃ BỎ QUA";
+            skipButton.interactable=false;
+            summonStatus.text="ĐANG CHỜ MÁY CHỦ XÁC NHẬN LƯỢT QUAY";
+        }
 
         void FinishSummon(bool show)
         {

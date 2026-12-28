@@ -16,7 +16,7 @@ namespace BayBay
             {
                 r.steer = held = 0;
                 r.gas = r.brake = r.drift = r.gasDown = r.use = r.swap = r.reset = false;
-                r.skill[0] = r.skill[1] = false;
+                r.skill[0] = r.skill[1] = r.skill[2] = r.skill[3] = false;
                 return;
             }
             float want = (k.Held(Key.D) || k.Held(Key.RightArrow) ? 1 : 0) - (k.Held(Key.A) || k.Held(Key.LeftArrow) ? 1 : 0);
@@ -32,6 +32,8 @@ namespace BayBay
             }
             if (k.Pressed(Key.Q)) r.skill[0] = true;
             if (k.Pressed(Key.E)) r.skill[1] = true;
+            if (k.Pressed(Key.C)) { r.plane.command=want!=0?(int)want:r.brake?2:0; r.skill[2]=true; }
+            if (k.Pressed(Key.V)) r.skill[3]=true;
             if (k.Pressed(Key.F)) r.swap = true;
             if (k.Pressed(Key.R)) r.reset = true;
         }

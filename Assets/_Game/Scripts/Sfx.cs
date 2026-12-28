@@ -72,6 +72,24 @@ namespace BayBay
         }
         // Isolate the five overlapping reveal layers so skipping never stops unrelated UI audio.
         readonly AudioSource[] summonVoices = new AudioSource[5];
+        internal static void PrepareSummon(PlaneData[] planes)
+        {
+            var s=current;
+            if(!s)return;
+            for(int i=0;i<s.summonVoices.Length;i++) s.summonVoices[i] ??= s.Source(3,false);
+            void Warm(string cue)
+            {
+                if(s.clips.TryGetValue(cue,out var clip) && clip.loadState==AudioDataLoadState.Unloaded)
+                    clip.LoadAudioData();
+            }
+            foreach(var key in new[]{"Charge","Thunder","Choir","Bell","WinTone","Spark","Start","Pop","Fly"}) Warm(key);
+            foreach(var p in planes)
+            {
+                var fx=AircraftFX.Find(p.name);
+                if(fx!=null){Warm(fx.Fly);Warm(fx.E);Warm(fx.Motor);}
+            }
+        }
+
         internal static void Summon(int layer, string cue, float volume)
         {
             var s = current;

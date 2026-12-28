@@ -137,7 +137,7 @@ namespace BayBay
         static Sprite lobbyIslandSprite;
         RectTransform lobbyHubScreen, lobbyModal;
         GameObject lobbyHubSkyBg;
-        Text lobbyNameTxt, lobbyAvatarTxt, lobbyGoldTxt, lobbyGemTxt, lobbyEnergyTxt, lobbyJetLabel, lobbyChatBody;
+        Text lobbyNameTxt, lobbyAvatarTxt, lobbyLevelTxt, lobbyGoldTxt, lobbyGemTxt, lobbyEnergyTxt, lobbyJetLabel, lobbyChatBody;
         Text lobbyModalTitle, lobbyModalBody, lobbyModalActionTxt;
         Image lobbyJetIcon;
         InputField lobbyChatInput;
@@ -203,18 +203,16 @@ namespace BayBay
                 new Vector2(216, 48), 20, 1.1f, () => { Sfx.PlayUI("Door", 0.48f); SetStep(MenuStep.Factory); });
 
             AddBuilding("GIẢI TRÍ", "ĐUA • LUYỆN TẬP", "▸ MỞ KHU GIẢI TRÍ", "Lobby/Outline_Fun",
-                new Vector2(490, 426), new Vector2(415, 266), new Vector2(252, 226),
+                new Vector2(465, 318), new Vector2(415, 266), new Vector2(252, 226),
                 new Color(.52f, .34f, .92f, .95f), new Color(.68f, .48f, 1f, 1),
                 new Color(.94f, .88f, 1f), new Color(.34f, .11f, .52f),
-                new Vector2(204, 48), 20, 2.3f, () => SetStep(MenuStep.Modes));
+                new Vector2(204, 48), 21, 2.3f, () => SetStep(MenuStep.Modes));
 
             AddBuilding("XƯỞNG CHẾ TẠO", "MỚI • NÂNG CẤP", "▸ MỞ XƯỞNG MÁY BAY", "Lobby/Outline_Hangar",
                 new Vector2(-470, 54), new Vector2(-452, -105), new Vector2(349, 272),
                 new Color(.06f, .62f, .9f, .95f), new Color(.22f, .78f, 1f, 1),
                 new Color(.73f, .9f, .99f), new Color(.04f, .29f, .43f),
-                new Vector2(256, 48), 19, 3.4f, () => ShowLobbyModal("XƯỞNG CHẾ TẠO",
-                    "Chế tạo linh kiện, cường hóa động cơ và nâng cấp chỉ số máy bay.\n\nHiện có <b>11 / 11</b> bản thiết kế khả dụng trong Kho máy bay.",
-                    "MỞ KHO MÁY BAY", () => { lobbyModal.gameObject.SetActive(false); editingPlane = false; SetStep(MenuStep.Aircraft); }));
+                new Vector2(256, 48), 19, 3.4f, () => { Sfx.PlayUI("Door", .48f); SetStep(MenuStep.Workshop); });
 
             AddBuilding("ẢI VIỄN CHINH", "CHƯƠNG 2 • 4/8", "▸ VÀO VIỄN CHINH", "Lobby/Outline_Portal",
                 new Vector2(518, 92), new Vector2(480, -51), new Vector2(208, 249),
@@ -229,10 +227,10 @@ namespace BayBay
             var pCard = Img(pEdge.transform, Mid, Vector2.zero, new Vector2(340, 78), hudDark).transform;
             var av = Img(pCard, new Vector2(0, .5f), new Vector2(10, 0), new Vector2(60, 60), new Color(.98f, .48f, .12f));
             lobbyAvatarTxt = Txt(av.transform, Mid, Vector2.zero, new Vector2(54, 54), "P", 28, Color.white, TextAnchor.MiddleCenter, true); NoShadow(lobbyAvatarTxt);
-            var lvBg = Img(av.transform, Bottom, new Vector2(0, -6), new Vector2(52, 20), new Color(.06f, .12f, .28f, .98f));
-            var lvT = Txt(lvBg.transform, Mid, Vector2.zero, new Vector2(50, 18), "LV.12", 12, Gold, TextAnchor.MiddleCenter, true); NoShadow(lvT);
+            var lvBg = Img(av.transform, Bottom, new Vector2(0, -6), new Vector2(56, 22), new Color(.06f, .12f, .28f, .98f));
+            lobbyLevelTxt = Txt(lvBg.transform, Mid, Vector2.zero, new Vector2(54, 20), "LV.1", 13, Gold, TextAnchor.MiddleCenter, true); NoShadow(lobbyLevelTxt);
 
-            lobbyNameTxt = Txt(pCard, tl, new Vector2(84, -8), new Vector2(240, 26), NetGame.PlayerName, 19, Color.white, TextAnchor.MiddleLeft, true);
+            lobbyNameTxt = Txt(pCard, tl, new Vector2(84, -7), new Vector2(240, 28), NetGame.PlayerName, 21, Color.white, TextAnchor.MiddleLeft, true);
             NoShadow(lobbyNameTxt);
             MakeLobbyBar(pCard, new Vector2(84, -36), "EXP", .68f, new Color(.98f, .78f, .12f), "68%");
             lobbyEnergyTxt = MakeLobbyBar(pCard, new Vector2(84, -56), "NL", .88f, new Color(.2f, .82f, .44f), $"{playerEnergy}/120", "Icon_Energy");
@@ -244,7 +242,7 @@ namespace BayBay
             var jCard = Img(jEdge.transform, Mid, Vector2.zero, new Vector2(110, 78), hudDark).transform;
             lobbyJetIcon = Img(jCard, Top, new Vector2(0, -4), new Vector2(90, 52), Color.white);
             lobbyJetIcon.type = Image.Type.Simple; lobbyJetIcon.preserveAspect = true;
-            lobbyJetLabel = Txt(jCard, Bottom, new Vector2(0, 5), new Vector2(106, 20), "", 12, Gold, TextAnchor.MiddleCenter, true); NoShadow(lobbyJetLabel);
+            lobbyJetLabel = Txt(jCard, Bottom, new Vector2(0, 4), new Vector2(106, 22), "", 14, Gold, TextAnchor.MiddleCenter, true); NoShadow(lobbyJetLabel);
 
             // --- GÓC TRÊN PHẢI: TIỀN TỆ + NÚT TIỆN ÍCH ---
             var seasonPill = Img(lobbyHubScreen, tr, new Vector2(-416, -20), new Vector2(118, 42), new Color(.95f, .48f, .08f, .95f));
@@ -274,11 +272,11 @@ namespace BayBay
                 {
                     var ui = Img(ub.transform, Top, new Vector2(0, -5), new Vector2(30, 30), Color.white);
                     ui.sprite = icSp; ui.preserveAspect = true;
-                    var ut = Txt(ub.transform, Bottom, new Vector2(0, 4), new Vector2(78, 22), utils[i], 11, Color.white, TextAnchor.MiddleCenter, true); NoShadow(ut);
+                    var ut = Txt(ub.transform, Bottom, new Vector2(0, 4), new Vector2(80, 22), utils[i], 13, Color.white, TextAnchor.MiddleCenter, true); NoShadow(ut);
                 }
                 else
                 {
-                    var ut = Txt(ub.transform, Mid, Vector2.zero, new Vector2(78, 48), utils[i], 13, Color.white, TextAnchor.MiddleCenter, true); NoShadow(ut);
+                    var ut = Txt(ub.transform, Mid, Vector2.zero, new Vector2(78, 48), utils[i], 15, Color.white, TextAnchor.MiddleCenter, true); NoShadow(ut);
                 }
             }
 
@@ -303,7 +301,7 @@ namespace BayBay
                     var si = Img(sb.transform, Top, new Vector2(0, -6), new Vector2(42, 42), Color.white);
                     si.sprite = sSp; si.preserveAspect = true;
                 }
-                var st = Txt(sb.transform, Bottom, new Vector2(0, 5), new Vector2(100, 22), sides[i], 12, Color.white, TextAnchor.MiddleCenter, true); NoShadow(st);
+                var st = Txt(sb.transform, Bottom, new Vector2(0, 5), new Vector2(102, 24), sides[i], 14, Color.white, TextAnchor.MiddleCenter, true); NoShadow(st);
             }
 
             // --- GÓC DƯỚI TRÁI: KHUNG CHAT GỌN ---
@@ -339,8 +337,8 @@ namespace BayBay
             (string label, string iconName, Action act)[] bNavs =
             {
                 ("MÁY BAY", "Icon_Hangar", () => { editingPlane = false; SetStep(MenuStep.Aircraft); }),
-                ("KHO ĐỒ", "Icon_Bag", () => ShowLobbyModal("KHO ĐỒ", "Nơi lưu giữ linh kiện, huy hiệu mùa giải và vật phẩm tăng tốc.", "ĐÓNG", () => lobbyModal.gameObject.SetActive(false))),
-                ("XẾP HẠNG", "Icon_Rank", () => ShowLobbyModal("BẢNG XẾP HẠNG", "<b>Mùa 1 — Không chiến 3v3</b>\n1. SaoBang99 — 1,820 RP\n2. CuDemPRO — 1,740 RP\n3. " + NetGame.PlayerName + " — 1,240 RP (Bạc II)", "ĐÓNG", () => lobbyModal.gameObject.SetActive(false)))
+                ("KHO ĐỒ", "Icon_Bag", OpenInventoryModal),
+                ("XẾP HẠNG", "Icon_Rank", () => ShowLobbyModal("BẢNG XẾP HẠNG", "<b>Mùa 1 — Không chiến 3v3</b>\n1. SaoBang99 — 1,820 RP\n2. CuDemPRO — 1,740 RP\n3. " + NetGame.PlayerName + " — " + (AuthClient.CurrentProfile != null ? AuthClient.CurrentProfile.rp.ToString("N0") : "1,000") + " RP", "ĐÓNG", () => lobbyModal.gameObject.SetActive(false)))
             };
             for (int i = 0; i < bNavs.Length; i++)
             {
@@ -354,7 +352,7 @@ namespace BayBay
                     var bi = Img(bb.transform, Top, new Vector2(0, -6), new Vector2(40, 40), Color.white);
                     bi.sprite = bSp; bi.preserveAspect = true;
                 }
-                var bt = Txt(bb.transform, Bottom, new Vector2(0, 5), new Vector2(134, 22), bNavs[i].label, 13, Color.white, TextAnchor.MiddleCenter, true); NoShadow(bt);
+                var bt = Txt(bb.transform, Bottom, new Vector2(0, 5), new Vector2(138, 24), bNavs[i].label, 15, Color.white, TextAnchor.MiddleCenter, true); NoShadow(bt);
             }
 
             // --- MODAL THÔNG TIN CHUNG ---
@@ -431,12 +429,12 @@ namespace BayBay
             }
             else
             {
-                var lt = Txt(parent, new Vector2(0, 1), pos, new Vector2(36, 16), lbl, 11, Dim, TextAnchor.MiddleLeft, true); NoShadow(lt);
+                var lt = Txt(parent, new Vector2(0, 1), pos, new Vector2(36, 18), lbl, 13, Dim, TextAnchor.MiddleLeft, true); NoShadow(lt);
             }
-            var track = Img(parent, new Vector2(0, 1), pos + new Vector2(38, -4), new Vector2(142, 8), new Color(0, 0, 0, .48f));
+            var track = Img(parent, new Vector2(0, 1), pos + new Vector2(38, -4), new Vector2(134, 9), new Color(0, 0, 0, .48f));
             var fill = Img(track.transform, Vector2.zero, Vector2.zero, Vector2.zero, col);
             Flat(fill); fill.rectTransform.anchorMax = new Vector2(ratio, 1);
-            var vt = Txt(parent, new Vector2(0, 1), pos + new Vector2(186, 0), new Vector2(64, 16), val, 11, Color.white, TextAnchor.MiddleLeft, true); NoShadow(vt);
+            var vt = Txt(parent, new Vector2(0, 1), pos + new Vector2(178, 1), new Vector2(74, 18), val, 13, Color.white, TextAnchor.MiddleLeft, true); NoShadow(vt);
             return vt;
         }
 
@@ -501,8 +499,40 @@ namespace BayBay
             lobbyModal.gameObject.SetActive(true);
         }
 
+        void OpenInventoryModal()
+        {
+            if (AuthClient.LoggedIn && AuthClient.Inventory != null && AuthClient.Inventory.Length > 0)
+            {
+                int Sum(string prefix)
+                {
+                    int total=0;
+                    foreach(var it in AuthClient.Inventory)
+                        if(it!=null && it.itemId.StartsWith(prefix,System.StringComparison.Ordinal))total+=it.qty;
+                    return total;
+                }
+                int shards=Sum("shard_");
+                foreach(var plane in AuthClient.OwnedAircrafts)shards+=plane.shards;
+                var body=$"Phi cơ   {AuthClient.OwnedAircrafts.Length}     •     Bản phụ   {Sum("copy_")}     •     Mảnh   {shards}\n"+
+                    $"Vé thường   {Sum("ticket_std")}     •     Vé siêu hạn   {Sum("ticket_lim")}\n"+
+                    $"Động cơ   {Sum("engine_")-Sum("engine_part")}     •     Giáp   {Sum("armor_")}     •     Vũ khí   {Sum("weapon_")}\n"+
+                    $"Đá vai trò   {Sum("stone")}     •     Hòm tiếp tế   {Chests}";
+                ShowLobbyModal("KHO ĐỒ & PHI CƠ",body,"MỞ XƯỞNG",()=>{lobbyModal.gameObject.SetActive(false);SetStep(MenuStep.Workshop);});
+            }
+            else
+            {
+                ShowLobbyModal("KHO ĐỒ", "Đăng nhập để đồng bộ túi đồ, vé quay và mảnh chiến cơ từ server MongoDB.", "ĐÓNG", () => lobbyModal.gameObject.SetActive(false));
+            }
+        }
+
         void RefreshLobbyHub()
         {
+            if (AuthClient.LoggedIn && AuthClient.CurrentProfile != null)
+            {
+                playerGold = AuthClient.CurrentProfile.gold;
+                playerGem = AuthClient.CurrentProfile.gem;
+                playerEnergy = AuthClient.CurrentProfile.energy;
+                if (lobbyLevelTxt) lobbyLevelTxt.text = "LV." + Mathf.Max(1, AuthClient.CurrentProfile.level);
+            }
             var pname = (NetGame.PlayerName ?? "").Trim();
             if (lobbyNameTxt) lobbyNameTxt.text = pname;
             if (lobbyAvatarTxt) lobbyAvatarTxt.text = pname.Length > 0 ? pname.Substring(0, 1).ToUpperInvariant() : "P";

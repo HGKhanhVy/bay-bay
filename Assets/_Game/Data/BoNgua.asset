@@ -19,24 +19,38 @@ MonoBehaviour:
   prefab: {fileID: 7632694812234727301, guid: 90161b77178377e41b901ca7e2c5e552, type: 3}
   icon: {fileID: 21300000, guid: b7ae2705bfc3b6c4ab0c5d90db7552a9, type: 3}
   maxHp: 900
-  speed: 48
-  turn: 118
-  damage: 42
+  speed: 49
+  turn: 120
+  damage: 44.1
   fireInterval: 0.28
   bulletSpeed: 240
-  range: 190
+  range: 175
   alternateMuzzles: 0
   wingFold: 30
   wingTilt: 0
   skill1:
-    id: 0
-    title: "L\u1ED9n l\u01B0\u1EDBt"
-    description: "L\u1ED9n v\xF2ng lao t\u1EDBi, n\xE9 \u0111\u1EA1n trong ch\u1ED1c
-      l\xE1t v\xE0 g\u1EE1 l\xE0m ch\u1EADm."
-    cooldown: 4.5
+    id: 27
+    title: "Song \u0111ao"
+    description: "Ch\u00e9m ch\u1eef X trong 65m"
+    cooldown: 5
   skill2:
     id: 7
-    title: Xung EMP
-    description: "G\xE2y s\xE1t th\u01B0\u01A1ng quanh m\xECnh v\xE0 l\xE0m ch\u1EADm
-      \u0111\u1ECBch 50% trong 2,5 gi\xE2y."
+    title: "Xung EMP"
+    description: "L\u00e0m ch\u1eadm v\u00e0 kh\u00f3a t\u0103ng t\u1ed1c"
     cooldown: 11
+  maneuver:
+    id: 22
+    title: "L\u1ed9n k\u00e9p"
+    description: "N\u00e9 theo h\u01b0\u1edbng"
+    cooldown: 6
+  ultimate:
+    id: 41
+    title: "T\u1eed th\u1ea7n"
+    description: "Li\u00ean ho\u00e0n 4 l\u1ea7n lao ch\u00e9m"
+    cooldown: 30
+  passive: "Cu\u1ed3ng s\u00e1t"
+  trait: "+18% s\u00e1t th\u01b0\u01a1ng trong 55m"
+  roleId: 3
+  airRole: 0
+  grade: 0
+  salvos: 2

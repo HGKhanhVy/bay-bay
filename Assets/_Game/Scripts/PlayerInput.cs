@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 namespace BayBay
 {
     /// Chuột xoay trực tiếp hướng nhìn (Direct Mouse-Aim), máy bay tự bám theo tâm giữa màn hình.
-    /// Tab / chuột giữa: ghim đổi mục tiêu; giữ C: nhìn tự do mà không đổi hướng bay; W/Shift tăng tốc, S phanh, A/D lướt ngang; chuột trái bắn; Q/chuột phải và E/Space kỹ năng.
+    /// Tab / chuột giữa: ghim đổi mục tiêu; giữ Alt: nhìn tự do mà không đổi hướng bay; W/Shift tăng tốc, S phanh, A/D lướt ngang; chuột trái bắn; Q/chuột phải và E kỹ năng, C né/đỡ, Space tuyệt kỹ.
     [RequireComponent(typeof(PlaneController))]
     public class PlayerInput : MonoBehaviour
     {
@@ -61,8 +61,8 @@ namespace BayBay
             Active = true;
             ready = Mathf.MoveTowards(ready, 1, Time.deltaTime * 2.5f);
 
-            // Chuyển đổi chế độ nhìn tự do (giữ C): giữ nguyên đường bay hiện tại khi xoay camera quan sát.
-            FreeLooking = k.Held(Key.C);
+            // Chuyển đổi chế độ nhìn tự do (giữ Alt): giữ nguyên đường bay hiện tại khi xoay camera quan sát.
+            FreeLooking = k.Held(Key.LeftAlt) || k.Held(Key.RightAlt);
             if (FreeLooking && !wasFreeLook) { flightYaw = AimYaw; flightPitch = AimPitch; }
             wasFreeLook = FreeLooking;
 
@@ -117,11 +117,18 @@ namespace BayBay
                 plane.assist = plane.lockTarget && angle < AssistAngle;
             }
 
+            if(plane.Jammed){plane.assist=false;plane.lockTarget=pinnedTarget=null;Pinned=false;}
             plane.aimPoint = plane.assist ? Lead(plane, plane.lockTarget) : ray.GetPoint(plane.data.range);
 
             plane.fire = m.leftButton.isPressed;
             if (k.Pressed(Key.Q) || m.rightButton.wasPressedThisFrame) plane.UseSkill(0);
-            if (k.Pressed(Key.E) || k.Pressed(Key.Space)) plane.UseSkill(1);
+            if (k.Pressed(Key.E)) plane.UseSkill(1);
+            if (k.Pressed(Key.C))
+            {
+                plane.command=plane.strafe!=0 ? (int)plane.strafe : plane.brake ? 2 : 0;
+                plane.UseSkill(2);
+            }
+            if (k.Pressed(Key.Space)) plane.UseSkill(3);
         }
 
         /// Điểm đón đầu mục tiêu đang bay.

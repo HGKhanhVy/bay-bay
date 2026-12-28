@@ -104,6 +104,11 @@ namespace BayBay
         {
             var violet=new Color(.68f,.2f,1);var mint=new Color(.22f,1,.85f);
             string sound=id switch {
+                SkillId.Roll=>"SlipWing", SkillId.Guard or SkillId.Resonate or SkillId.Absorb or SkillId.Thermal=>"Shield",
+                SkillId.Meteor or SkillId.Ram=>"Slam", SkillId.Judgment=>"Rail", SkillId.Scope=>"Lock",
+                SkillId.Reaper or SkillId.Slash or SkillId.Blades=>"BladeNet", SkillId.VoidPulse or SkillId.Abyss=>"Disrupt",
+                SkillId.Link or SkillId.Prism or SkillId.Fortress=>"Sanctuary", SkillId.Hive=>"Drone",
+                SkillId.Night=>"Cloak", SkillId.Frenzy=>"Volley", SkillId.Falcon or SkillId.Overdrive=>"Shock",
                 SkillId.SideSlip=>"SlipWing",SkillId.BladeNet=>"BladeNet",SkillId.TwinWave=>"TwinWave",
                 SkillId.Gravity=>"Gravity",SkillId.Echo=>"Double",SkillId.Corridor=>"Corridor",
                 SkillId.Missiles=>"Rocket",SkillId.Shield=>"Shield",SkillId.BombRun=>"Door",
@@ -111,34 +116,51 @@ namespace BayBay
                 SkillId.Emp=>"Emp",SkillId.Barrage=>"Volley",SkillId.Mines=>"Mine",
                 SkillId.PhaseShift=>"Phase",SkillId.Disrupt=>"Disrupt",SkillId.RepairLink=>"Drone",
                 SkillId.Sanctuary=>"Sanctuary",SkillId.Volley=>"Slam",SkillId.Apocalypse=>"Charge",_=>"Dash"};
-            Sfx.Play(sound,Pos,IsPlayer?.74f:.48f);
+            bool ultimate=data.ultimate.id==id;
+            bool move=data.maneuver.id==id;
+            if(!shown && !IsPlayer)return;
+            if(Signature==null || (!ultimate && !move)) Sfx.Play(sound,Pos,IsPlayer?.74f:.48f);
+            if(ultimate)
+            {
+                Fx.Ring(Pos,AbilityColor,13,.56f);
+                Fx.Spark(Pos,AbilityColor,24,16);
+                if(IsPlayer)CameraRig.Shake(.16f);
+            }
             if(Signature!=null && shown)
             {
                 bool second=data.skill2.id==id;
-                Sfx.Play(second?Signature.E:Signature.Q,Pos,IsPlayer?.37f:.21f);
+                Sfx.Play(ultimate?Signature.Ult:move?Signature.C:second?Signature.E:Signature.Q,
+                    Pos,ultimate?(IsPlayer?.86f:.5f):move?.54f:IsPlayer?.37f:.21f);
+                if(ultimate)
+                {
+                    for(int j=1;j<=(Sfx.Quality==0?1:3);j++)
+                        Fx.Wave(Signature,Pos+Forward*(3*j),Facing*Quaternion.Euler(0,0,15*j),9+2*j,.38f+.18f*j,j%2!=0);
+                    Fx.Pulse(Pos,Signature.Edge,7,.36f);
+                }
+                if(move)Fx.Streak(Pos,-Forward*25,Signature.Edge,.55f,.3f);
                 Fx.Wave(Signature,Pos,Facing,second?9:6,second?.62f:.4f);
                 if(second && Sfx.Quality>0) Fx.Wave(Signature,Pos+Forward*2,Facing,6,.54f,true);
             }
             switch(id)
             {
-                case SkillId.SideSlip: case SkillId.BladeNet:
+                case SkillId.Blades: case SkillId.SideSlip: case SkillId.BladeNet:
                     rig?.ExpandWings(.48f);
                     foreach(var n in bladeTips) Fx.Beam(rig?.Origin(n)??Pos,Pos,Lime);
                     break;
-                case SkillId.TwinWave: case SkillId.Gravity:
+                case SkillId.Resonate: case SkillId.TwinWave: case SkillId.Gravity:
                     rig?.ExpandWings(.75f);
                     foreach(var m in muzzles) Fx.Ring(m.position,Color.cyan,4,.35f);
                     break;
-                case SkillId.Echo: case SkillId.Corridor:
+                case SkillId.Prism: case SkillId.Echo: case SkillId.Corridor:
                     rig?.ExpandWings(1.4f); Fx.Halo(transform,Rose,6,.68f);break;
                 case SkillId.PhaseShift:case SkillId.Cloak:
                     Fx.Pulse(Pos,violet,6,.3f); Fx.Spark(Pos,violet,19,6);break;
-                case SkillId.Disrupt:case SkillId.Emp:
+                case SkillId.Abyss: case SkillId.VoidPulse: case SkillId.Disrupt:case SkillId.Emp:
                     Fx.Halo(transform,violet,5,.45f);break;
-                case SkillId.Sanctuary:case SkillId.RepairLink:case SkillId.HealPulse:
+                case SkillId.Link: case SkillId.Sanctuary:case SkillId.RepairLink:case SkillId.HealPulse:
                     Fx.Halo(rig?.Point("Sanctuary_Origin")??transform,mint,id==SkillId.Sanctuary?8:5,1.55f);
                     Fx.Spark(Pos,mint,15,5);break;
-                case SkillId.Volley:case SkillId.Apocalypse:case SkillId.BombRun:
+                case SkillId.Thermal: case SkillId.Volley:case SkillId.Apocalypse:case SkillId.BombRun:
                     Fx.Flash(Pos+Forward*3,new Color(1,.36f,.05f),3);
                     Sfx.Play("Door",Pos,.65f);break;
                 case SkillId.RailShot:case SkillId.Barrage:case SkillId.Missiles:

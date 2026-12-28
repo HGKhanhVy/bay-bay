@@ -392,8 +392,13 @@ namespace BayBay
             if (r.MiniReady && tapAt < 0) tapAt = Time.time + (Random.value < .7f ? .15f : 9);
             if (!r.MiniReady) tapAt = -1; else if (Time.time > tapAt) { r.gasDown = true; tapAt = Time.time + 9; }
 
-            for (int i = 0; i < 2; i++) r.skill[i] = false;
-            if (Time.time > skillAt && !r.Finished && rm.Clock > 0) { skillAt = Time.time + Random.Range(.5f, 1.3f); int i = Random.Range(0, 2); if (Random.value < .5f && rm.WantsSkill(r, i)) r.skill[i] = true; }
+            for (int i = 0; i < 4; i++) r.skill[i] = false;
+            if (Time.time > skillAt && !r.Finished && rm.Clock > 0) { skillAt = Time.time + Random.Range(.5f, 1.3f); int i = Random.Range(0, 4);
+                if (Random.value < .5f && rm.WantsSkill(r, i))
+                {
+                    if(i==2)r.plane.command=r.plane.data.airRole==AirRole.Tank?2:r.lat>0?-1:1;
+                    r.skill[i]=true;
+                } }
 
             bool has = RaceManager.Items ? r.items[0] != RaceItem.None : r.nitros > 0;
             if (!has || r.Finished) { useAt = -1; return; }

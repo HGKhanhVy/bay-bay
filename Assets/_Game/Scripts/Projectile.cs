@@ -14,14 +14,16 @@ namespace BayBay
         Renderer body;
         Vector3 dir;
         float damage, speed, left, blast, turn;
-        bool missile;
+        bool missile,mark,ultimate;
+        float pierce;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void ResetPools() { bulletPool.Clear(); missilePool.Clear(); }
 
-        public static void Fire(PlaneController owner, Team team, Vector3 pos, Vector3 dir, float damage, float speed, float range)
+        public static void Fire(PlaneController owner, Team team, Vector3 pos, Vector3 dir, float damage, float speed, float range,bool tag=false,float penetration=0)
         {
             var p = Get(bulletPool, false);
+            p.mark=tag;p.pierce=penetration;
             p.Init(owner, team, pos, dir, damage, speed, range, 0);
             p.transform.localScale = damage > 100 ? new Vector3(.62f, .62f, 9) : new Vector3(.4f, .4f, 5);
             p.body.sharedMaterial = MatchManager.I.config.GlowMat(team);
@@ -33,11 +35,11 @@ namespace BayBay
             else p.body.SetPropertyBlock(null);
         }
 
-        public static void FireMissile(PlaneController owner, Vector3 pos, Vector3 dir, float damage, float speed, float range, float blast, float turn, PlaneController target)
+        public static void FireMissile(PlaneController owner, Vector3 pos, Vector3 dir, float damage, float speed, float range, float blast, float turn, PlaneController target,bool fromUlt=false)
         {
             var p = Get(missilePool, true);
             p.Init(owner, owner.team, pos, dir, damage, speed, range, blast);
-            p.turn = turn; p.target = target; p.transform.localScale = Vector3.one * 2.6f;
+            p.ultimate=fromUlt; p.turn = turn; p.target = target; p.transform.localScale = Vector3.one * 2.6f;
             Fx.Tint(p.transform, owner.team);
         }
 
@@ -56,7 +58,7 @@ namespace BayBay
 
         void Init(PlaneController o, Team t, Vector3 pos, Vector3 d, float dmg, float spd, float range, float bl)
         {
-            owner = o; team = t; dir = d.normalized; damage = dmg; speed = spd; left = range; blast = bl; target = null;
+            lostLock=false;owner = o; team = t; dir = d.normalized; damage = dmg; speed = spd; left = range; blast = bl; target = null;
             transform.SetPositionAndRotation(pos, Quaternion.LookRotation(dir));
         }
 
@@ -85,14 +87,16 @@ namespace BayBay
             if (left <= 0) { if (missile) Impact(null); else Release(); }
         }
 
+        bool lostLock;
         void Home()
         {
+            if(lostLock || owner && owner.Jammed || target && target.Evading){lostLock=true;target=null;return;}
             if (!target || !target.Alive || !target.VisibleTo(team))
             {
                 target = null; float best = 170 * 170;
                 foreach (var p in PlaneController.Planes)
                 {
-                    if (p.team == team || !p.Alive || !p.VisibleTo(team)) continue;
+                    if (p.team == team || p.Evading || !p.Alive || !p.VisibleTo(team)) continue;
                     var v = p.Pos - transform.position;
                     if (v.sqrMagnitude < best && Vector3.Dot(v.normalized, dir) > .5f) { best = v.sqrMagnitude; target = p; }
                 }
@@ -111,11 +115,16 @@ namespace BayBay
             if (blast > 0)
             {
                 Fx.Explosion(pos, 1);
-                Damageable.Explode(pos, blast, damage, team, owner);
+                Damageable.Explode(pos, blast, damage, team, owner,ultimate);
             }
             else
             {
-                if (d) d.TakeDamage(damage, owner);
+                if (d is PlaneController victim)
+                {
+                    if(mark && owner && !victim.Protected)owner.Mark(victim);
+                    victim.Strike(damage,owner,-dir,pierce);
+                }
+                else if (d) d.TakeDamage(damage, owner);
                 var fx=owner ? owner.Signature : null;
                 Fx.Spark(pos, fx?.Edge ?? GameConfig.TeamColor(team), 6, 6);
                 Sfx.Play(fx?.Hit ?? Sfx.Hit, pos, .25f);
