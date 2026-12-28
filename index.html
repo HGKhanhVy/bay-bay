@@ -38,13 +38,13 @@
   };
   // Read physical positions even when Telex/IME changes key, keyCode or composition.
   const codes = ["KeyW","KeyA","KeyS","KeyD","KeyQ","KeyE","KeyF","KeyR",
-    "KeyK","KeyC","Space","Tab","ArrowUp","ArrowLeft","ArrowDown","ArrowRight","ShiftLeft","ShiftRight"];
+    "KeyK","KeyC","Space","Tab","ArrowUp","ArrowLeft","ArrowDown","ArrowRight","ShiftLeft","ShiftRight","KeyV","AltLeft","AltRight"];
   const keys = { held: 0, pressed: 0 };
   const releaseKeys = () => { keys.held = keys.pressed = 0; };
   const typing = e => e.target instanceof HTMLElement &&
     (e.target.isContentEditable || e.target.matches("input,textarea,select"));
   addEventListener("keydown", e => {
-    if (!playing || document.hidden || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!playing || document.hidden || typing(e) || e.ctrlKey || e.metaKey || (e.altKey && !e.code.startsWith("Alt"))) return;
     const index = codes.indexOf(e.code);
     if (index < 0) return;
     e.preventDefault();
@@ -90,12 +90,12 @@
   try { const w = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 33)"], { type: "text/javascript" }))); w.onmessage = () => { if (queue.size && (document.hidden || performance.now() - last > 500)) flush(performance.now()); }; } catch (e) { }
   const fail = e => { msg.textContent = "Không tải được game: " + (e && e.message || e) + ". Hãy thử Chrome hoặc Edge bản mới."; };
   const s = document.createElement("script");
-  s.src = "Build/73ffe131436ecd2ac63922bc0e964d8e.loader.js";
+  s.src = "Build/b714eb2f9000071221c1ac4dff0a7046.loader.js";
   s.onerror = () => fail("thiếu tệp");
   s.onload = () => createUnityInstance(canvas, {
-    dataUrl: "Build/451bff0b2fcf42e307beb87f6ac2071b.data.unityweb",
-    frameworkUrl: "Build/efe72081982c0a685e55a9844b8ebeb0.framework.js.unityweb",
-    codeUrl: "Build/8140ca75a0868328990e8a84d3eed960.wasm.unityweb",
+    dataUrl: "Build/41153521a2239a44cb8a590f20409c17.data.unityweb",
+    frameworkUrl: "Build/828e7326b0ac1051b0fda9d205b61b28.framework.js.unityweb",
+    codeUrl: "Build/99db4e9bbf54b70c23de8f6c8c6f8f84.wasm.unityweb",
     streamingAssetsUrl: "StreamingAssets",
     companyName: "BayBay", productName: "Bay Bay", productVersion: "1.0",
     devicePixelRatio: Math.min(devicePixelRatio || 1, 1.5)
