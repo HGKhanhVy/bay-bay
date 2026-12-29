@@ -123,7 +123,7 @@ namespace BayBay
             var box = parts[0].bounds;
             foreach (var r in parts) box.Encapsulate(r.bounds);
             model.transform.position += Origin - box.center;
-            radius = box.extents.magnitude;
+            radius = box.extents.magnitude; model.name = e.id; model.AddComponent<BossMotion>();
             onSize?.Invoke(box.size); onStatus?.Invoke("");
             Aim();
         }
@@ -150,7 +150,7 @@ namespace BayBay
         public void OnDrag(PointerEventData e)
         {
             float k = 300f / Mathf.Max(1, Screen.height);
-            yaw += e.delta.x * k; pitch = Mathf.Clamp(pitch - e.delta.y * k, -85, 85);
+            yaw -= e.delta.x * k; pitch = Mathf.Clamp(pitch - e.delta.y * k, -85, 85);
         }
         public void OnScroll(PointerEventData e) => Zoom(e.scrollDelta.y > 0 ? .88f : 1.14f);
     }

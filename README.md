@@ -111,7 +111,7 @@ Chọn **ĐUA TỐC ĐỘ** hoặc **ĐUA ĐẠO CỤ** ở đầu màn chọn m
 Code nằm trong `Scripts/Race`: `RaceTrack` (hình dạng đường), `Racer` (cách bay, chỉ số), `RaceManager` (luật, đạo cụ, bot), `RaceHUD`, `RaceParts` (chỗ nối với game chính). Mỗi máy tự quyết định máy bay của mình có trúng đòn hay không. Kiểm thử: thêm `-mode 1` hoặc `-mode 2`.
 
 ## Bộ sưu tập boss
-14 tàu mẹ của ải viễn chinh, xem được không cần tài khoản: nút **Bộ sưu tập boss** ở màn đăng nhập, đảo nổi và màn chọn chế độ, hoặc mở link web có đuôi `?boss` (`?boss=Kraken` để vào thẳng một con). Kéo để xoay, lăn chuột để phóng to, phím ← → để đổi boss. Boss chưa tham gia trận đấu.
+14 tàu mẹ của ải viễn chinh, xem được không cần tài khoản: nút **Bộ sưu tập boss** ở màn đăng nhập, đảo nổi và màn chọn chế độ, hoặc mở link web có đuôi `?boss` (`?boss=Kraken` để vào thẳng một con). Boss có chuyển động chờ (`Scripts/BossMotion.cs`, theo tên khớp). Kéo để xoay, lăn chuột để phóng to, phím ← → để đổi boss. Boss chưa tham gia trận đấu.
 
 - `Scripts/BossGallery.cs`: màn hình, danh sách và phòng trưng bày. `Editor/BossImport.cs`: nhập mô hình, ghép prefab và đóng gói.
 - Mỗi boss là một gói riêng trong `StreamingAssets/Bosses`, được tạo khi build và chỉ tải lúc mở xem.
