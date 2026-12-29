@@ -10,6 +10,7 @@ namespace BayBay
     public class Seat
     {
         public int peer = -1, plane;
+        public int form = 1; // Cosmetic only. Never used to calculate stats or ownership.
         public string name = "";
         /// Khách đã bấm sẵn sàng. Chủ phòng thì không cần.
         public bool ready;
@@ -177,7 +178,12 @@ namespace BayBay
         {
             if(!Joined || !IsClient || InMatch)return;
             string proof=AuthClient.CurrentProfile?.equipProof??"";
-            link.Send(0,Pack(Msg.Ready,w=>{w.Write(v);if(v)w.Write(proof);}),true);
+            link.Send(0,Pack(Msg.Ready,w=>{
+                w.Write(v);
+                if(!v) return;
+                w.Write(proof);
+                w.Write((byte)AircraftEvolution.Owned(MatchManager.I.config.planes[Room[MySeat].plane].name));
+            }),true);
         }
         void CheckReady(Seat seat,bool ready,string proof)
         {
@@ -212,8 +218,27 @@ namespace BayBay
             Revision++;
             for (int i = 0; i < Seats; i++) if (Room[i].peer > 0) { int seat = i; link.Send(Room[i].peer, Pack(Msg.Room, w => { w.Write((byte)seat); w.Write(InMatch); WriteRoom(w); }), true); }
         }
-        void WriteRoom(BinaryWriter w) { w.Write((byte)MatchManager.Mode); foreach (var s in Room) { w.Write((short)s.peer); w.Write((byte)s.plane); w.Write(s.name); w.Write(s.ready); } }
-        void ReadRoom(BinaryReader r) { MatchManager.Mode = (GameMode)Mathf.Clamp(r.ReadByte(), 0, 2); foreach (var s in Room) { s.peer = r.ReadInt16(); s.plane = PlaneIndex(r.ReadByte()); s.name = Clean(r.ReadString()); s.ready = r.ReadBoolean(); } Revision++; }
+        // Append cosmetic data after the v29 payload so older peers can still join.
+        void WriteRoom(BinaryWriter w)
+        {
+            w.Write((byte)MatchManager.Mode);
+            foreach (var s in Room) { w.Write((short)s.peer); w.Write((byte)s.plane); w.Write(s.name); w.Write(s.ready); }
+            foreach (var s in Room) w.Write((byte)s.form);
+        }
+
+        static int ReadForm(BinaryReader r, int plane)
+        {
+            if (r.BaseStream.Position >= r.BaseStream.Length) return 1;
+            return AircraftEvolution.Stage(MatchManager.I.config.planes[plane].name, r.ReadByte());
+        }
+
+        void ReadRoom(BinaryReader r)
+        {
+            MatchManager.Mode = (GameMode)Mathf.Clamp(r.ReadByte(), 0, 2);
+            foreach (var s in Room) { s.peer = r.ReadInt16(); s.plane = PlaneIndex(r.ReadByte()); s.name = Clean(r.ReadString()); s.ready = r.ReadBoolean(); }
+            foreach (var s in Room) s.form = ReadForm(r, s.plane);
+            Revision++;
+        }
         static int PlaneIndex(int i) => Mathf.Clamp(i, 0, MatchManager.I ? MatchManager.I.config.planes.Length - 1 : 10);
 
         /// Chủ phòng bấm bắt đầu: chỗ trống giao cho bot rồi cả phòng cùng vào trận.
@@ -228,6 +253,11 @@ namespace BayBay
                 var used = Enumerable.Range(i / 3 * 3, 3).Where(k => k < i || Room[k].Human).Select(k => Room[k].plane).ToList();
                 Room[i].plane = Enumerable.Range(0, planes).Where(k => !used.Contains(k)).OrderBy(_ => UnityEngine.Random.value).First();
                 Room[i].name = names[n++];
+            }
+            foreach (var s in Room)
+            {
+                if (!s.Human) s.form = 1;
+                else if (s.peer == 0) s.form = AircraftEvolution.Owned(MatchManager.I.config.planes[s.plane].name);
             }
             InMatch = true;
             for (int i = 0; i < Seats; i++) if (Room[i].peer > 0) { int seat = i; link.Send(Room[i].peer, Pack(Msg.Start, w => { w.Write((byte)seat); WriteRoom(w); }), true); }
@@ -321,7 +351,13 @@ namespace BayBay
                 case Msg.Pick: if (!InMatch) { Room[seat].check++; Room[seat].ready=false; Room[seat].plane = PlaneIndex(r.ReadByte()); SendRoom(); } break;
                 case Msg.Name: if (!InMatch) { Room[seat].name = Clean(r.ReadString()); SendRoom(); } break;
                 case Msg.Swap: if (!InMatch) DoSwap(from); break;
-                case Msg.Ready: if (!InMatch) { bool v=r.ReadBoolean(); CheckReady(Room[seat],v,v?r.ReadString():""); } break;
+                case Msg.Ready:
+                    if (InMatch) break;
+                    bool ready = r.ReadBoolean();
+                    string proof = ready ? r.ReadString() : "";
+                    Room[seat].form = ready ? ReadForm(r, Room[seat].plane) : 1;
+                    CheckReady(Room[seat], ready, proof);
+                    break;
                 case Msg.Me: if (p) p.ReadMotion(r, true); break;
                 case Msg.Bump: if (p) p.TakeDamage(p.maxHp * .04f, null); break;
                 case Msg.Skill:

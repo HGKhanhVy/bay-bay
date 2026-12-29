@@ -51,11 +51,15 @@ def export(name, blend, palette):
     root = sc.objects['Root']
     meshes = [ob for ob in root.children_recursive if ob.type=='MESH' and not ob.hide_render]
     icon(sc, name, meshes)
+    bake(name, palette, root, meshes, OUT / 'Models' / ('Plane_'+name+'.fbx'))
+
+def bake(name, palette, root, meshes, path, rigid=(), anchors=None):
+    sc = bpy.context.scene
     dg = bpy.context.evaluated_depsgraph_get()
     groups = defaultdict(list)
     for ob in meshes:
         parent = ob
-        while parent != root and not parent.animation_data:
+        while parent != root and not parent.animation_data and parent.name not in rigid:
             parent = parent.parent
         groups[parent].append(ob)
     top = bpy.data.objects.new('Plane_'+name, None)
@@ -76,7 +80,7 @@ def export(name, blend, palette):
     for part, objects in groups.items():
         pivot = part.matrix_world.translation
         label = 'Hull' if part == root else part.name
-        if part.type == 'MESH':
+        if part.type == 'MESH' and label not in rigid:
             label = 'Wing_Rail_' + ('L' if pivot.x < 0 else 'R') + '_' + str(len(output))
         verts, tris, normals, indices, slots = [], [], [], [], []
         for obj in objects:
@@ -96,7 +100,7 @@ def export(name, blend, palette):
         me = bpy.data.meshes.new('Game_'+label)
         me.from_pydata(verts, [], tris)
         for key in slots:
-            if key not in materials: materials[key] = bpy.data.materials.new(key)
+            if key not in materials: materials[key] = bpy.data.materials.get(key) or bpy.data.materials.new(key)
             me.materials.append(materials[key])
         me.polygons.foreach_set('material_index', indices)
         me.shade_smooth()
@@ -113,7 +117,9 @@ def export(name, blend, palette):
     for o in list(root.children_recursive):
         if o.type != 'EMPTY': continue
         k, pos = o.name, o.matrix_world.translation
-        if k.startswith(('Muzzle_', 'Wing_Trail_', 'Engine_Exhaust_', 'Disruptor_', 'Cluster_Drop_', 'Sanctuary_Origin')):
+        if anchors and k in anchors:
+            marker(k,pos,anchors[k])
+        elif k.startswith(('Muzzle_', 'Wing_Trail_', 'Engine_Exhaust_', 'Disruptor_', 'Cluster_Drop_', 'Sanctuary_Origin')):
             marker(k,pos)
         elif k.startswith('Pulse_'): marker('Muzzle_'+k[-1],pos)
         elif k=='Light_Pulse_Origin': marker('Muzzle_C',pos)
@@ -129,10 +135,12 @@ def export(name, blend, palette):
     bpy.context.view_layer.update()
     print('GAME',name,total,list(materials),[o.name for o in output],flush=True)
     assert any(o.name.startswith('Muzzle_') for o in output)
-    assert 'FINISHED' in bpy.ops.export_scene.fbx(filepath=str(OUT / 'Models' / (top.name+'.fbx')),
+    assert 'FINISHED' in bpy.ops.export_scene.fbx(filepath=str(path),
         use_selection=True,object_types={'EMPTY','MESH'},apply_scale_options='FBX_SCALE_ALL',
         axis_forward='-Z',axis_up='Y',use_space_transform=False,bake_anim=False,
         add_leaf_bones=False,use_triangles=True)
+    return total, list(materials)
 
-for ship, (source, colors) in SHIPS.items():
-    export(ship,source,colors)
+if __name__ == '__main__':
+    for ship, (source, colors) in SHIPS.items():
+        export(ship,source,colors)

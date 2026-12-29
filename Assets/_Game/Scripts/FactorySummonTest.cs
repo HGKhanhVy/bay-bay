@@ -48,6 +48,38 @@ namespace BayBay
                 Destroy(tex);
                 RenderTexture.active = prev;
             }
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-evolutionTest") >= 0)
+            {
+                int equipped=MatchManager.Selected;
+                SetStep(MenuStep.Workshop);
+                OpenWorkshop(true);
+                bool ok=true;
+                foreach (var id in new[]{"PhantomX","Seraph","Inferno","XichUng","SaoBang","ThietGiap","Mirage"})
+                {
+                    SelectWorkPlane(System.Array.FindIndex(workList,p=>p.name==id));
+                    int count=AircraftEvolution.MaxStage(id);
+                    ok &= formChoices[4].gameObject.activeSelf==(count==5);
+                    for(int i=0;i<count;i++)
+                    {
+                        formChoices[i].GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+                        yield return null;
+                        ok &= formPicker.gameObject.activeSelf && previewStar==i+1 && !deployed;
+                        Shot(id+"-T"+(i+1));
+                    }
+                    var toggle=poseLabel.GetComponentInParent<UnityEngine.UI.Button>();
+                    toggle.onClick.Invoke();
+                    yield return null;
+                    Shot(id+"-deployed");
+                    ok &= deployed;
+                    toggle.onClick.Invoke();
+                    ok &= !deployed;
+                }
+                SelectWorkPlane(System.Array.FindIndex(workList,p=>p.name=="Kite"));
+                ok &= !formPicker.gameObject.activeSelf && MatchManager.Selected==equipped;
+                Debug.Log($"EVOLUTION QA ok={ok}");
+                Application.Quit(ok ? 0 : 1);
+                yield break;
+            }
             if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-shardTest") >= 0)
             {
                 var seen = new HashSet<Sprite>();

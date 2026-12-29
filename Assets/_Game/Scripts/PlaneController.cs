@@ -75,17 +75,25 @@ namespace BayBay
             base.Awake();
             rb = GetComponent<Rigidbody>();
             col = GetComponent<Collider>();
+            BindVisual();
+        }
+
+        void BindVisual(int stage = 1)
+        {
+            int sweep = AircraftEvolution.Sweep(data.name,stage);
+            rotors.Clear(); barrels.Clear(); muzzles.Clear();
+            wingL = wingR = null;
             renderers = visual.GetComponentsInChildren<Renderer>();
             foreach (var t in visual.GetComponentsInChildren<Transform>())
             {
                 if (t.name.StartsWith("PropY")) rotors.Add(t);
                 if (t.name.StartsWith("Barrels")) barrels.Add(t);
                 if (t.name.StartsWith("Muzzle")) muzzles.Add(t);
-                if (t.name == "Wing_Left") wingL = t;
-                if (t.name == "Wing_Right") wingR = t;
+                if (sweep==0 && t.name == "Wing_Left") wingL = t;
+                if (sweep==0 && t.name == "Wing_Right") wingR = t;
             }
             if (muzzles.Count == 0) muzzles.Add(visual);
-            rig = SpecialistRig.Find(visual);
+            rig = SpecialistRig.Find(visual, sweep);
         }
 
         protected override void OnEnable() { base.OnEnable(); Planes.Add(this); }
@@ -95,8 +103,10 @@ namespace BayBay
         float supportPower=1;
         void OnDestroy(){if(runtimeData) Destroy(runtimeData);}
 
-        public void Setup(Team t, Vector3 spawn, string displayName, bool player)
+        public void Setup(Team t, Vector3 spawn, string displayName, bool player, int remoteStar = 1)
         {
+            int stage = player ? AircraftEvolution.Owned(data.name) : remoteStar;
+            if (AircraftEvolution.Apply(visual, data.name, stage)) BindVisual(stage);
             if(player && !NetGame.Online && AuthClient.LoggedIn)
             {
                 var record=System.Array.Find(AuthClient.OwnedAircrafts,a=>a.aircraftId==data.name);
@@ -115,6 +125,8 @@ namespace BayBay
                 }
             }
             team = t; ConfigureFlight(); DisplayName = displayName; IsPlayer = player; spawnPoint = spawn; name = displayName;
+            if (data.name == "Seraph" && stage >= 4) CameraClearance = 1.65f;
+            if (data.name == "Mirage" && stage == 4) CameraClearance = 4.2f;
             Fx.Tint(visual, t, true);
             var points = visual.GetComponentsInChildren<Transform>();
             trails = points.Where(p => p.name.StartsWith("Wing_Trail")).Select(p => Fx.Trail(p)).ToArray();
@@ -206,7 +218,7 @@ namespace BayBay
             visual.localPosition = Vector3.up * (Mathf.Sin(Time.time * 2.2f + GetInstanceID() % 7) * .15f);
             if (wingR) wingR.localRotation = Quaternion.Euler(data.wingTilt * fold, data.wingFold * fold, 0);
             if (wingL) wingL.localRotation = Quaternion.Euler(data.wingTilt * fold, -data.wingFold * fold, 0);
-            rig?.Animate(dt, yawRate / data.turn);
+            rig?.Animate(dt, yawRate / data.turn, Cloaked || (racer != null && racer.Cloaked),fold);
             foreach (var r in rotors) r.Rotate(0, 1700 * dt, 0, Space.Self);
             barrelSpin = Mathf.MoveTowards(barrelSpin, fire ? 1500 : 0, 2600 * dt);
             foreach (var b in barrels) b.Rotate(0, 0, barrelSpin * dt, Space.Self);

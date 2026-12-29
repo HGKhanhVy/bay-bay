@@ -143,6 +143,11 @@ namespace BayBay
             }
             switch(id)
             {
+                case SkillId.Dive: rig?.ExpandWings(1.15f);break;
+                case SkillId.Falcon: rig?.ExpandWings(7);break;
+                case SkillId.Overdrive: rig?.ExpandWings(3);break;
+                case SkillId.Meteor: rig?.ExpandWings(2.5f);break;
+                case SkillId.Fortress: rig?.ExpandWings(6);break;
                 case SkillId.Blades: case SkillId.SideSlip: case SkillId.BladeNet:
                     rig?.ExpandWings(.48f);
                     foreach(var n in bladeTips) Fx.Beam(rig?.Origin(n)??Pos,Pos,Lime);
@@ -152,10 +157,12 @@ namespace BayBay
                     foreach(var m in muzzles) Fx.Ring(m.position,Color.cyan,4,.35f);
                     break;
                 case SkillId.Prism: case SkillId.Echo: case SkillId.Corridor:
+                    if(id==SkillId.Corridor) rig?.OpenBelly(4);
                     rig?.ExpandWings(1.4f); Fx.Halo(transform,Rose,6,.68f);break;
                 case SkillId.PhaseShift:case SkillId.Cloak:
                     Fx.Pulse(Pos,violet,6,.3f); Fx.Spark(Pos,violet,19,6);break;
                 case SkillId.Abyss: case SkillId.VoidPulse: case SkillId.Disrupt:case SkillId.Emp:
+                    if(id==SkillId.Abyss) rig?.ExpandWings(2.4f);
                     Fx.Halo(transform,violet,5,.45f);break;
                 case SkillId.Link: case SkillId.Sanctuary:case SkillId.RepairLink:case SkillId.HealPulse:
                     Fx.Halo(rig?.Point("Sanctuary_Origin")??transform,mint,id==SkillId.Sanctuary?8:5,1.55f);

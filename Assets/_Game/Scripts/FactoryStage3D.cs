@@ -38,6 +38,7 @@ namespace BayBay
         sealed class DisplayModel
         {
             public GameObject root;
+            public SpecialistRig rig;
             public float scale;
             public TrailRenderer[] trails;
             public Transform[] flames, cores, sockets;
@@ -46,6 +47,7 @@ namespace BayBay
         readonly Dictionary<string,DisplayModel> displayModels=new();
         GameObject currentModel;
         string currentAsset = "";
+        string currentModelKey;
         bool isLimited, active, looping, apexSoundPlayed;
         float loopTime, yaw = IdleYaw, pitch = IdlePitch, yawVel, heldAt = -10f;
         float ringSpinMul = 1f, hoverScale = 1f, shockTimer = -1f, exhaustEmitAcc, idleSparkAcc;
@@ -521,7 +523,7 @@ namespace BayBay
             else if (motes && !motes.isPlaying) motes.Play();
         }
 
-        public void ShowPlane(PlaneData data, bool limited)
+        public void ShowPlane(PlaneData data, bool limited, int star = 1)
         {
             bool themeChanged = isLimited != limited;
             isLimited = limited;
@@ -532,7 +534,10 @@ namespace BayBay
             }
 
             if (!data || !data.prefab) return;
-            if (currentAsset == data.name && currentModel) return;
+            int stage = AircraftEvolution.Stage(data.name, star);
+            var key = stage == 1 ? data.name : $"{data.name}_T{stage}";
+            if (currentModelKey == key && currentModel) return;
+            currentModelKey = key;
             currentAsset = data.name;
 
             if (currentModel) currentModel.SetActive(false);
@@ -541,7 +546,7 @@ namespace BayBay
             flameCores.Clear();
             exhaustSockets.Clear();
 
-            if(displayModels.TryGetValue(currentAsset,out var cached))
+            if(displayModels.TryGetValue(key,out var cached))
             {
                 currentModel=cached.root;
                 modelScaleFactor=cached.scale;
@@ -558,6 +563,7 @@ namespace BayBay
             var src = pc && pc.visual ? pc.visual.gameObject : data.prefab;
             // Giữ nguyên màu gốc của máy bay (KHÔNG gọi Fx.Tint Team.Blue!)
             currentModel = Instantiate(src, jetModelHolder, false);
+            AircraftEvolution.Apply(currentModel.transform, data.name, stage);
             currentModel.transform.localPosition = Vector3.zero;
             currentModel.transform.localRotation = Quaternion.identity;
             currentModel.transform.localScale = Vector3.one;
@@ -614,10 +620,17 @@ namespace BayBay
                 }
             }
 
-            displayModels[currentAsset]=new DisplayModel{root=currentModel,scale=modelScaleFactor,
+            displayModels[key]=new DisplayModel{root=currentModel,scale=modelScaleFactor,
+                rig=stage>1 ? SpecialistRig.Find(currentModel.transform,AircraftEvolution.Sweep(data.name,stage)) : null,
                 trails=trails.ToArray(),flames=flames.ToArray(),cores=flameCores.ToArray(),sockets=exhaustSockets.ToArray()};
             ApplyTrailColors();
             ResetPose();
+        }
+
+        public void PreviewDeployment(bool open)
+        {
+            if (!currentModel || !displayModels.TryGetValue(currentModelKey,out var display) || display.rig==null) return;
+            display.rig.PreviewDeployment(open);
         }
 
         static Bounds CalcLocalBounds(GameObject root)

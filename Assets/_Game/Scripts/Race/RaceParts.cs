@@ -25,14 +25,14 @@ namespace BayBay
         void BuildRaceRoom()
         {
             var room = NetGame.I.Room; int me = NetGame.I.MySeat;
-            Slots = room.Select((s, i) => Entrant(s.plane, i == me ? Team.Blue : Team.Red, s.name, i == me, i)).ToArray();
+            Slots = room.Select((s, i) => Entrant(s.plane, i == me ? Team.Blue : Team.Red, s.name, i == me, i, s.form)).ToArray();
             RunRace(Slots, me, i => i == me || NetGame.IsHost && !room[i].Human, i => !room[i].Human);
         }
 
-        PlaneController Entrant(int plane, Team t, string who, bool mine, int slot)
+        PlaneController Entrant(int plane, Team t, string who, bool mine, int slot, int form = 1)
         {
             var p = Instantiate(config.planes[plane].prefab).GetComponent<PlaneController>(); p.Slot = slot;
-            p.Setup(t, new Vector3(0, ArenaGrid.MidY, 0), who, mine); if (mine) Player = p; return p;
+            p.Setup(t, new Vector3(0, ArenaGrid.MidY, 0), who, mine, form); if (mine) Player = p; return p;
         }
 
         void RunRace(PlaneController[] ps, int me, Func<int, bool> local, Func<int, bool> bot)

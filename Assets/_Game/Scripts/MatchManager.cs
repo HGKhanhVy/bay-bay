@@ -98,6 +98,8 @@ namespace BayBay
             if(!previewOnly) Selected = index;
             if (showroom) Destroy(showroom);
             showroom = Instantiate(config.planes[index].prefab.GetComponent<PlaneController>().visual.gameObject, CameraRig.ShowroomPos, Quaternion.identity);
+            string id = config.planes[index].name;
+            AircraftEvolution.Apply(showroom.transform, id, AircraftEvolution.Owned(id));
             ShowroomRadius = Reach(showroom);
             Fx.Tint(showroom.transform, Team.Blue, true);
             showroom.SetActive(showroomVisible);
@@ -196,7 +198,7 @@ namespace BayBay
                 var t = i < 3 ? Team.Blue : Team.Red; bool mine = i == NetGame.I.MySeat;
                 var p = Slots[i] = Instantiate(config.planes[room[i].plane].prefab).GetComponent<PlaneController>();
                 p.Slot = i;
-                p.Setup(t, (t == Team.Blue ? blueSpawns : redSpawns)[i % 3].position, room[i].name, mine);
+                p.Setup(t, (t == Team.Blue ? blueSpawns : redSpawns)[i % 3].position, room[i].name, mine, room[i].form);
                 if (mine) { Player = p; p.gameObject.AddComponent<PlayerInput>(); }
                 else if (NetGame.IsHost && !room[i].Human) AddBot(p, i);
                 else p.MakeRemote();

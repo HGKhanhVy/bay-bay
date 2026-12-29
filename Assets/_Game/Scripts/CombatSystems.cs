@@ -176,6 +176,7 @@ namespace BayBay
             if(data.airRole==AirRole.Tank)
             {
                 GuardSide=direction;guardEnd=Time.time+1.5f;perfect=true;
+                rig?.GuardPlate(direction,1.5f);
                 Fx.Gate(Pos+GuardNormal*5,GuardNormal,AbilityColor,6,.45f);
             }
             else

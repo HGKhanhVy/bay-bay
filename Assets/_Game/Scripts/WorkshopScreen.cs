@@ -31,6 +31,11 @@ namespace BayBay
         Text workCode, workName, workRole, workAction, shardCount, shardState, dialogTitle, dialogBody, workSound;
         Button workPrev, workNext, workActionBtn, quickUpgradeBtn;
         Image actionFill;
+        Image formPicker;
+        readonly Image[] formChoices = new Image[5];
+        Text formLabel, poseLabel;
+        int previewStar;
+        bool deployed;
 
         Image WBox(Transform parent, float x, float y, float w, float h, Color c)
             => Img(parent, Mid, new Vector2(x,y),new Vector2(w,h),c);
@@ -138,8 +143,39 @@ namespace BayBay
             Wire(supply,"Daily supplies",SupplyDetails);
             supplyLabel=WText(supply.transform,0,17,482,"",22,WIce);
             supplyHint=WText(supply.transform,0,-16,482,"",19,Color.white);
+            formPicker=WBox(workshop,19,394,710,78,WInk);
+            formLabel=WText(formPicker.transform,-247,0,204,"",22,WIce);
+            for(int i=0;i<5;i++)
+            {
+                int stage=i+1;
+                var button=formChoices[i]=WBox(formPicker.transform,-100+i*60,0,54,53,WBlue);
+                WText(button.transform,0,0,52,Roman[i],22,Color.white);
+                Wire(button,"Form "+stage,()=>ShowForm(stage,false));
+            }
+            var pose=WBox(formPicker.transform,258,0,164,53,WBlue);
+            poseLabel=WText(pose.transform,0,0,158,"Triển khai",20,Color.white);
+            Wire(pose,"Deploy",()=>ShowForm(previewStar,!deployed));
             BuildMaterials();
             BuildWorkDialog();
+        }
+
+        void ShowForm(int star, bool open)
+        {
+            var p=workList[workIndex];
+            previewStar=AircraftEvolution.Stage(p.name,star);
+            deployed=open && previewStar>1;
+            formLabel.text=previewStar==WorkRecord(p)?.star ? "Đang sở hữu" : "Xem trước";
+            int count=AircraftEvolution.MaxStage(p.name);
+            for(int i=0;i<formChoices.Length;i++)
+            {
+                formChoices[i].gameObject.SetActive(i<count);
+                formChoices[i].rectTransform.anchoredPosition=new Vector2(-100+i*60+(5-count)*30,0);
+                formChoices[i].color=i+1==previewStar ? new Color(.02f,.51f,.58f) : WBlue;
+            }
+            poseLabel.transform.parent.gameObject.SetActive(previewStar>1);
+            poseLabel.text=deployed ? "Thu gọn" : "Triển khai";
+            factoryStage3D.ShowPlane(p,PlaneTier(p.name)==GachaRarity.SSR,previewStar);
+            factoryStage3D.PreviewDeployment(deployed);
         }
 
         void BuildWorkshopHeader()
@@ -329,6 +365,7 @@ namespace BayBay
             workSound.text=muted?"Bật âm":"Tắt âm";
             assembly=shards;
             matPage.gameObject.SetActive(materials);
+            formPicker.gameObject.SetActive(false);
             workPart=0;
             for(int i=0;i<3;i++)
             {
@@ -383,7 +420,10 @@ namespace BayBay
             workRole.text=AircraftCatalogSync.RoleName(p);
             foreach(Transform child in workRoleMark.transform)Destroy(child.gameObject);
             RoleIcon(workRoleMark.transform,role?.icon,role?.Accent??WIce);
-            factoryStage3D.ShowPlane(p, PlaneTier(p.name)==GachaRarity.SSR);
+            bool supports=AircraftEvolution.Supports(p.name);
+            formPicker.gameObject.SetActive(supports);
+            if(supports) ShowForm(record?.star??1,false);
+            else factoryStage3D.ShowPlane(p, PlaneTier(p.name)==GachaRarity.SSR);
             factoryStage3D.ResetPose();
             if(assembly)
             {

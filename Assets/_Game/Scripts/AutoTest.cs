@@ -12,6 +12,7 @@ namespace BayBay
     /// BayBay.exe -autotest <thư mục ảnh> [-plane 0..13] [-fast 1]
     public class AutoTest : MonoBehaviour
     {
+        internal static int PreviewForm { get; private set; }
         static string Arg(string n) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, n); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -214,6 +215,7 @@ namespace BayBay
             }
             var mm = MatchManager.I;
             if (Arg("-net") != null) { yield return Net(Arg("-net"), plane, dir); yield break; }
+            if (int.TryParse(Arg("-form"), out int form)) PreviewForm = form;
             int mode = int.Parse(Arg("-mode") ?? "0"); NetGame.I.SetMode((GameMode)mode); yield return null;
             HUD.I.Pick(plane);
             yield return new WaitForSeconds(1);
