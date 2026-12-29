@@ -60,10 +60,10 @@ namespace BayBay
         const float FirstReady = 6; // vừa xuất phát chưa dùng được
 
         /// Đối thủ đang tàng hình thì không vẽ.
-        public bool HiddenFromMe(Racer r) => r.Cloaked && Me != null && Foe(Me, r) && MatchManager.I.State == MatchState.Playing;
+        public bool HiddenFromMe(Racer r) => r.parked || r.Cloaked && Me != null && Foe(Me, r) && MatchManager.I.State == MatchState.Playing;
 
         float Ahead(Racer r, Racer o) => o.total - r.total;
-        IEnumerable<Racer> Targets(Racer r, float reach) => Racers.Where(o => Foe(r, o) && !o.Cloaked && Ahead(r, o) > 0 && Ahead(r, o) < reach).OrderBy(o => o.total);
+        IEnumerable<Racer> Targets(Racer r, float reach) => Racers.Where(o => Foe(r, o) && !o.Cloaked && !o.parked && Ahead(r, o) > 0 && Ahead(r, o) < reach).OrderBy(o => o.total);
 
         int MaskFor(Racer r, SkillId id)
         {

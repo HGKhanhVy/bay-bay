@@ -16,6 +16,8 @@ namespace BayBay
         public readonly int slot;
         public readonly float top, turn, charge;
         public bool local = true, bot;
+        /// Đã bị loại khỏi ải viễn chinh: đứng ngoài cuộc đua.
+        public bool parked;
 
         // --- Điều khiển ---
         public float steer;            // [-1, 1]

@@ -110,8 +110,19 @@ Chọn **ĐUA TỐC ĐỘ** hoặc **ĐUA ĐẠO CỤ** ở đầu màn chọn m
 
 Code nằm trong `Scripts/Race`: `RaceTrack` (hình dạng đường), `Racer` (cách bay, chỉ số), `RaceManager` (luật, đạo cụ, bot), `RaceHUD`, `RaceParts` (chỗ nối với game chính). Mỗi máy tự quyết định máy bay của mình có trúng đòn hay không. Kiểm thử: thêm `-mode 1` hoặc `-mode 2`.
 
+## Ải viễn chinh
+Chế độ PvE chơi một mình theo `Docs/Expedition.md`. Vào từ nút **Ải viễn chinh** ở màn chọn chế độ, cổng cùng tên trên đảo nổi, hoặc link `?vienchinh` (`?vienchinh=mo` mở sẵn mọi ải để xem thử).
+
+Đã có chương 1 đến 5 của ba nhánh Thường, Tinh anh và Đua xe, tổng 105 ải, mỗi ải ba mức sao. Boss là Goliath, vũ khí tăng dần từ MK-I đến Overlord. Tinh anh thêm bão điện từ, giáp phản lực, thiên thạch, nhiễu radar, tiếp viện, cuồng nộ và vùng cấm bay.
+
+- Bảng ải, độ khó, lực chiến đề xuất: `Scripts/Expedition/ExpeditionData.cs`
+- Luật nhiệm vụ: `ExpeditionRun.cs` (bay chiến đấu), `ExpeditionRace.cs` (đua). Tàu mẹ: `BossController.cs`
+- Sao chỉ lưu trên máy theo tài khoản. Chưa phát thưởng, vì server chưa xác minh được kết quả trận.
+- Chưa làm: đội 3 người, rương và phần thưởng, năng lượng, càn quét, chương 6 đến 70.
+- Kiểm thử: `BayBay.exe -autotest <thư mục> -exp NORMAL_01_07,RACE_02_03 -stars 1 [-shots 1]` để máy tự lái và ghi kết quả.
+
 ## Bộ sưu tập boss
-14 tàu mẹ của ải viễn chinh, xem được không cần tài khoản: nút **Bộ sưu tập boss** ở màn đăng nhập, đảo nổi và màn chọn chế độ, hoặc mở link web có đuôi `?boss` (`?boss=Kraken` để vào thẳng một con). Boss có chuyển động chờ (`Scripts/BossMotion.cs`, theo tên khớp). Kéo để xoay, lăn chuột để phóng to, phím ← → để đổi boss. Boss chưa tham gia trận đấu.
+14 tàu mẹ của ải viễn chinh, xem được không cần tài khoản: nút **Bộ sưu tập boss** ở màn đăng nhập, đảo nổi và màn chọn chế độ, hoặc mở link web có đuôi `?boss` (`?boss=Kraken` để vào thẳng một con). Boss có chuyển động chờ (`Scripts/BossMotion.cs`, theo tên khớp). Kéo để xoay, lăn chuột để phóng to, phím ← → để đổi boss. Goliath đã vào trận ở Ải viễn chinh; 13 boss còn lại mới chỉ để xem.
 
 - `Scripts/BossGallery.cs`: màn hình, danh sách và phòng trưng bày. `Editor/BossImport.cs`: nhập mô hình, ghép prefab và đóng gói.
 - Mỗi boss là một gói riêng trong `StreamingAssets/Bosses`, được tạo khi build và chỉ tải lúc mở xem.

@@ -20,7 +20,7 @@ namespace BayBay
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void ResetPools() { bulletPool.Clear(); missilePool.Clear(); }
 
-        public static void Fire(PlaneController owner, Team team, Vector3 pos, Vector3 dir, float damage, float speed, float range,bool tag=false,float penetration=0)
+        public static void Fire(PlaneController owner, Team team, Vector3 pos, Vector3 dir, float damage, float speed, float range,bool tag=false,float penetration=0,float orb=0)
         {
             var p = Get(bulletPool, false);
             p.mark=tag;p.pierce=penetration;
@@ -33,6 +33,13 @@ namespace BayBay
                 Fx.PaintJet(p.body,Color.Lerp(GameConfig.TeamColor(team),owner.Signature.Core,.56f));
             }
             else p.body.SetPropertyBlock(null);
+            if(orb>0) p.transform.localScale=Vector3.one*orb;
+        }
+
+        /// Cầu năng lượng bay chậm của tàu mẹ, to để dễ nhìn mà né.
+        public static void FireOrb(Team team, Vector3 pos, Vector3 dir, float damage, float speed, float range)
+        {
+            Fire(null, team, pos, dir, damage, speed, range, false, 0, 3.4f);
         }
 
         public static void FireMissile(PlaneController owner, Vector3 pos, Vector3 dir, float damage, float speed, float range, float blast, float turn, PlaneController target,bool fromUlt=false)

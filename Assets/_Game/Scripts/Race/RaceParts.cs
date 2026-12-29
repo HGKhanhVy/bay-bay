@@ -18,7 +18,7 @@ namespace BayBay
         {
             Selected = index; string[] names = { "Én Xanh", "Hải Âu", "Cú Mèo", "Đại Bàng", "Chim Sẻ" };
             var pool = Enumerable.Range(0, config.planes.Length).Where(i => i != index).OrderBy(_ => Random.value).Prepend(index).ToArray();
-            var ps = Enumerable.Range(0, 6).Select(i => Entrant(pool[i % pool.Length], i == 0 ? Team.Blue : Team.Red, i == 0 ? NetGame.PlayerName : names[i - 1], i == 0, i)).ToArray();
+            var ps = Enumerable.Range(0, ExpeditionRace.Field).Select(i => Entrant(pool[i % pool.Length], i == 0 ? Team.Blue : Team.Red, i == 0 ? NetGame.PlayerName : names[i - 1], i == 0, i)).ToArray();
             RunRace(ps, 0, _ => true, i => i != 0);
         }
 
@@ -40,6 +40,7 @@ namespace BayBay
             if (showroom) Destroy(showroom);
             Racing = true; State = MatchState.Playing;
             var g = new GameObject("RaceManager"); g.AddComponent<RaceManager>().Begin(ps, me, local, bot); g.AddComponent<RaceInput>();
+            if (ExpeditionRun.Stage != null && !NetGame.Online) g.AddComponent<ExpeditionRace>().Begin();
             HUD.I.OnRaceStart(); MouseLock.Set(true);
         }
 

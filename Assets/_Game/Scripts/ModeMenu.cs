@@ -23,7 +23,7 @@ namespace BayBay
 
     public partial class HUD
     {
-        enum MenuStep { Auth, LobbyHub, Factory, Workshop, Modes, Aircraft, Room, Bosses }
+        enum MenuStep { Auth, LobbyHub, Factory, Workshop, Modes, Aircraft, Room, Bosses, Expedition }
         MenuStep step;
         RectTransform layout, modeScreen, hangarScreen, lobbyScreen, helpOverlay;
         InputField codeInput, pilotInput;
@@ -71,12 +71,14 @@ namespace BayBay
             if(AuthClient.LoggedIn && AuthClient.OwnedAircrafts.Length>0)ApplyServerBootstrapToUI();
             BuildAuth();
             BuildBossGallery();
+            BuildExpedition();
             wasJoined = NetGame.I.Joined;
             bool bypass = ShouldBypassAuth();
             if (bypass) hubEntered = true;
             SetStep(bypass ? (wasJoined ? MenuStep.Room : AuthClient.LoggedIn ? MenuStep.LobbyHub : MenuStep.Modes) : MenuStep.Auth);
             if (bypass && !wasJoined) JoinFromLink();
             BossesFromLink();
+            ExpeditionFromLink(); expReady = true;
         }
 
         /// Khoảng trống dành cho máy bay trưng bày, theo khung 1920 x 1080: x, y lệch khỏi tâm màn hình (y hướng lên), z là bán kính.
@@ -271,6 +273,8 @@ namespace BayBay
             if (helpOverlay.gameObject.activeSelf) { helpOverlay.gameObject.SetActive(false); return; }
             if(step==MenuStep.Workshop){ LeaveWorkshop(); return; }
             if (step == MenuStep.Bosses) { LeaveBosses(); return; }
+            if (step == MenuStep.Expedition) { BackExpedition(); return; }
+            if (step == MenuStep.Aircraft && !equipping && !NetGame.I.Joined && ExpeditionRun.Stage is { } stage) { SetStep(MenuStep.Expedition); OpenMap(stage.type, stage.chapter, stage.index); return; }
             if (equipping || step != MenuStep.Aircraft || NetGame.I.Busy) return;
             if (NetGame.I.Joined && editingPlane && AuthClient.LoggedIn)
             {
@@ -285,7 +289,12 @@ namespace BayBay
         {
             // Phiên đăng nhập khôi phục xong khi đang xem boss: để người chơi xem tiếp, thoát ra mới về đảo nổi
             if (bossOpen && !NetGame.I.Joined && next == MenuStep.LobbyHub) { bossReturn = next; return; }
+            // Đăng nhập khôi phục xong khi đang xem Viễn chinh thì ở lại, thoát ra mới về đảo nổi
+            if (step == MenuStep.Expedition && expLinkUsed && next == MenuStep.LobbyHub && expReturn != MenuStep.LobbyHub && expScreen.gameObject.activeSelf) { expReturn = expHome = next; return; }
             bossOpen = false;
+            if (step == MenuStep.Expedition && next != step) ClosePanel();
+            // Rời Viễn chinh bằng bất kỳ đường nào cũng bỏ ải đang chọn, để trận sau là PvP bình thường
+            if (expReady && ExpeditionRun.Stage != null && next is not (MenuStep.Expedition or MenuStep.Aircraft)) SetExpStage(null, expStars);
             if(previewOnly && next!=MenuStep.Aircraft)
             {
                 mm.ShowPlane(MatchManager.Selected);
@@ -296,6 +305,8 @@ namespace BayBay
             if(workshop)workshop.gameObject.SetActive(inShop);
             bool bosses = step == MenuStep.Bosses;
             if (bossScreen) bossScreen.gameObject.SetActive(bosses);
+            if (expScreen) expScreen.gameObject.SetActive(step == MenuStep.Expedition);
+            bosses |= step == MenuStep.Expedition;
             bool auth = step == MenuStep.Auth, hub = step == MenuStep.LobbyHub, factory = step == MenuStep.Factory, modes = step == MenuStep.Modes, choosing = step == MenuStep.Aircraft;
             Sfx.Hangar(!modes && !hub && !factory && !inShop && !bosses);
             if (authScreen) authScreen.gameObject.SetActive(auth);
@@ -344,8 +355,9 @@ namespace BayBay
             helpText.text = m == 0 ? BattleKeys : HelpFor(MatchManager.Mode);
             lobbyModeText.text = ModeNames[m] + "  •  " + ModeRules[m];
             context.text = ModeNames[m] + (net.Joined ? "   /   Phòng " + net.Code : "   /   Chơi với bot");
+            if (ExpeditionRun.Stage is { } s && !net.Joined) context.text = $"Ải viễn chinh {s.Code}";
             backLabel.text = net.Joined && !editingPlane ? "Rời phòng" : "Quay lại";
-            confirmLabel.text = !net.Joined ? "VÀO TRẬN" : NetGame.IsHost ? "VÀO PHÒNG CHỜ" : "SẴN SÀNG";
+            confirmLabel.text = !net.Joined ? ExpeditionRun.Stage != null ? "XUẤT KÍCH" : "VÀO TRẬN" : NetGame.IsHost ? "VÀO PHÒNG CHỜ" : "SẴN SÀNG";
             // Đua là cá nhân: phòng chờ gộp thành một danh sách, không có đội.
             bool race = m != 0;
             swapBtn.SetActive(!race);

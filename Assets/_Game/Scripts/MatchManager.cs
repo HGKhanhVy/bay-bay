@@ -151,6 +151,7 @@ namespace BayBay
         public void StartMatch(int index)
         {
             if(!CanFly(index))return;
+            if (ExpeditionRun.Stage != null && !NetGame.Online) { StartExpedition(index); return; }
             if (Mode != GameMode.Battle) { StartRace(index); return; }
             Selected = index;
             if (showroom) Destroy(showroom);
@@ -254,7 +255,7 @@ namespace BayBay
             // Trên web, Esc vừa nhả chuột vừa có thể được gửi tới game: chỉ tính một lần.
             else if (k != null && k.escapeKey.wasPressedThisFrame && Time.unscaledTime > lostAt + .4f) TogglePause();
             if (State == MatchState.Menu && showroom && showroom.activeSelf) SpinShowroom();
-            if (State != MatchState.Playing || Racing) return;
+            if (State != MatchState.Playing || Racing || ExpeditionRun.I) return;
             Elapsed += Time.deltaTime;
             if (TimeLeft > 0) return;
             float b = blueBase.Hp / blueBase.maxHp, r = redBase.Hp / redBase.maxHp;
@@ -294,14 +295,16 @@ namespace BayBay
         {
             kills[victim.team == Team.Blue ? 1 : 0]++;
             if (killer) killer.Kills++;
+            if (ExpeditionRun.I) ExpeditionRun.I.OnKill(victim);
             Sfx.Kill(victim,killer);
             NetGame.I?.OnKill(victim, killer);
-            HUD.I.Feed((killer ? killer.DisplayName : "Căn cứ") + "  hạ  " + victim.DisplayName, GameConfig.TeamColor(victim.team == Team.Blue ? Team.Red : Team.Blue));
+            HUD.I.Feed((killer ? killer.DisplayName : ExpeditionRun.I && victim.team == Team.Blue ? ExpeditionRun.I.Boss ? "Tàu mẹ" : "Địch" : "Căn cứ") + "  hạ  " + victim.DisplayName, GameConfig.TeamColor(victim.team == Team.Blue ? Team.Red : Team.Blue));
         }
 
         public void End(Team winner, string reason, bool fromHost = false)
         {
             if (State == MatchState.Ended || NetGame.IsClient && !fromHost) return;
+            if (ExpeditionRun.I) { ExpeditionRun.I.Finish(false, reason); return; }
             MenuOpen = false;
             MouseLock.Set(false); State = MatchState.Ended; Winner = winner; EndReason = reason;
             NetGame.I?.OnEnd(winner, reason);

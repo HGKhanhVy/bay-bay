@@ -156,7 +156,7 @@ namespace BayBay
             var list = new List<(Damageable d, float score)>();
             foreach (var d in Damageable.All)
             {
-                if (d is not PlaneController && d is not EchoTarget || !ValidTarget(d, plane.data.range + 120)) continue;
+                if (d is not PlaneController && d is not EchoTarget && d is not FoeTarget || !ValidTarget(d, plane.data.range + 120)) continue;
                 float a = AngleTo(ray, d);
                 if (a > 75) continue;
                 list.Add((d, a));

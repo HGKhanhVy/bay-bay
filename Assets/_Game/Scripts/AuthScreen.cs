@@ -23,7 +23,7 @@ namespace BayBay
             var args = Environment.GetCommandLineArgs();
             if (Array.IndexOf(args, "-autotest") >= 0 || Array.IndexOf(args,"-summonTest")>=0) return true;
             var url = Application.absoluteURL ?? "";
-            if (url.Contains("phong=")) return true;
+            if (url.Contains("phong=") || url.Contains("vienchinh")) return true;
             return false;
         }
 

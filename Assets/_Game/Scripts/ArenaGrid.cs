@@ -10,7 +10,9 @@ namespace BayBay
         public const int W = 60, H = 20;
         public const float Cell = 16;
         /// Khoảng độ cao bay được.
-        public const float FloorY = 8, CeilY = 64, MidY = 34;
+        public const float LowY = 8, HighY = 64, MidY = 34;
+        /// Trần và đáy của trận đang chơi; Viễn chinh nới rộng rồi trả lại.
+        public static float FloorY = LowY, CeilY = HighY;
         public const float HalfX = W * Cell / 2, HalfZ = H * Cell / 2;
 
         public const float BaseX = HalfX - 48, SpawnX = BaseX - 50;

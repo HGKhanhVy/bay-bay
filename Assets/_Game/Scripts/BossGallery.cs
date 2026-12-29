@@ -3,7 +3,6 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
-using UnityEngine.Networking;
 using UnityEngine.UI;
 
 namespace BayBay
@@ -47,8 +46,7 @@ namespace BayBay
         public System.Action<Vector3> onSize;
         Camera cam;
         GameObject model;
-        AssetBundle bundle;
-        UnityWebRequest request;
+        BossLoader loader;
         Coroutine loading;
         float yaw, pitch, zoom = 1, zoomTo = 1, radius = 1, heldAt = -9;
         bool held;
@@ -69,11 +67,9 @@ namespace BayBay
         {
             if (loading != null) StopCoroutine(loading);
             loading = null;
-            if (request != null) { request.Abort(); request.Dispose(); request = null; }
             if (model) Destroy(model);
             model = null;
-            if (bundle) bundle.Unload(true);
-            bundle = null;
+            loader?.Dispose(); loader = null;
         }
 
         public void Show(BossCatalog.Entry e)
@@ -87,35 +83,11 @@ namespace BayBay
         IEnumerator Load(BossCatalog.Entry e)
         {
             onStatus?.Invoke("Đang tải mô hình...");
-            GameObject source = null; Material skin = null;
-#if UNITY_EDITOR
-            source = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Game/Models/Boss/{e.id}_LOD0.fbx");
-            skin = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Game/Models/Boss/{e.id}_LOD0.mat");
-            yield return null;
-#else
-            string file = Application.streamingAssetsPath + "/Bosses/" + e.id.ToLowerInvariant();
-            // buildGUID đổi theo mỗi bản build, trình duyệt không dùng nhầm gói cũ
-            string url = file.Contains("://") ? file + "?v=" + Application.buildGUID : new System.Uri(file).AbsoluteUri;
-            request = UnityWebRequestAssetBundle.GetAssetBundle(url);
-            var wait = request.SendWebRequest();
-            while (!wait.isDone) { onStatus?.Invoke($"Đang tải mô hình...  {Mathf.RoundToInt(request.downloadProgress * 100)}%"); yield return null; }
-            if (request.result != UnityWebRequest.Result.Success)
-            {
-                Debug.LogWarning("Boss gallery: " + request.error);
-                request.Dispose(); request = null; loading = null;
-                onStatus?.Invoke("Không tải được mô hình. Bấm lại vào boss để thử lại.");
-                yield break;
-            }
-            bundle = DownloadHandlerAssetBundle.GetContent(request);
-            request.Dispose(); request = null;
-            if (bundle)
-            {
-                var a = bundle.LoadAssetAsync<GameObject>("model"); yield return a; source = a.asset as GameObject;
-                var b = bundle.LoadAssetAsync<Material>("skin"); yield return b; skin = b.asset as Material;
-            }
-#endif
+            loader = new BossLoader();
+            yield return loader.Load(e.id, p => onStatus?.Invoke($"Đang tải mô hình...  {Mathf.RoundToInt(p * 100)}%"));
             loading = null;
-            if (!source || !skin) { onStatus?.Invoke("Không mở được mô hình này."); yield break; }
+            if (!loader.Ok) { onStatus?.Invoke("Không tải được mô hình. Bấm lại vào boss để thử lại."); yield break; }
+            var source = loader.Source; var skin = loader.Skin;
             model = Instantiate(source, Origin, Quaternion.identity);
             var clear = new MaterialPropertyBlock(); clear.SetFloat("_Fog", 0);   // phòng trưng bày không có sương hẻm núi
             var parts = model.GetComponentsInChildren<Renderer>();

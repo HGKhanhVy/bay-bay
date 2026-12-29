@@ -16,6 +16,10 @@ namespace BayBay
         static readonly int GlowId = Shader.PropertyToID("_Glow");
         MaterialPropertyBlock block;
         Vector3 home; float clock;
+        /// Trong trận: tháp pháo, nòng và cửa lõi do BossController điều khiển.
+        public bool combat;
+        /// Bộ phận đã bị phá thì đứng yên và tắt sáng.
+        public void Kill(Transform joint) => tracks.RemoveAll(k => k.t == joint || k.t.IsChildOf(joint));
 
         // Blender (X ngang, Y mũi, Z lên) sang Unity: đổi chỗ Y và Z
         static Vector3 B(float x, float y, float z) => new Vector3(x, z, y).normalized;
@@ -24,7 +28,7 @@ namespace BayBay
         void Start()
         {
             block = new MaterialPropertyBlock();
-            home = transform.position;
+            home = transform.localPosition;
             foreach (var t in GetComponentsInChildren<Transform>()) if (t != transform) Bind(t);
         }
 
@@ -35,7 +39,7 @@ namespace BayBay
         {
             var p = t.name.Split('_'); string kind = p[0], tag = p.Length > 1 ? p[1] : "";
             // Mốc Weak_, FX_, Muzzle_... là con rỗng, không có lưới
-            if (!t.GetComponent<Renderer>()) return;
+            if (!t.GetComponent<Renderer>() || combat && (kind == "Turret" || kind == "Barrels" || kind == "Shutter")) return;
             float s = tag.StartsWith("L") ? 1 : -1, n = tag.Length > 0 && char.IsDigit(tag[^1]) ? tag[^1] - '0' : 0;
             float seed = (t.localPosition.x * .13f + t.localPosition.z * .07f) % 6.28f;
             var pos = t.localPosition; var outward = new Vector3(pos.x, 0, pos.z).normalized;
@@ -98,7 +102,7 @@ namespace BayBay
         void Update()
         {
             clock += Time.unscaledDeltaTime;
-            transform.position = home + Vector3.up * (Mathf.Sin(clock * .9f) * 1.6f);
+            transform.localPosition = home + Vector3.up * (Mathf.Sin(clock * .9f) * 1.6f);
             transform.localRotation = Quaternion.Euler(Mathf.Sin(clock * .55f) * .8f, 0, Mathf.Sin(clock * .7f) * 1.2f);
             Transform last = null; var turn = Quaternion.identity; var move = Vector3.zero;
             // Các chuyển động của cùng một khớp nằm liền nhau nên cộng dồn được

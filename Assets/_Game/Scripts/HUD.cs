@@ -552,7 +552,8 @@ namespace BayBay
         void LateUpdate()
         {
             if (!game || !game.gameObject.activeSelf) return;
-            if (race) { RaceFrame(); return; }
+            if (race) { RaceFrame(); if (ExpeditionRace.I) ExpRaceFrame(); return; }
+            if (exp) { ExpeditionFrame(); return; }
             var p = mm.Player;
             foreach (var b in bars)
             {

@@ -69,12 +69,13 @@ namespace BayBay
             if (playing) { float was = Clock; Clock += dt; Countdown(was); }
             foreach (var r in Racers)
             {
+                if (r.parked) continue;
                 if (r.local && (r.bot || r.Finished)) bots[r].Think(dt);
                 r.Step(dt, Clock > 0);
             }
             if (Clock > 0)
                 for (int i = 0; i < Racers.Count; i++) for (int j = 0; j < Racers.Count; j++)
-                    if (i != j && Racers[i].local && !Racers[i].Cloaked && !Racers[j].Cloaked) Racers[i].Bump(Racers[j], dt);
+                    if (i != j && !Racers[i].parked && !Racers[j].parked && Racers[i].local && !Racers[i].Cloaked && !Racers[j].Cloaked) Racers[i].Bump(Racers[j], dt);
             Rank();
             for (int i = later.Count - 1; i >= 0; i--) if (Time.time >= later[i].at) { var l = later[i]; later.RemoveAt(i); l.act(); }
             UpdateItems(dt);
@@ -107,6 +108,7 @@ namespace BayBay
 
         void CheckEnd()
         {
+            if (ExpeditionRace.I) return;   // ải viễn chinh có điều kiện thắng riêng
             if (CloseAt <= 0 && Order[0].Finished) { CloseAt = Clock + CloseAfter; }
             if (CloseAt > 0 && (Clock >= CloseAt || Racers.All(r => r.Finished))) { NetGame.I?.SendRaceEnd(); MatchManager.I.EndRace(); }
         }
@@ -117,7 +119,7 @@ namespace BayBay
             if (!r.bot) return 1;
             if (r.Finished) return .8f;
             float target = Racers.Where(o => !o.bot).Select(o => o.total).DefaultIfEmpty(r.total).Max();
-            return bots[r].skill * (1 + Mathf.Clamp((target - r.total) / 2600, -.055f, .06f));
+            return bots[r].skill * ExpeditionRace.BotPace * (1 + Mathf.Clamp((target - r.total) / 2600, -.055f, .06f));
         }
 
         public void Boosted(Racer r, bool big)

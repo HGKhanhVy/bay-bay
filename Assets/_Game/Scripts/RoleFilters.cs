@@ -138,7 +138,7 @@ namespace BayBay
         void SetConfirm(bool canStart)
         {
             confirm.interactable=canStart;
-            confirmLabel.text=!canStart ? "CHƯA MỞ KHÓA" : !NetGame.I.Joined ? "VÀO TRẬN" :
+            confirmLabel.text=!canStart ? "CHƯA MỞ KHÓA" : !NetGame.I.Joined ? ExpeditionRun.Stage != null ? "XUẤT KÍCH" : "VÀO TRẬN" :
                 NetGame.IsHost ? "VÀO PHÒNG CHỜ" : "SẴN SÀNG";
         }
     }

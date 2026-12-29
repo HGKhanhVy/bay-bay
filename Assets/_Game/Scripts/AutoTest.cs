@@ -106,6 +106,37 @@ namespace BayBay
             Application.Quit(ok ? 0 : 1);
         }
 
+        /// Viễn chinh: -exp NORMAL_01_01,ELITE_01_07 -stars 1 [-speed 4] [-shots 1]; máy lái thay người chơi, "menu" để chụp các màn chọn ải.
+        IEnumerator Expedition(MatchManager mm, int plane, string dir, string ids, int stars, Action<string> shot)
+        {
+            ExpProgress.Dry = true;
+            foreach (var id in ids.Split(','))
+            {
+                if (id == "menu")
+                {
+                    ExpProgress.OpenAll = true; HUD.I.SendMessage("OpenExpedition"); yield return new WaitForSeconds(1); shot("menu_types"); yield return null; yield return null;
+                    foreach (var (t, c, k) in new[] { (ExpType.Normal, 1, 1), (ExpType.Elite, 3, 7), (ExpType.Race, 2, 3), (ExpType.Normal, 6, 7) }) { HUD.I.TestMap(t, c, k); yield return new WaitForSeconds(k == 7 ? 3 : 1); shot($"menu_{t}_{c}_{k}"); yield return null; }
+                    continue;
+                }
+                var s = ExpCatalog.ById(id); mm = MatchManager.I; HUD.I.TestStage(s, stars); yield return null; mm.StartMatch(plane); yield return null;
+                if (s.IsRace) RaceManager.I.Me.bot = true;
+                else { mm.Player.GetComponent<PlayerInput>().enabled = false; var b = mm.Player.gameObject.AddComponent<PilotBrain>(); b.skills = true; b.aimError = .012f; b.weave = .25f; if (ExpeditionRun.I.Zone.w > 0) b.hold = ExpeditionRun.I.Zone; if (Arg("-god") != null) mm.Player.Tune(20, 2.2f, 1, 1); }
+                float beamAt = 0; string lastAlert = "";
+                float speed = float.Parse(Arg("-speed") ?? "4"), next = 0, wall = Time.unscaledTime; int n = 0; string goal = "";
+                while (mm.State != MatchState.Ended && Time.unscaledTime - wall < 200)
+                {
+                    float t = s.IsRace ? RaceManager.I.Clock : ExpeditionRun.I.Clock; Time.timeScale = speed; if (Arg("-god") != null && !s.IsRace && ExpeditionRun.I.Boss is { } boss && boss) mm.Player.GetComponent<PilotBrain>().prey = boss.Extras.FirstOrDefault() ?? (boss.Phase >= 3 ? boss.Parts.LastOrDefault() : boss.Parts.FirstOrDefault(p => p && p.Alive)); goal = s.IsRace ? ExpeditionRace.I.Goal : ExpeditionRun.I.Goal;
+                    if (t >= next) { next = Mathf.Max(next, t) + float.Parse(Arg("-every") ?? "15"); Debug.Log($"EXP {id} t={t:0} goal={goal} foes={PlaneController.Planes.Count(p => p.team == Team.Red && p.Alive)} hp={mm.Player.Hp:0} pos={mm.Player.Pos:0}" + (!s.IsRace && ExpeditionRun.I.Boss ? $" boss={ExpeditionRun.I.Boss.Hp:0}/{ExpeditionRun.I.Boss.maxHp:0} phase={ExpeditionRun.I.Boss.Phase} parts={ExpeditionRun.I.Boss.Parts.Count(p => p && p.Alive)}" : "")); if (Arg("-shots") != null) { Time.timeScale = 1; yield return null; shot($"{id}_{n++:00}"); yield return null; } }
+                    if (Arg("-god") != null && !s.IsRace && ExpeditionRun.I.Alert is { } al && al != lastAlert) { lastAlert = al; if (al.StartsWith("LASER") || al.StartsWith("PHÁO TẬN")) beamAt = t + (al[0] == 'L' ? 2.3f : 4); }
+                    if (beamAt > 0 && t > beamAt) { beamAt = 0; Time.timeScale = .2f; shot($"{id}_beam{n++:00}"); yield return null; yield return null; }
+                    yield return null;
+                }
+                Time.timeScale = 1; Debug.Log($"EXPEND {id} stars={stars} state={mm.State} win={MatchManager.ExpResult.win} reason={mm.EndReason} t={(s.IsRace ? RaceManager.I.Clock : ExpeditionRun.I.Clock):0} limit={s.limit} kills={mm.Player.Kills} deaths={mm.Player.Deaths} dmg={mm.Player.DamageDealt:0} last={goal}");
+                yield return new WaitForSeconds(.6f); shot($"{id}_end"); yield return null; mm.Restart(false); yield return new WaitForSeconds(1.2f); shot($"{id}_back"); yield return null;
+            }
+            Application.Quit();
+        }
+
         /// Chơi chung trên một máy: -net host|join -code 4321 -humans 3 [-swap 1] [-leave <giây>] [-rounds 2]
         IEnumerator Net(string role, int plane, string dir)
         {
@@ -216,6 +247,7 @@ namespace BayBay
             var mm = MatchManager.I;
             if (Arg("-net") != null) { yield return Net(Arg("-net"), plane, dir); yield break; }
             if (int.TryParse(Arg("-form"), out int form)) PreviewForm = form;
+            if (Arg("-exp") != null) { yield return Expedition(mm, plane, dir, Arg("-exp"), int.Parse(Arg("-stars") ?? "1"), Shot); yield break; }
             int mode = int.Parse(Arg("-mode") ?? "0"); NetGame.I.SetMode((GameMode)mode); yield return null;
             HUD.I.Pick(plane);
             yield return new WaitForSeconds(1);

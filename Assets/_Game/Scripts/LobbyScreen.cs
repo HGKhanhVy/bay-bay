@@ -214,13 +214,11 @@ namespace BayBay
                 new Color(.73f, .9f, .99f), new Color(.04f, .29f, .43f),
                 new Vector2(256, 48), 19, 3.4f, () => { Sfx.PlayUI("Door", .48f); SetStep(MenuStep.Workshop); });
 
-            AddBuilding("ẢI VIỄN CHINH", "CHƯƠNG 2 • 4/8", "▸ VÀO VIỄN CHINH", "Lobby/Outline_Portal",
+            AddBuilding("ẢI VIỄN CHINH", ExpeditionTag(), "▸ VÀO VIỄN CHINH", "Lobby/Outline_Portal",
                 new Vector2(518, 92), new Vector2(480, -51), new Vector2(208, 249),
                 new Color(.92f, .24f, .38f, .95f), new Color(1f, .38f, .5f, 1),
                 new Color(1f, .8f, .84f), new Color(.53f, .08f, .22f),
-                new Vector2(246, 48), 19, 4.5f, () => ShowLobbyModal("ẢI VIỄN CHINH",
-                    "Chinh phục chuỗi ải hẻm núi và hạ Boss nhận hợp kim, tinh thể.\n\nTiến độ hiện tại: <b>Chương 2 — 4 / 8 ải</b>.\nChế độ chiến dịch PvE đang hoàn thiện, bạn có thể luyện bay với bot ngay.",
-                    "LUYỆN TẬP NGAY", () => { lobbyModal.gameObject.SetActive(false); SetStep(MenuStep.Modes); }));
+                new Vector2(246, 48), 19, 4.5f, OpenExpedition);
 
             // --- GÓC TRÊN TRÁI: HỒ SƠ PHI CÔNG + MÁY BAY ĐANG CHỌN ---
             var pEdge = Img(lobbyHubScreen, tl, new Vector2(22, -18), new Vector2(344, 82), hudEdge);

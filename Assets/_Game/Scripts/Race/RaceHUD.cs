@@ -47,7 +47,7 @@ namespace BayBay
             rankText = Txt(plate, Mid, Vector2.zero, new Vector2(200, 120), "", 84, Gold, TextAnchor.MiddleCenter, true);
             lapText = Txt(game, tl, new Vector2(280, -30), new Vector2(300, 50), "", 36, Color.white, TextAnchor.MiddleLeft, true);
             clockText = Txt(game, tl, new Vector2(280, -80), new Vector2(300, 44), "", 32, Color.white, TextAnchor.MiddleLeft, true);
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < Mathf.Min(6, RaceManager.I.Racers.Count); i++)
             {
                 orderBack[i] = Img(game, tl, new Vector2(34, -184 - i * 42), new Vector2(270, 38), Panel);
                 orderRows[i] = Txt(orderBack[i].transform, new Vector2(0, .5f), new Vector2(12, 0), new Vector2(250, 36), "", 22, Color.white, TextAnchor.MiddleLeft, true);
@@ -112,7 +112,7 @@ namespace BayBay
             var rm = RaceManager.I; var me = rm.Me; bool playing = mm.State == MatchState.Playing;
             rankText.text = $"{me.rank}<size=40>/{rm.Racers.Count}</size>"; rankText.color = me.rank == 1 ? Gold : Color.white;
             lapText.text = $"Vòng {me.Lap}/{RaceManager.Laps}"; clockText.text = Clock(me.Finished ? me.finish : rm.Clock);
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < Mathf.Min(6, RaceManager.I.Racers.Count); i++)
             {
                 var r = rm.Order[i]; orderRows[i].text = $"{i + 1}   {r.plane.DisplayName}{(r.Finished ? "   về đích" : "")}"; orderRows[i].color = r == me ? Gold : GameConfig.TeamColor(r.plane.team);
                 orderBack[i].color = r == me ? new Color(.45f, .36f, .95f, .85f) : Panel;
