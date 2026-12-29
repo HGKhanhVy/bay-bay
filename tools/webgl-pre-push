@@ -46,7 +46,7 @@ while read -r localref sha remote old; do
   commit=$(
     cd Builds/Web
     export GIT_DIR="$gitdir"
-    export GIT_WORK_TREE="$PWD"
+    export GIT_WORK_TREE="$(pwd -W)"
     export GIT_INDEX_FILE="$GIT_DIR/webgl-index.$$"
     trap 'rm -f "$GIT_INDEX_FILE" "$GIT_INDEX_FILE.lock"' EXIT
     git read-tree --empty
