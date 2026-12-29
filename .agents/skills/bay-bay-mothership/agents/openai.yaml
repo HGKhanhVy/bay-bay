@@ -1,0 +1,4 @@
+interface:
+  display_name: "SKY BANG · Tàu mẹ Viễn chinh"
+  short_description: "Dựng Boss tàu mẹ Blender, khớp phá hủy và LOD cho Unity"
+  default_prompt: "Dùng $bay-bay-mothership để dựng tàu mẹ Goliath theo ảnh duyệt và kiểm tra các bộ phận chuyển động trước khi xuất FBX."
