@@ -360,6 +360,7 @@ namespace BayBay
         void Update()
         {
             TickSummon();
+            TickBosses();
             var net = NetGame.I;
             if (!menu || !net || mm.State != MatchState.Menu) return;
             FitMenu();

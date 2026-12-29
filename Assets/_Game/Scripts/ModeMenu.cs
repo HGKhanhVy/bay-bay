@@ -23,7 +23,7 @@ namespace BayBay
 
     public partial class HUD
     {
-        enum MenuStep { Auth, LobbyHub, Factory, Workshop, Modes, Aircraft, Room }
+        enum MenuStep { Auth, LobbyHub, Factory, Workshop, Modes, Aircraft, Room, Bosses }
         MenuStep step;
         RectTransform layout, modeScreen, hangarScreen, lobbyScreen, helpOverlay;
         InputField codeInput, pilotInput;
@@ -70,11 +70,13 @@ namespace BayBay
             BuildFactory();
             if(AuthClient.LoggedIn && AuthClient.OwnedAircrafts.Length>0)ApplyServerBootstrapToUI();
             BuildAuth();
+            BuildBossGallery();
             wasJoined = NetGame.I.Joined;
             bool bypass = ShouldBypassAuth();
             if (bypass) hubEntered = true;
             SetStep(bypass ? (wasJoined ? MenuStep.Room : AuthClient.LoggedIn ? MenuStep.LobbyHub : MenuStep.Modes) : MenuStep.Auth);
             if (bypass && !wasJoined) JoinFromLink();
+            BossesFromLink();
         }
 
         /// Khoảng trống dành cho máy bay trưng bày, theo khung 1920 x 1080: x, y lệch khỏi tâm màn hình (y hướng lên), z là bán kính.
@@ -268,6 +270,7 @@ namespace BayBay
             if (mixPanel.gameObject.activeSelf) { PlayerPrefs.Save(); mixPanel.gameObject.SetActive(false); return; }
             if (helpOverlay.gameObject.activeSelf) { helpOverlay.gameObject.SetActive(false); return; }
             if(step==MenuStep.Workshop){ LeaveWorkshop(); return; }
+            if (step == MenuStep.Bosses) { LeaveBosses(); return; }
             if (equipping || step != MenuStep.Aircraft || NetGame.I.Busy) return;
             if (NetGame.I.Joined && editingPlane && AuthClient.LoggedIn)
             {
@@ -280,6 +283,9 @@ namespace BayBay
 
         void SetStep(MenuStep next)
         {
+            // Phiên đăng nhập khôi phục xong khi đang xem boss: để người chơi xem tiếp, thoát ra mới về đảo nổi
+            if (bossOpen && !NetGame.I.Joined && next == MenuStep.LobbyHub) { bossReturn = next; return; }
+            bossOpen = false;
             if(previewOnly && next!=MenuStep.Aircraft)
             {
                 mm.ShowPlane(MatchManager.Selected);
@@ -288,8 +294,10 @@ namespace BayBay
             step = next;
             bool inShop = step == MenuStep.Workshop;
             if(workshop)workshop.gameObject.SetActive(inShop);
+            bool bosses = step == MenuStep.Bosses;
+            if (bossScreen) bossScreen.gameObject.SetActive(bosses);
             bool auth = step == MenuStep.Auth, hub = step == MenuStep.LobbyHub, factory = step == MenuStep.Factory, modes = step == MenuStep.Modes, choosing = step == MenuStep.Aircraft;
-            Sfx.Hangar(!modes && !hub && !factory && !inShop);
+            Sfx.Hangar(!modes && !hub && !factory && !inShop && !bosses);
             if (authScreen) authScreen.gameObject.SetActive(auth);
             if (authBackdropGo) authBackdropGo.SetActive(auth);
             if (lobbyHubScreen) lobbyHubScreen.gameObject.SetActive(hub);
@@ -300,18 +308,18 @@ namespace BayBay
             if (factoryStage3D) factoryStage3D.SetActive(factory || inShop, inShop);
             if (factoryResultOverlay && !factory) factoryResultOverlay.gameObject.SetActive(false);
             if (factoryInfoModal && !factory) factoryInfoModal.gameObject.SetActive(false);
-            if (headerBar) headerBar.SetActive(!auth && !hub && !factory && !inShop);
+            if (headerBar) headerBar.SetActive(!auth && !hub && !factory && !inShop && !bosses);
             modeSky.SetActive(modes);
             modeScreen.gameObject.SetActive(modes);
             hangarScreen.gameObject.SetActive(choosing);
             lobbyScreen.gameObject.SetActive(step == MenuStep.Room);
-            mm.SetShowroomVisible(!modes && !hub && !factory && !inShop);
+            mm.SetShowroomVisible(!modes && !hub && !factory && !inShop && !bosses);
             brand.SetActive(!choosing && !auth && !hub && !factory && !inShop);
             if (accountBtn) accountBtn.SetActive(!choosing && !auth && !hub && !factory && !inShop && !NetGame.I.Joined);
             backButton.SetActive(choosing);
             heading.gameObject.SetActive(modes);
             heading.text = AuthClient.LoggedIn ? "Chọn chế độ chơi" : "Chế độ luyện tập & chơi thử";
-            context.gameObject.SetActive(!modes && !auth && !hub && !factory && !inShop);
+            context.gameObject.SetActive(!modes && !auth && !hub && !factory && !inShop && !bosses);
             helpOverlay.gameObject.SetActive(false);
             mixPanel.gameObject.SetActive(false);
             statusBox.SetActive(false);

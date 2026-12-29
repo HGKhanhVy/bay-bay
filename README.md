@@ -110,6 +110,13 @@ Chọn **ĐUA TỐC ĐỘ** hoặc **ĐUA ĐẠO CỤ** ở đầu màn chọn m
 
 Code nằm trong `Scripts/Race`: `RaceTrack` (hình dạng đường), `Racer` (cách bay, chỉ số), `RaceManager` (luật, đạo cụ, bot), `RaceHUD`, `RaceParts` (chỗ nối với game chính). Mỗi máy tự quyết định máy bay của mình có trúng đòn hay không. Kiểm thử: thêm `-mode 1` hoặc `-mode 2`.
 
+## Bộ sưu tập boss
+14 tàu mẹ của ải viễn chinh, xem được không cần tài khoản: nút **Bộ sưu tập boss** ở màn đăng nhập, đảo nổi và màn chọn chế độ, hoặc mở link web có đuôi `?boss` (`?boss=Kraken` để vào thẳng một con). Kéo để xoay, lăn chuột để phóng to, phím ← → để đổi boss. Boss chưa tham gia trận đấu.
+
+- `Scripts/BossGallery.cs`: màn hình, danh sách và phòng trưng bày. `Editor/BossImport.cs`: nhập mô hình, ghép prefab và đóng gói.
+- Mỗi boss là một gói riêng trong `StreamingAssets/Bosses`, được tạo khi build và chỉ tải lúc mở xem.
+- Mô hình dựng bằng `BlenderSource/fleet_bosses.py`, xem cả 14 con trong `BlenderSource/Motherships/Expedition_Bosses.blend`. Sửa xong thì chạy menu **BayBay > Import 14 boss**.
+
 ## Âm thanh và hiệu ứng
 
 Trong Hub, mở **Cài đặt** để chỉnh nhạc nền, động cơ và gió, hiệu ứng, giao diện và cảnh báo. Mỗi lần bấm tăng hoặc giảm 10%. Nút **Tắt âm** giữ nguyên mức của từng nhóm. Các lựa chọn được lưu bằng PlayerPrefs trên thiết bị. Chọn VFX **Thấp** để giảm tia lửa và vệt tốc độ. WebGL mặc định **Vừa**, Windows mặc định **Cao**.

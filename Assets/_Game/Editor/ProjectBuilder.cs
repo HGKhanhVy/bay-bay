@@ -408,7 +408,14 @@ namespace BayBay.EditorTools
                 extraScriptingDefines = System.Environment.GetEnvironmentVariable("BAYBAY_LOCAL") == "1" ? new[] { "BAYBAY_LOCAL" } : new string[0]
             });
             Debug.Log($"BAYBAY build {r.summary.result} errors={r.summary.totalErrors} {path}");
-            if (Application.isBatchMode && r.summary.result != BuildResult.Succeeded) EditorApplication.Exit(2);
+            if (r.summary.result == BuildResult.Succeeded)
+            {
+                bool web = target == BuildTarget.WebGL;
+                string data = web ? path : Path.Combine(Path.GetDirectoryName(path), Path.GetFileNameWithoutExtension(path) + "_Data");
+                if (BossImport.Bundles(Path.Combine(data, "StreamingAssets/Bosses"), target)) return;
+                Debug.LogError("BAYBAY boss bundles failed");
+            }
+            if (Application.isBatchMode) EditorApplication.Exit(2);
         }
     }
 }
