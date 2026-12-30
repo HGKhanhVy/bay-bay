@@ -23,7 +23,7 @@ namespace BayBay
 
     public partial class HUD
     {
-        enum MenuStep { Auth, LobbyHub, Factory, Workshop, Modes, Aircraft, Room, Bosses, Expedition }
+        enum MenuStep { Auth, LobbyHub, Factory, Workshop, Modes, Aircraft, Room, Bosses, Expedition, TrialMaps }
         MenuStep step;
         RectTransform layout, modeScreen, hangarScreen, lobbyScreen, helpOverlay;
         InputField codeInput, pilotInput;
@@ -72,6 +72,7 @@ namespace BayBay
             BuildAuth();
             BuildBossGallery();
             BuildExpedition();
+            BuildTrialMaps();
             wasJoined = NetGame.I.Joined;
             bool bypass = ShouldBypassAuth();
             if (bypass) hubEntered = true;
@@ -79,6 +80,8 @@ namespace BayBay
             if (bypass && !wasJoined) JoinFromLink();
             BossesFromLink();
             ExpeditionFromLink(); expReady = true;
+            if (TrialFlight.ReturnToMaps && !wasJoined) OpenTrialMaps();
+            TrialFlight.ReturnToMaps = false;
         }
 
         /// Khoảng trống dành cho máy bay trưng bày, theo khung 1920 x 1080: x, y lệch khỏi tâm màn hình (y hướng lên), z là bán kính.
@@ -226,6 +229,7 @@ namespace BayBay
             if(previewOnly || equipping || step!=MenuStep.Aircraft || NetGame.I.Busy)return;
             int i=MatchManager.Selected;
             if(!mm.CanFly(i))return;
+            if(trialChoice != TrialMap.None && !NetGame.I.Joined) { mm.StartTrial(i,trialChoice); return; }
             if(!AuthClient.LoggedIn){FinishAircraft();return;}
             equipping=true;
             confirmLabel.text="ĐANG TRANG BỊ...";
@@ -271,6 +275,8 @@ namespace BayBay
         {
             if (mixPanel.gameObject.activeSelf) { PlayerPrefs.Save(); mixPanel.gameObject.SetActive(false); return; }
             if (helpOverlay.gameObject.activeSelf) { helpOverlay.gameObject.SetActive(false); return; }
+            if (step == MenuStep.TrialMaps) { SetStep(MenuStep.Modes); return; }
+            if (step == MenuStep.Aircraft && trialChoice != TrialMap.None) { OpenTrialMaps(); return; }
             if(step==MenuStep.Workshop){ LeaveWorkshop(); return; }
             if (step == MenuStep.Bosses) { LeaveBosses(); return; }
             if (step == MenuStep.Expedition) { BackExpedition(); return; }
@@ -301,12 +307,14 @@ namespace BayBay
                 previewOnly=false;
             }
             step = next;
+            if (next != MenuStep.Aircraft || NetGame.I.Joined) trialChoice = TrialMap.None;
+            if (trialMaps) trialMaps.gameObject.SetActive(step == MenuStep.TrialMaps);
             bool inShop = step == MenuStep.Workshop;
             if(workshop)workshop.gameObject.SetActive(inShop);
             bool bosses = step == MenuStep.Bosses;
             if (bossScreen) bossScreen.gameObject.SetActive(bosses);
             if (expScreen) expScreen.gameObject.SetActive(step == MenuStep.Expedition);
-            bosses |= step == MenuStep.Expedition;
+            bosses |= step is MenuStep.Expedition or MenuStep.TrialMaps;
             bool auth = step == MenuStep.Auth, hub = step == MenuStep.LobbyHub, factory = step == MenuStep.Factory, modes = step == MenuStep.Modes, choosing = step == MenuStep.Aircraft;
             Sfx.Hangar(!modes && !hub && !factory && !inShop && !bosses);
             if (authScreen) authScreen.gameObject.SetActive(auth);
@@ -329,7 +337,7 @@ namespace BayBay
             if (accountBtn) accountBtn.SetActive(!choosing && !auth && !hub && !factory && !inShop && !NetGame.I.Joined);
             backButton.SetActive(choosing);
             heading.gameObject.SetActive(modes);
-            heading.text = AuthClient.LoggedIn ? "Chọn chế độ chơi" : "Chế độ luyện tập & chơi thử";
+            heading.text = AuthClient.LoggedIn ? "Chọn chế độ chơi" : "Chế độ luyện tập";
             context.gameObject.SetActive(!modes && !auth && !hub && !factory && !inShop && !bosses);
             helpOverlay.gameObject.SetActive(false);
             mixPanel.gameObject.SetActive(false);
@@ -356,8 +364,9 @@ namespace BayBay
             lobbyModeText.text = ModeNames[m] + "  •  " + ModeRules[m];
             context.text = ModeNames[m] + (net.Joined ? "   /   Phòng " + net.Code : "   /   Chơi với bot");
             if (ExpeditionRun.Stage is { } s && !net.Joined) context.text = $"Ải viễn chinh {s.Code}";
+            if (trialChoice != TrialMap.None) context.text = "Bay thử  /  " + TrialFlight.Title(trialChoice);
             backLabel.text = net.Joined && !editingPlane ? "Rời phòng" : "Quay lại";
-            confirmLabel.text = !net.Joined ? ExpeditionRun.Stage != null ? "XUẤT KÍCH" : "VÀO TRẬN" : NetGame.IsHost ? "VÀO PHÒNG CHỜ" : "SẴN SÀNG";
+            confirmLabel.text = !net.Joined ? trialChoice != TrialMap.None ? "BAY THỬ" : ExpeditionRun.Stage != null ? "XUẤT KÍCH" : "VÀO TRẬN" : NetGame.IsHost ? "VÀO PHÒNG CHỜ" : "SẴN SÀNG";
             // Đua là cá nhân: phòng chờ gộp thành một danh sách, không có đội.
             bool race = m != 0;
             swapBtn.SetActive(!race);

@@ -255,7 +255,7 @@ namespace BayBay
             // Trên web, Esc vừa nhả chuột vừa có thể được gửi tới game: chỉ tính một lần.
             else if (k != null && k.escapeKey.wasPressedThisFrame && Time.unscaledTime > lostAt + .4f) TogglePause();
             if (State == MatchState.Menu && showroom && showroom.activeSelf) SpinShowroom();
-            if (State != MatchState.Playing || Racing || ExpeditionRun.I) return;
+            if (State != MatchState.Playing || Racing || ExpeditionRun.I || TrialFlight.Active) return;
             Elapsed += Time.deltaTime;
             if (TimeLeft > 0) return;
             float b = blueBase.Hp / blueBase.maxHp, r = redBase.Hp / redBase.maxHp;
@@ -293,6 +293,7 @@ namespace BayBay
 
         public void OnPlaneKilled(PlaneController victim, PlaneController killer)
         {
+            if (TrialFlight.Active) return;
             kills[victim.team == Team.Blue ? 1 : 0]++;
             if (killer) killer.Kills++;
             if (ExpeditionRun.I) ExpeditionRun.I.OnKill(victim);
@@ -322,6 +323,7 @@ namespace BayBay
 
         public void Restart(bool samePlane)
         {
+            if (TrialFlight.Active) { TrialFlight.ReturnToMaps = true; samePlane = false; }
             autoStart = samePlane; MouseLock.Set(false);
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         }

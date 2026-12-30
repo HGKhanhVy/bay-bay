@@ -62,6 +62,14 @@ namespace BayBay
             for(int i=0;i<voices.Length;i++) voices[i]=Source(i<4?3:2,false);
             Debug.Log($"Bay Bay audio: {clips.Count} clips, FX level {Quality}");
         }
+        internal static AudioSource MapSource(Transform parent, AudioClip clip, bool loop)
+        {
+            var a = current.Source(2, loop);
+            a.transform.SetParent(parent, false);
+            a.clip = clip;
+            return a;
+        }
+
         AudioSource Source(int bus,bool loop)
         {
             var g=new GameObject(busNames[bus]); g.transform.SetParent(transform,false);

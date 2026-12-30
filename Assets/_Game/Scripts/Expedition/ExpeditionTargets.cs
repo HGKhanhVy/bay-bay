@@ -31,23 +31,31 @@ namespace BayBay
     public sealed class HuntMissile : FoeTarget
     {
         PlaneController prey; float damage, speed, turn, until;
-        public static void Launch(Vector3 pos, Vector3 dir, PlaneController prey, float damage, float speed, float turn)
+        internal Action OnCover;
+        public static HuntMissile Launch(Vector3 pos, Vector3 dir, PlaneController prey, float damage, float speed, float turn)
         {
             var g = Instantiate(MatchManager.I.config.missileModel, pos, Quaternion.LookRotation(dir)); g.name = "HuntMissile"; g.transform.localScale = Vector3.one * 3.4f;
             Fx.Tint(g.transform, Team.Red); g.layer = PlaneLayer;
             var c = g.AddComponent<SphereCollider>(); c.radius = 1.1f; c.isTrigger = true;
             var m = g.AddComponent<HuntMissile>(); m.Init("Tên lửa", Team.Red, 40, 3); m.objective = false; m.blast = 1;
             m.prey = prey; m.damage = damage; m.speed = speed; m.turn = turn; m.until = Time.time + 6.5f;
+            return m;
         }
         protected override void Update()
         {
             if (!Alive || !MatchManager.InFlight) { if (Alive) Destroy(gameObject); return; }
+            if(OnCover!=null && (!prey || !prey.Alive || Physics.Linecast(Pos,prey.Pos,ObstacleMask)))
+            {
+                if(prey && prey.Alive) OnCover();
+                Fx.Spark(Pos,new Color(1,.65f,.2f),12,9);
+                Destroy(gameObject);return;
+            }
             float dt = Time.deltaTime; var goal = prey && prey.Alive && !prey.Evading ? prey.Decoy ? prey.Decoy.Pos : prey.Pos : Pos + transform.forward * 50;
             var dir = Vector3.RotateTowards(transform.forward, (goal - Pos).normalized, turn * dt, 0); float step = speed * dt;
             if (prey && prey.IsPlayer && (prey.Pos - Pos).sqrMagnitude < 9000 && Time.frameCount % 12 == 0) Sfx.PlayUI("Incoming", .3f);
             bool near = prey && prey.Alive && (prey.Pos - Pos).magnitude < prey.radius + 3.5f;
             // Vừa rời bệ phóng thì bỏ qua thân tàu mẹ.
-            bool wall = Time.time > until - 5.7f && Physics.Raycast(Pos, dir, step + 1, ObstacleMask);
+            bool wall = (OnCover!=null || Time.time > until - 5.7f) && Physics.Raycast(Pos, dir, step + 1, ObstacleMask);
             transform.SetPositionAndRotation(Pos + dir * step, Quaternion.LookRotation(dir));
             Fx.Smoke(Pos - dir * 2, new Color(.95f, .75f, .7f, .5f), 1, .8f); Fx.Flash(Pos - dir, new Color(1, .6f, .2f), 1.4f);
             if (!near && !wall && Time.time < until) return;

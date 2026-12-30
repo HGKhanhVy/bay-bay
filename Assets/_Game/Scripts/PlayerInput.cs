@@ -34,7 +34,7 @@ namespace BayBay
 
         void OnDisable()
         {
-            Active = false; FreeLooking = false; Pinned = false;
+            Active = false; FreeLooking = false; Pinned = false; ready = 0;
         }
 
         void Update()
@@ -50,6 +50,8 @@ namespace BayBay
                 return;
             }
 
+            // Read the WebGL key buffer only once per frame, including free-flight shortcuts.
+            if (TrialFlight.Active) TrialFlight.Active.HandleInput(k, plane);
             bool fresh = ready == 0;
             // Vừa xuất kích hoặc vừa thoát tạm dừng: đồng bộ hướng nhìn với mũi máy bay để không giật.
             if (fresh)

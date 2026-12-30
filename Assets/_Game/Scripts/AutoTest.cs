@@ -245,6 +245,11 @@ namespace BayBay
                 Destroy(pixels);
             }
             var mm = MatchManager.I;
+            if (Arg("-trial") != null)
+            {
+                yield return TrialFlightTest.Run(Arg("-trial"),plane,Shot);
+                yield break;
+            }
             if (Arg("-net") != null) { yield return Net(Arg("-net"), plane, dir); yield break; }
             if (int.TryParse(Arg("-form"), out int form)) PreviewForm = form;
             if (Arg("-exp") != null) { yield return Expedition(mm, plane, dir, Arg("-exp"), int.Parse(Arg("-stars") ?? "1"), Shot); yield break; }

@@ -409,7 +409,7 @@ namespace BayBay
         // ---------------- HUD trong trận ----------------
         public void OnMatchStart()
         {
-            TrackSupply(true);
+            if (!TrialFlight.Active) TrackSupply(true);
             mm = MatchManager.I;
             if (menu) Destroy(menu.gameObject);
             world = Full("World", canvas); game = Full("Game", canvas);
@@ -423,6 +423,19 @@ namespace BayBay
             var face = Plate(game, tl, new Vector2(34, -26), new Vector2(124, 116), new Color(.24f, .19f, .5f, 1), .12f);
             var ic = Img(face.transform, Mid, Vector2.zero, new Vector2(130, 98), Color.white); ic.sprite = mm.Player.data.icon; ic.type = Image.Type.Simple; ic.preserveAspect = true;
             BuildKit(mm.Player,false);
+            if (TrialFlight.Active) BuildTrialBanner();
+            else BuildBattleScore();
+
+            status = Txt(game, Bottom, new Vector2(0, 170), new Vector2(700, 40), "", 28, Gold, TextAnchor.MiddleCenter, true);
+            respawn = Txt(game, Mid, new Vector2(0, 90), new Vector2(900, 120), "", 48, Color.white, TextAnchor.MiddleCenter, true);
+            BuildLockHint(); BuildAim();
+            if (!TrialFlight.Active) BuildBattleMarkers();
+            BuildPause();
+            lastHp = mm.Player.Hp;
+        }
+
+        void BuildBattleScore()
+        {
             // Giữa: máu hai căn cứ và đồng hồ
             blueFill = SlantBar(game, Top, new Vector2(-205, -26), new Vector2(270, 26), new Color(.2f, .5f, 1), new Color(.4f, .8f, 1));
             redFill = SlantBar(game, Top, new Vector2(205, -26), new Vector2(270, 26), new Color(1, .5f, .3f), new Color(1, .25f, .25f));
@@ -435,11 +448,10 @@ namespace BayBay
             redKills = Txt(score, Mid, new Vector2(62, 0), new Vector2(110, 86), "0", 62, new Color(1, .55f, .45f), TextAnchor.MiddleCenter, true);
             Txt(score, Mid, new Vector2(0, 2), new Vector2(40, 86), ":", 54, Color.white, TextAnchor.MiddleCenter, true);
 
-            status = Txt(game, Bottom, new Vector2(0, 170), new Vector2(700, 40), "", 28, Gold, TextAnchor.MiddleCenter, true);
-            respawn = Txt(game, Mid, new Vector2(0, 90), new Vector2(900, 120), "", 48, Color.white, TextAnchor.MiddleCenter, true);
-            BuildLockHint();
-            BuildAim();
+        }
 
+        void BuildBattleMarkers()
+        {
             foreach (var p in PlaneController.Planes) if (!p.IsPlayer) AddBar(p, 74, p.DisplayName);
             foreach (var c in new[] { mm.redBase, mm.blueBase })
             {
@@ -448,9 +460,6 @@ namespace BayBay
                 beacons.Add((root, a.rectTransform, Txt(root, Mid, new Vector2(0, 26), new Vector2(220, 26), "", 18, Color.white, TextAnchor.MiddleCenter, true), c));
             }
             BuildMap();
-
-            BuildPause();
-            lastHp = mm.Player.Hp;
             Feed("Phá căn cứ địch ở cuối hẻm núi!", Gold);
         }
 
@@ -573,16 +582,20 @@ namespace BayBay
             }
             FeedFrame(-136);
 
-            SetBar(blueFill, mm.blueBase.Hp / mm.blueBase.maxHp); SetBar(redFill, mm.redBase.Hp / mm.redBase.maxHp);
-            int sec = Mathf.CeilToInt(mm.TimeLeft); timer.text = $"{sec / 60}:{sec % 60:00}";
-            blueKills.text = mm.kills[0].ToString(); redKills.text = mm.kills[1].ToString();
+            if (TrialFlight.Active) TrialFrame(p);
+            else
+            {
+                SetBar(blueFill, mm.blueBase.Hp / mm.blueBase.maxHp); SetBar(redFill, mm.redBase.Hp / mm.redBase.maxHp);
+                int sec = Mathf.CeilToInt(mm.TimeLeft); timer.text = $"{sec / 60}:{sec % 60:00}";
+                blueKills.text = mm.kills[0].ToString(); redKills.text = mm.kills[1].ToString();
+            }
             float hp = p.Hp / p.maxHp; SetBar(hpFill, hp);
             hpFill.color = hp > .28f || Time.unscaledTime % .4f < .2f ? Color.white : new Color(1, .3f, .3f);
             SetBar(boostFill, p.Energy);
             hpText.text = $"{Mathf.CeilToInt(p.Hp)} / {p.maxHp}";
             KitFrame(p);
             bool playing = mm.State == MatchState.Playing;
-            UpdateAim(p, playing); UpdateBeacons(p);
+            UpdateAim(p, playing); if (!TrialFlight.Active) UpdateBeacons(p);
             lockHint.SetActive(MouseLock.Supported && playing && !mm.MenuOpen && !MouseLock.Locked);
             status.text = !p.Alive || !playing ? "" : PlayerInput.FreeLooking ? "NHÌN TỰ DO (giữ Alt)" : p.Slowed ? "BỊ LÀM CHẬM" : p.Cloaked ? "ĐANG TÀNG HÌNH" : p.InCloud ? "ẨN TRONG MÂY" : p.Shielded ? "KHIÊN" : "";
             respawn.text = p.Alive || !playing ? "" : $"Bị bắn hạ\n<size=64>Hồi sinh sau {Mathf.CeilToInt(Mathf.Max(0, p.RespawnAt - Time.time))}</size>";
@@ -629,7 +642,7 @@ namespace BayBay
             Txt(pause, Mid, new Vector2(0, 150), new Vector2(600, 90), NetGame.Online ? "PHÒNG " + NetGame.I.Code : "TẠM DỪNG", 64, Color.white, TextAnchor.MiddleCenter, true);
             Btn(pause, Mid, new Vector2(0, 30), new Vector2(360, 76), "Tiếp tục", new Color(.12f, .42f, .85f), () => mm.TogglePause());
             if (NetGame.Online) Txt(pause, Mid, new Vector2(0, 90), new Vector2(900, 36), NetGame.IsHost ? "Trận vẫn đang chạy. Bạn là chủ phòng, rời đi thì cả phòng kết thúc." : "Trận vẫn đang chạy.", 24, Color.white);
-            Btn(pause, Mid, new Vector2(0, -65), new Vector2(360, 76), NetGame.Online ? "Rời phòng" : "Về màn chọn", new Color(.3f, .35f, .45f), () => { if (NetGame.Online) NetGame.I.Leave(); else mm.Restart(false); });
+            Btn(pause, Mid, new Vector2(0, -65), new Vector2(360, 76), NetGame.Online ? "Rời phòng" : TrialFlight.Active ? "Đổi bản đồ" : "Về màn chọn", new Color(.3f, .35f, .45f), () => { if (NetGame.Online) NetGame.I.Leave(); else mm.Restart(false); });
             pause.gameObject.SetActive(false);
         }
 

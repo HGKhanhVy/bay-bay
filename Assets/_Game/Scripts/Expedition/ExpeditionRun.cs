@@ -41,15 +41,25 @@ namespace BayBay
         // ---------------- Dựng trận ----------------
         public void BuildArena()
         {
+            root = BuildIslands(Stage.chapter * 31 + Stage.index, Stage.IsBoss, isles);
+        }
+
+        internal static void ClearBattleMap()
+        {
             foreach (var n in new[] { "Map", "Bounds" }) { var g = GameObject.Find(n); if (g) g.SetActive(false); }
             var mm = MatchManager.I; mm.blueBase.gameObject.SetActive(false); mm.redBase.gameObject.SetActive(false);
-            root = new GameObject("Expedition").transform; var cfg = mm.config; var rnd = new System.Random(Stage.chapter * 31 + Stage.index); float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
+        }
+
+        internal static Transform BuildIslands(int seed, bool boss, List<Vector3> isles)
+        {
+            ClearBattleMap();
+            var root = new GameObject("Expedition").transform; var cfg = MatchManager.I.config; var rnd = new System.Random(seed); float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
             Material grass = RaceTrack.Colored(cfg, new Color(.33f, .62f, .3f), .05f), rock = RaceTrack.Colored(cfg, new Color(.5f, .4f, .46f), .04f), water = RaceTrack.Colored(cfg, new Color(.6f, .88f, 1), .7f);
             // Đảo bay quanh rìa, chừa khoảng trống giữa cho trận đánh; trận Boss thì chừa rộng hơn.
             int count = 7; float turn = R(0, 6.28f);
             for (int i = 0; i < count; i++)
             {
-                float a = turn + i * Mathf.PI * 2 / count + R(-.15f, .15f), d = Stage.IsBoss ? R(285, 330) : R(170, 290), r = R(24, 40); var p = new Vector3(Mathf.Cos(a) * d, R(72, 128), Mathf.Sin(a) * d);
+                float a = turn + i * Mathf.PI * 2 / count + R(-.15f, .15f), d = boss ? R(285, 330) : R(170, 290), r = R(24, 40); var p = new Vector3(Mathf.Cos(a) * d, R(72, 128), Mathf.Sin(a) * d);
                 // Không chặn hành lang bay của tàu vận tải theo trục X.
                 if (Mathf.Abs(p.z) < 75) p.z = p.z < 0 ? -95 : 95;
                 isles.Add(p); ExpProps.Island(root, p, r, rnd.Next(999), grass, rock, water, true);
@@ -58,6 +68,7 @@ namespace BayBay
             foreach (var (p, s) in new[] { (new Vector3(0, MidY, Radius + 20), new Vector3(900, 600, 30)), (new Vector3(0, MidY, -Radius - 20), new Vector3(900, 600, 30)), (new Vector3(Radius + 20, MidY, 0), new Vector3(30, 600, 900)), (new Vector3(-Radius - 20, MidY, 0), new Vector3(30, 600, 900)) })
             { var w = new GameObject("Wall") { layer = Damageable.ObstacleLayer }; w.transform.SetParent(root); w.transform.position = p; w.AddComponent<BoxCollider>().size = s; }
             Physics.SyncTransforms();
+            return root;
         }
 
         public void Begin(PlaneController p)

@@ -149,7 +149,9 @@ namespace BayBay
             Hp = maxHp; Energy = 1; exhausted = false;
             phase=burning=guard=closePass=false;
             transform.position = spawnPoint; rb.position = spawnPoint;
-            heading = team == Team.Blue ? 90 : -90; pitch = yawRate = pitchRate = 0; speed = CruiseSpeed;
+            heading = TrialFlight.Active && IsPlayer ? TrialFlight.Active.Yaw : team == Team.Blue ? 90 : -90;
+            pitch = 0;
+            yawRate = pitchRate = 0; speed = CruiseSpeed;
             rb.linearVelocity = Forward * speed;
             aimPoint = spawnPoint + Forward * 100;
             protectUntil = Time.time + 2.5f;
@@ -174,7 +176,7 @@ namespace BayBay
             Animate(dt);
 
             InCloud = CloudZone.Contains(Pos);
-            shieldFx.SetActive(Shielded || Protected && Time.time % .3f < .18f);
+            shieldFx.SetActive(Shielded || Protected && (!TrialFlight.Active || Evading) && Time.time % .3f < .18f);
             var pt = MatchManager.I.Player;
             SetShown(!pt || VisibleTo(pt.team));
             FlightFeedback();
