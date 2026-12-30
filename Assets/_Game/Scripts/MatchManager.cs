@@ -10,7 +10,7 @@ using Random = UnityEngine.Random;
 
 namespace BayBay
 {
-    public enum MatchState { Menu, Playing, Paused, Ended }
+    public enum MatchState { Menu, Playing, Paused, Ended, Loading }
 
     /// Vòng đời trận đấu: chọn máy bay -> đấu -> kết quả.
     [DefaultExecutionOrder(-100)]
@@ -34,7 +34,7 @@ namespace BayBay
         public string EndReason { get; private set; }
         public readonly int[] kills = new int[2];
 
-        /// Sáu máy bay theo chỗ ngồi khi chơi chung; null khi chơi một mình.
+        /// Máy bay theo chỗ ngồi khi chơi chung; null khi chơi một mình.
         public PlaneController[] Slots { get; private set; }
         /// Chơi chung thì không dừng thời gian được, chỉ mở bảng lựa chọn.
         public bool MenuOpen { get; private set; }
@@ -61,6 +61,10 @@ namespace BayBay
 
         void Start()
         {
+            ArenaGrid.NavigationY = ArenaGrid.MidY;
+            ArenaGrid.Rows = 20;
+            ArenaGrid.FloorY = ArenaGrid.LowY;
+            ArenaGrid.CeilY = ArenaGrid.HighY;
             new ArenaGrid();
             // Xếp theo vị trí để mọi máy đánh số giống nhau.
             crates = FindObjectsByType<Crate>(FindObjectsSortMode.None).OrderBy(c => c.transform.position.x).ThenBy(c => c.transform.position.z).ToArray();
@@ -191,28 +195,30 @@ namespace BayBay
             var net=NetGame.I;
             if(!net.Joined || !CanFly(net.Room[net.MySeat].plane,true)){net.Leave("Phi cơ chưa mở khóa.");return;}
             if (Mode != GameMode.Battle) { BuildRaceRoom(); return; }
+            SetupArena(net);
             if (showroom) Destroy(showroom);
             State = MatchState.Playing;
             var room = NetGame.I.Room; Slots = new PlaneController[room.Length];
             for (int i = 0; i < room.Length; i++)
             {
-                var t = i < 3 ? Team.Blue : Team.Red; bool mine = i == NetGame.I.MySeat;
+                int teamSize=room.Length/2;
+                var t = i < teamSize ? Team.Blue : Team.Red; bool mine = i == NetGame.I.MySeat;
                 var p = Slots[i] = Instantiate(config.planes[room[i].plane].prefab).GetComponent<PlaneController>();
                 p.Slot = i;
-                p.Setup(t, (t == Team.Blue ? blueSpawns : redSpawns)[i % 3].position, room[i].name, mine, room[i].form);
+                p.Setup(t, SeatSpawn(t,i % teamSize), room[i].name, mine, room[i].form);
                 if (mine) { Player = p; p.gameObject.AddComponent<PlayerInput>(); }
                 else if (NetGame.IsHost && !room[i].Human) AddBot(p, i);
                 else p.MakeRemote();
             }
             HUD.I.OnMatchStart();
-            MouseLock.Set(true);
+            ArenaBuilt();
         }
 
-        static void AddBot(PlaneController p, int i) => p.gameObject.AddComponent<BotBrain>().lane = new Vector3(0, ArenaGrid.MidY, (i % 3 - 1) * 88);
+        static void AddBot(PlaneController p, int i) => p.gameObject.AddComponent<BotBrain>().lane = new Vector3(0, ArenaGrid.NavigationY, (i % 3 - 1) * 88);
         /// Người chơi rời trận: bot lái tiếp chiếc máy bay đó.
         public void HandToBot(int i) { if (Racing) { RaceManager.I.Racers[i].TakeOver(); return; } Slots[i].MakeLocal(); AddBot(Slots[i], i); }
 
-        /// Đánh số mục tiêu để gửi qua mạng: máy bay 0-5, căn cứ 10-11, thùng từ 20.
+        /// Đánh số mục tiêu để gửi qua mạng: máy bay 0-9, căn cứ 10-11, thùng từ 20.
         public byte IdOf(Damageable d)
         {
             if (!d) return 255;
@@ -230,7 +236,7 @@ namespace BayBay
 
         public void WriteWorld(BinaryWriter w)
         {
-            w.Write(Elapsed); w.Half(blueBase.Hp); w.Half(redBase.Hp);
+            w.Write(Elapsed); w.Write(kills[0]); w.Write(kills[1]); w.Half(blueBase.Hp); w.Half(redBase.Hp);
             ulong c = 0; for (int i = 0; i < crates.Length; i++) if (crates[i].Alive) c |= 1ul << i;
             ulong k = 0; for (int i = 0; i < kits.Length; i++) if (kits[i].Ready) k |= 1ul << i;
             w.Write(c); w.Write(k);
@@ -240,7 +246,9 @@ namespace BayBay
         public void ReadWorld(BinaryReader r)
         {
             float t = r.ReadSingle(); if (Mathf.Abs(t - Elapsed) > .3f) Elapsed = t;
-            blueBase.NetSet(r.Half()); redBase.NetSet(r.Half());
+            kills[0] = r.ReadInt32(); kills[1] = r.ReadInt32();
+            float blue=r.Half(), red=r.Half();
+            if (!Deathmatch) { blueBase.NetSet(blue); redBase.NetSet(red); }
             ulong c = r.ReadUInt64(), k = r.ReadUInt64();
             for (int i = 0; i < crates.Length; i++) crates[i].NetSet((c >> i & 1) != 0);
             for (int i = 0; i < kits.Length; i++) kits[i].NetSet((k >> i & 1) != 0);
@@ -257,10 +265,7 @@ namespace BayBay
             if (State == MatchState.Menu && showroom && showroom.activeSelf) SpinShowroom();
             if (State != MatchState.Playing || Racing || ExpeditionRun.I || TrialFlight.Active) return;
             Elapsed += Time.deltaTime;
-            if (TimeLeft > 0) return;
-            float b = blueBase.Hp / blueBase.maxHp, r = redBase.Hp / redBase.maxHp;
-            bool blue = Mathf.Abs(b - r) > .001f ? b > r : kills[0] >= kills[1];
-            End(blue ? Team.Blue : Team.Red, "Hết giờ");
+            CheckTimeResult();
         }
 
         /// Màn chọn máy bay: kéo chuột (hoặc ngón tay) để xoay; thả ra thì quay theo đà rồi trở lại tự xoay.
@@ -294,8 +299,11 @@ namespace BayBay
         public void OnPlaneKilled(PlaneController victim, PlaneController killer)
         {
             if (TrialFlight.Active) return;
-            kills[victim.team == Team.Blue ? 1 : 0]++;
-            if (killer) killer.Kills++;
+            if (!NetGame.IsClient)
+            {
+                kills[victim.team == Team.Blue ? 1 : 0]++;
+                if (killer) killer.Kills++;
+            }
             if (ExpeditionRun.I) ExpeditionRun.I.OnKill(victim);
             Sfx.Kill(victim,killer);
             NetGame.I?.OnKill(victim, killer);

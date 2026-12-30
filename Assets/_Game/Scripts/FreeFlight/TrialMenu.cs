@@ -23,31 +23,33 @@ namespace BayBay
             WText(top.transform,-405,0,740,"BAY THỬ MAP",38,Color.white,true);
             WText(top.transform,570,0,680,"LUYỆN TẬP    /    BAY TỰ DO",23,WIce);
             WText(trialMaps,0,352,1500,"Chọn bản đồ",48,Color.white);
-            TrialCard(TrialMap.Volcano,-432,"LoLua",new Color(1,.51f,.18f),
-                "Núi lửa • 4 cửa hang","Bay xuyên núi, né thác dung nham và đá nóng.");
-            TrialCard(TrialMap.Islands,432,"Islands",WIce,
-                "Đảo nổi • Không có hiểm họa núi lửa","Tập nhào lộn và luồn qua các đảo trên tầng mây.");
+            TrialCard(TrialMap.Volcano,-604,"LoLua",new Color(1,.51f,.18f),
+                "Núi lửa • 4 cửa hang","Bay xuyên núi, né dung nham và đá nóng.");
+            TrialCard(TrialMap.Arctic,0,"Arctic/Preview",new Color(.45f,.86f,1),
+                "Phục kích hai tầng","Bổ nhào qua khe để tăng tốc và né radar.");
+            TrialCard(TrialMap.Islands,604,"Islands",WIce,
+                "Đảo nổi • Không có hiểm họa núi lửa","Luyện nhào lộn giữa các đảo nổi.");
             WText(trialMaps,0,-447,1550,"Không giới hạn thời gian   •   Tự hồi sinh   •   Không tính kết quả trận",24,Dim);
         }
 
         void TrialCard(TrialMap kind,float x,string art,Color accent,string tag,string detail)
         {
-            var card = WBox(trialMaps,x,-42,820,656,new Color(.092f,.15f,.255f));
+            var card = WBox(trialMaps,x,-28,568,632,new Color(.092f,.15f,.255f));
             Wire(card,"Trial"+kind,()=>{
                 if (NetGame.I.Busy || NetGame.I.Joined) return;
                 trialChoice=kind;
                 editingPlane=false;
                 SetStep(MenuStep.Aircraft);
             });
-            var pic = WBox(card.transform,0,111,810,424,Color.white);
+            var pic = WBox(card.transform,0,154,558,314,Color.white);
             var tex=Resources.Load<Texture2D>("FreeFlight/"+art);
             pic.type=Image.Type.Simple;
             pic.sprite=Sprite.Create(tex,new Rect(0,0,tex.width,tex.height),Mid);
-            Flat(WBox(card.transform,0,-102,810,5,accent));
-            WText(card.transform,-154,-155,438,TrialFlight.Title(kind).ToUpperInvariant(),33,Color.white,true);
-            WText(card.transform,-40,-210,670,tag,22,accent,true);
-            WText(card.transform,-10,-264,730,detail,23,Color.white,true);
-            var cta=WBox(card.transform,238,-164,272,64,accent);
+            Flat(WBox(card.transform,0,-4,558,5,accent));
+            WText(card.transform,-3,-53,500,TrialFlight.Title(kind).ToUpperInvariant(),33,Color.white,true);
+            WText(card.transform,-3,-110,500,tag,22,accent,true);
+            WText(card.transform,-3,-159,500,detail,22,Color.white,true);
+            var cta=WBox(card.transform,0,-248,492,80,accent);
             var title=WText(cta.transform,0,0,255,"CHỌN PHI CƠ   ›",23,Ink);
             NoShadow(title);
         }
@@ -71,7 +73,9 @@ namespace BayBay
         {
             var flight=TrialFlight.Active;
             trialReadout.text=$"{TrialFlight.Title(flight.Map).ToUpperInvariant()}   •   {p.Pos.y:0} m   •   {p.Velocity.magnitude:0} m/s";
-            trialHint.text=flight.Map==TrialMap.Volcano
+            trialHint.text=flight.Map==TrialMap.Arctic
+                ? (flight.Defense ? "F  Tắt radar" : "F  Tập né radar")+"   •   R  Về điểm đầu   •   Esc  Đổi map"
+                : flight.Map==TrialMap.Volcano
                 ? (flight.Defense ? "F  Tắt tên lửa" : "F  Tập né tên lửa")+"   •   R  Về điểm đầu   •   Esc  Đổi map"
                 : "R  Về điểm đầu   •   Esc  Đổi map";
             trialAlert.text=p.Alive ? flight.Alert : "";

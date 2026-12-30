@@ -7,13 +7,17 @@ namespace BayBay
     public class ArenaGrid
     {
         public static ArenaGrid I;
-        public const int W = 60, H = 20;
+        public const int W = 60;
+        public static int H => Rows;
+        internal static int Rows = 20;
+        internal static float NavigationY = MidY;
         public const float Cell = 16;
         /// Khoảng độ cao bay được.
         public const float LowY = 8, HighY = 64, MidY = 34;
         /// Trần và đáy của trận đang chơi; Viễn chinh nới rộng rồi trả lại.
         public static float FloorY = LowY, CeilY = HighY;
-        public const float HalfX = W * Cell / 2, HalfZ = H * Cell / 2;
+        public const float HalfX = W * Cell / 2;
+        public static float HalfZ => H * Cell / 2;
 
         public const float BaseX = HalfX - 48, SpawnX = BaseX - 50;
 
@@ -25,7 +29,7 @@ namespace BayBay
 
         public ArenaGrid() { I = this; Rebuild(); }
 
-        public static Vector3 Center(int i) => new((i % W + .5f) * Cell - HalfX, MidY, (i / W + .5f) * Cell - HalfZ);
+        public static Vector3 Center(int i) => new((i % W + .5f) * Cell - HalfX, NavigationY, (i / W + .5f) * Cell - HalfZ);
         public static int Index(Vector3 p) =>
             Mathf.Clamp(Mathf.FloorToInt((p.z + HalfZ) / Cell), 0, H - 1) * W + Mathf.Clamp(Mathf.FloorToInt((p.x + HalfX) / Cell), 0, W - 1);
 

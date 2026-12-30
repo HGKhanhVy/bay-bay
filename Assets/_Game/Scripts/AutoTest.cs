@@ -10,7 +10,7 @@ namespace BayBay
 {
     /// Kiểm thử tự động (chỉ có trong development build):
     /// BayBay.exe -autotest <thư mục ảnh> [-plane 0..13] [-fast 1]
-    public class AutoTest : MonoBehaviour
+    public partial class AutoTest : MonoBehaviour
     {
         internal static int PreviewForm { get; private set; }
         static string Arg(string n) { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, n); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
@@ -245,6 +245,11 @@ namespace BayBay
                 Destroy(pixels);
             }
             var mm = MatchManager.I;
+            if (Arg("-arena") != null)
+            {
+                yield return ArenaTest(Arg("-arena"),Arg("-guest")!=null,Arg("-code")??"7532",Shot);
+                yield break;
+            }
             if (Arg("-trial") != null)
             {
                 yield return TrialFlightTest.Run(Arg("-trial"),plane,Shot);

@@ -23,7 +23,7 @@ namespace BayBay
 
     public partial class HUD
     {
-        enum MenuStep { Auth, LobbyHub, Factory, Workshop, Modes, Aircraft, Room, Bosses, Expedition, TrialMaps }
+        enum MenuStep { Auth, LobbyHub, Factory, Workshop, Modes, Aircraft, Room, Bosses, Expedition, TrialMaps, Arena }
         MenuStep step;
         RectTransform layout, modeScreen, hangarScreen, lobbyScreen, helpOverlay;
         InputField codeInput, pilotInput;
@@ -82,6 +82,9 @@ namespace BayBay
             ExpeditionFromLink(); expReady = true;
             if (TrialFlight.ReturnToMaps && !wasJoined) OpenTrialMaps();
             TrialFlight.ReturnToMaps = false;
+            if(wasJoined) arenaEntry=NetGame.I.Arena.Active;
+            else if(returnArena) OpenArena();
+            returnArena=false;
         }
 
         /// Khoảng trống dành cho máy bay trưng bày, theo khung 1920 x 1080: x, y lệch khỏi tâm màn hình (y hướng lên), z là bán kính.
@@ -226,16 +229,20 @@ namespace BayBay
         bool equipping;
         void ConfirmAircraft()
         {
+            if(NetGame.I.Arena.Active && (!NetGame.I.Picking || NetGame.I.Ready || lockPending))return;
             if(previewOnly || equipping || step!=MenuStep.Aircraft || NetGame.I.Busy)return;
             int i=MatchManager.Selected;
             if(!mm.CanFly(i))return;
             if(trialChoice != TrialMap.None && !NetGame.I.Joined) { mm.StartTrial(i,trialChoice); return; }
             if(!AuthClient.LoggedIn){FinishAircraft();return;}
+            int currentRound=NetGame.I.Round;
+            bool draft=NetGame.I.Picking;
             equipping=true;
             confirmLabel.text="ĐANG TRANG BỊ...";
             StartCoroutine(AuthClient.Equip(mm.config.planes[i].name,(ok,error)=>{
                 equipping=false;
                 if(!this || step!=MenuStep.Aircraft || MatchManager.Selected!=i)return;
+                if(draft && (!NetGame.I.Picking || currentRound!=NetGame.I.Round)) { ShowMode(); return; }
                 if(!ok){
                     confirmLabel.text="THỬ LẠI";
                     netStatus.text=error;statusBox.SetActive(true);dismissStatusAt=Time.unscaledTime+5;return;
@@ -253,13 +260,28 @@ namespace BayBay
                 if (!NetGame.Online) mm.StartMatch(MatchManager.Selected);
                 return;
             }
+            if (net.Arena.Active)
+            {
+                if (!net.Picking || net.Ready) return;
+                pendingRound=net.Round;
+                lockPending=true;
+                net.LockPlane(MatchManager.Selected);
+                RefreshArenaWait();
+                return;
+            }
             if (NetGame.IsClient && !net.InMatch) net.SetReady(true);
             SetStep(MenuStep.Room);
         }
 
         public void EquipDenied()
         {
-            ChangeAircraft();
+            if (NetGame.I.Picking)
+            {
+                lockPending=false;
+                RefreshArenaWait();
+                SetConfirm(true);
+            }
+            else ChangeAircraft();
             netStatus.text="Không xác nhận được phi cơ. Hãy trang bị lại hoặc chọn phi cơ khởi đầu.";
             statusBox.SetActive(true); dismissStatusAt=Time.unscaledTime+6;
         }
@@ -275,6 +297,14 @@ namespace BayBay
         {
             if (mixPanel.gameObject.activeSelf) { PlayerPrefs.Save(); mixPanel.gameObject.SetActive(false); return; }
             if (helpOverlay.gameObject.activeSelf) { helpOverlay.gameObject.SetActive(false); return; }
+            if (NetGame.I.Searching) { NetGame.I.Leave(); return; }
+            if (step == MenuStep.Arena)
+            {
+                if(NetGame.I.Busy)return;
+                arenaEntry=false;
+                SetStep(AuthClient.LoggedIn ? MenuStep.LobbyHub : MenuStep.Modes);
+                return;
+            }
             if (step == MenuStep.TrialMaps) { SetStep(MenuStep.Modes); return; }
             if (step == MenuStep.Aircraft && trialChoice != TrialMap.None) { OpenTrialMaps(); return; }
             if(step==MenuStep.Workshop){ LeaveWorkshop(); return; }
@@ -288,6 +318,7 @@ namespace BayBay
                 if(last>=0 && mm.CanFly(last))Pick(last);
             }
             if (NetGame.I.Joined && !editingPlane) NetGame.I.Leave();
+            if (arenaEntry && !NetGame.I.Joined) { OpenArena(); return; }
             SetStep(NetGame.I.Joined ? MenuStep.Room : AuthClient.LoggedIn ? MenuStep.LobbyHub : MenuStep.Modes);
         }
 
@@ -307,6 +338,8 @@ namespace BayBay
                 previewOnly=false;
             }
             step = next;
+            if (arenaScreen) arenaScreen.gameObject.SetActive(step==MenuStep.Arena);
+            if (step is MenuStep.Modes or MenuStep.LobbyHub or MenuStep.Auth) arenaEntry=false;
             if (next != MenuStep.Aircraft || NetGame.I.Joined) trialChoice = TrialMap.None;
             if (trialMaps) trialMaps.gameObject.SetActive(step == MenuStep.TrialMaps);
             bool inShop = step == MenuStep.Workshop;
@@ -314,7 +347,7 @@ namespace BayBay
             bool bosses = step == MenuStep.Bosses;
             if (bossScreen) bossScreen.gameObject.SetActive(bosses);
             if (expScreen) expScreen.gameObject.SetActive(step == MenuStep.Expedition);
-            bosses |= step is MenuStep.Expedition or MenuStep.TrialMaps;
+            bosses |= step is MenuStep.Expedition or MenuStep.TrialMaps or MenuStep.Arena;
             bool auth = step == MenuStep.Auth, hub = step == MenuStep.LobbyHub, factory = step == MenuStep.Factory, modes = step == MenuStep.Modes, choosing = step == MenuStep.Aircraft;
             Sfx.Hangar(!modes && !hub && !factory && !inShop && !bosses);
             if (authScreen) authScreen.gameObject.SetActive(auth);
@@ -337,7 +370,7 @@ namespace BayBay
             if (accountBtn) accountBtn.SetActive(!choosing && !auth && !hub && !factory && !inShop && !NetGame.I.Joined);
             backButton.SetActive(choosing);
             heading.gameObject.SetActive(modes);
-            heading.text = AuthClient.LoggedIn ? "Chọn chế độ chơi" : "Chế độ luyện tập";
+            heading.text = "Chế độ luyện tập";
             context.gameObject.SetActive(!modes && !auth && !hub && !factory && !inShop && !bosses);
             helpOverlay.gameObject.SetActive(false);
             mixPanel.gameObject.SetActive(false);
@@ -364,16 +397,21 @@ namespace BayBay
             lobbyModeText.text = ModeNames[m] + "  •  " + ModeRules[m];
             context.text = ModeNames[m] + (net.Joined ? "   /   Phòng " + net.Code : "   /   Chơi với bot");
             if (ExpeditionRun.Stage is { } s && !net.Joined) context.text = $"Ải viễn chinh {s.Code}";
+            if (net.Joined && net.Arena.Active)
+            {
+                lobbyModeText.text=net.Arena.Summary;
+                context.text=net.Arena.Summary.Replace("   /   ", " • ")+"\nPhòng "+net.Code;
+            }
             if (trialChoice != TrialMap.None) context.text = "Bay thử  /  " + TrialFlight.Title(trialChoice);
             backLabel.text = net.Joined && !editingPlane ? "Rời phòng" : "Quay lại";
-            confirmLabel.text = !net.Joined ? trialChoice != TrialMap.None ? "BAY THỬ" : ExpeditionRun.Stage != null ? "XUẤT KÍCH" : "VÀO TRẬN" : NetGame.IsHost ? "VÀO PHÒNG CHỜ" : "SẴN SÀNG";
+            confirmLabel.text = !net.Joined ? trialChoice != TrialMap.None ? "BAY THỬ" : ExpeditionRun.Stage != null ? "XUẤT KÍCH" : "VÀO TRẬN" : net.Picking ? "CHỌN PHI CƠ" : NetGame.IsHost ? "VÀO PHÒNG CHỜ" : "SẴN SÀNG";
             // Đua là cá nhân: phòng chờ gộp thành một danh sách, không có đội.
             bool race = m != 0;
             swapBtn.SetActive(!race);
             teamLabels[1].gameObject.SetActive(!race);
             teamLabels[0].text = race ? "Tay đua" : "Đội Xanh";
             teamLabels[0].color = race ? Color.white : GameConfig.TeamColor(Team.Blue);
-            for (int i = 0; i < 6; i++) seatRows[i].rectTransform.anchoredPosition = new Vector2(0, -222 - i * 56 - (i > 2 && !race ? 48 : 0));
+            ArrangeSeats(race);
             modeSeen = m;
             if (step==MenuStep.Aircraft && filterHint && !previewOnly) ApplyFilter(filterRole);
             else Pick(MatchManager.Selected, false);

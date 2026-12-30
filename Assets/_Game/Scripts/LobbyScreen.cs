@@ -190,11 +190,11 @@ namespace BayBay
             islandImg.raycastTarget = false;
 
             // 5 công trình tương tác — khi hover chỉ sáng đúng viền hình dáng công trình
-            AddBuilding("ĐẤU TRƯỜNG", "MÙA 1 • 3 vs 3", "▸ VÀO ĐẤU TRƯỜNG", "Lobby/Outline_Arena",
+            AddBuilding("ĐẤU TRƯỜNG", "1v1 • 3v3 • 5v5", "▸ VÀO ĐẤU TRƯỜNG", "Lobby/Outline_Arena",
                 new Vector2(0, 302), new Vector2(0, 118), new Vector2(408, 352),
                 new Color(.96f, .44f, .08f, .96f), new Color(1f, .66f, .16f, 1),
                 new Color(1f, .94f, .54f), new Color(.48f, .18f, .06f),
-                new Vector2(280, 56), 24, 0, () => { ChooseMode(0); SetStep(MenuStep.Modes); });
+                new Vector2(280, 56), 24, 0, OpenArena);
 
             factorySpot = AddBuilding("NHÀ MÁY", "THƯỜNG • SIÊU HẠN", "▸ VÀO NHÀ MÁY", "Lobby/Outline_Factory",
                 new Vector2(-490, 354), new Vector2(-456, 243), new Vector2(291, 302),
@@ -255,7 +255,7 @@ namespace BayBay
             {
                 () => ShowLobbyModal("ĐIỂM DANH 7 NGÀY", "Ngày 1: <b>500 Hợp kim</b>\nNgày 2: <b>30 Tinh thể</b>\nNgày 3: <b>Rương linh kiện</b>\n\n(Tính năng phần thưởng đang kết nối server.)", "ĐÓNG", () => lobbyModal.gameObject.SetActive(false)),
                 () => ShowLobbyModal("HỘP THƯ", "<b>[Hệ thống]</b> Chào mừng bạn đến với Bay Bay Sky Base!\n<b>[Mùa 1]</b> Mùa giải Đấu trường đã bắt đầu.", "ĐÓNG", () => lobbyModal.gameObject.SetActive(false)),
-                () => ShowLobbyModal("BẠN BÈ", "Danh sách bạn bè trực tuyến đang được hoàn thiện.\n\nHiện bạn có thể tạo phòng mã 4 số ở mục <b>ĐẤU TRƯỜNG</b> hoặc <b>GIẢI TRÍ</b> để chơi cùng bạn bè.", "TẠO PHÒNG", () => { lobbyModal.gameObject.SetActive(false); SetStep(MenuStep.Modes); }),
+                () => ShowLobbyModal("BẠN BÈ", "Danh sách bạn bè trực tuyến đang được hoàn thiện.\n\nHiện bạn có thể tạo phòng mã 4 số ở mục <b>ĐẤU TRƯỜNG</b> hoặc <b>GIẢI TRÍ</b> để chơi cùng bạn bè.", "TẠO PHÒNG", () => { lobbyModal.gameObject.SetActive(false); OpenArena(); }),
                 () => { mixPanel.SetAsLastSibling(); mixPanel.gameObject.SetActive(true); },
                 OnAccountButton
             };

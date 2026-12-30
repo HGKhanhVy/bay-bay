@@ -41,7 +41,7 @@ namespace BayBay
             Racing = true; State = MatchState.Playing;
             var g = new GameObject("RaceManager"); g.AddComponent<RaceManager>().Begin(ps, me, local, bot); g.AddComponent<RaceInput>();
             if (ExpeditionRun.Stage != null && !NetGame.Online) g.AddComponent<ExpeditionRace>().Begin();
-            HUD.I.OnRaceStart(); MouseLock.Set(true);
+            HUD.I.OnRaceStart(); ArenaBuilt();
         }
 
         public void EndRace()

@@ -139,7 +139,7 @@ namespace BayBay
         {
             confirm.interactable=canStart;
             confirmLabel.text=!canStart ? "CHƯA MỞ KHÓA" : !NetGame.I.Joined ? trialChoice != TrialMap.None ? "BAY THỬ" : ExpeditionRun.Stage != null ? "XUẤT KÍCH" : "VÀO TRẬN" :
-                NetGame.IsHost ? "VÀO PHÒNG CHỜ" : "SẴN SÀNG";
+                NetGame.I.Picking ? "CHỌN PHI CƠ" : NetGame.IsHost ? "VÀO PHÒNG CHỜ" : "SẴN SÀNG";
         }
     }
 }

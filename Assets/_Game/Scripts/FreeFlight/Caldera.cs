@@ -1,22 +1,19 @@
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace BayBay
 {
     // Caldera.bytes is generated from the evaluated Blender meshes by export_unity.py.
-    internal sealed class Caldera : MonoBehaviour
+    internal sealed class Caldera : TrialTerrain
     {
         const string Path = "FreeFlight/";
         static readonly Vector3 Crater = new(35.85f,205,45.8f);
         static readonly Color Ember = new(1,.31f,.025f);
-        readonly List<Object> owned = new();
         readonly List<Curtain> falls = new();
         readonly List<Rock> debris = new();
         readonly HashSet<Collider> hot = new();
         readonly Collider[] hits = new Collider[32];
-        Material terrain, formerSky;
         Mesh basalt;
         ParticleSystem fountain;
         AudioSource lava, tunnel, events;
@@ -24,9 +21,6 @@ namespace BayBay
         HuntMissile missile;
         float heatAt, dustAt, nextBlast=16, nextShot, noticeUntil, ventUntil;
         bool warned, shelter, paused;
-        public bool Defense { get; private set; }
-        public string Message { get; private set; }
-        public bool Hazard { get; private set; }
         string notice;
         sealed class Curtain
         {
@@ -42,14 +36,9 @@ namespace BayBay
             public float start, duration;
         }
 
-        T Own<T>(T item) where T:Object { owned.Add(item); return item; }
-
-        public void Load()
+        public override void Load()
         {
-            formerSky = RenderSettings.skybox;
-            var sky = Own(new Material(Resources.Load<Shader>(Path+"Sunset")));
-            sky.mainTexture = Resources.Load<Texture2D>(Path+"Dusk");
-            RenderSettings.skybox = sky;
+            SetSky(Path+"Sunset", Path+"Dusk");
             terrain = Own(new Material(Resources.Load<Shader>(Path+"Basalt")));
             basalt = Own(BuildBasalt());
             CreateFountain();
@@ -121,31 +110,10 @@ namespace BayBay
             fountain.Play();
         }
 
-        void ReadChunk(BinaryReader r)
+        protected override bool IsObstacle(string id) => id!="Trim" && id!="Vein" && id!="Scenery";
+
+        protected override void Register(string id,GameObject go,Mesh mesh,MeshCollider collider)
         {
-            string id=r.ReadString();
-            int count=r.ReadInt32();
-            var vertices=new Vector3[count];
-            var colors=new Color32[count];
-            var indices=new int[count];
-            for(int j=0;j<count;j++)
-            {
-                vertices[j]=new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
-                colors[j]=new Color32(r.ReadByte(),r.ReadByte(),r.ReadByte(),r.ReadByte());
-                indices[j]=(j/3)*3+2-j%3;
-            }
-            var mesh=Own(new Mesh {name=id,indexFormat=count>65535?IndexFormat.UInt32:IndexFormat.UInt16});
-            mesh.vertices=vertices; mesh.colors32=colors; mesh.triangles=indices;
-            var go=new GameObject(id);
-            go.transform.SetParent(transform,false);
-            go.AddComponent<MeshFilter>().sharedMesh=mesh;
-            var renderer=go.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial=terrain;
-            renderer.shadowCastingMode=ShadowCastingMode.Off;
-            if(id=="Trim" || id=="Vein" || id=="Scenery") return;
-            go.layer=Damageable.ObstacleLayer;
-            var collider=go.AddComponent<MeshCollider>();
-            collider.sharedMesh=mesh;
             if(id=="Rock") return;
             hot.Add(collider);
             if(id.StartsWith("Fall"))
@@ -154,13 +122,21 @@ namespace BayBay
 
         void Update()
         {
+            if (MatchManager.Playing && MatchManager.I.OpenSky)
+            {
+                // Keep weather local. Colliders stay fixed on every peer in PvP.
+                var p = MatchManager.I.Player.Pos;
+                float gain = Sfx.Level(2)*.01f;
+                lava.volume = gain*(NearMagma(p,40) ? .28f : .055f);
+                tunnel.volume = Physics.Raycast(p,Vector3.up,110,Damageable.ObstacleMask) ? gain*.28f : 0;
+            }
             if (paused == !MatchManager.Playing) return;
             paused=!MatchManager.Playing;
             foreach(var a in new[]{lava,tunnel,events})
                 if(paused)a.Pause();else a.UnPause();
         }
 
-        public void ToggleDefense()
+        public override void ToggleDefense()
         {
             Defense=!Defense;
             ClearShot();
@@ -168,7 +144,7 @@ namespace BayBay
             Notice(Defense?"Đã bật tập né tên lửa":"Đã tắt tên lửa",1);
         }
 
-        public void ClearShot()
+        public override void ClearShot()
         {
             if (missile) Destroy(missile.gameObject);
             nextShot = Time.time + 4;
@@ -187,7 +163,7 @@ namespace BayBay
             return false;
         }
 
-        public void Tick(PlaneController player)
+        public override void Tick(PlaneController player)
         {
             float now=Time.time;
             Vector3 p=player.Pos;
@@ -317,12 +293,6 @@ namespace BayBay
             missile.OnCover=()=>Notice("Đã cắt khóa mục tiêu",1.8f);
             nextShot=now+10;
             Sfx.PlayUI("Incoming",.58f);
-        }
-
-        void OnDestroy()
-        {
-            if(formerSky) RenderSettings.skybox=formerSky;
-            foreach(var resource in owned) if(resource) Destroy(resource);
         }
     }
 }

@@ -52,11 +52,13 @@ namespace BayBay
         void Think()
         {
             float hp = me.Hp / me.maxHp;
-            if (hp < .28f) retreating = true; else if (hp > .85f) retreating = false;
+            bool hunt = MatchManager.I.Deathmatch;
+            if (hunt || MatchManager.I.OpenSky) retreating = false;
+            else if (hp < .28f) retreating = true; else if (hp > .85f) retreating = false;
 
             // Khi đã áp sát căn cứ địch thì ưu tiên bắn căn cứ, chỉ đánh trả địch ở gần.
-            bool sieging = !retreating && Vector3.Distance(me.Pos, Foe.Pos) < me.data.range;
-            PlaneController best = null; float bs = sieging ? 70 : sight;
+            bool sieging = !hunt && !retreating && Vector3.Distance(me.Pos, Foe.Pos) < me.data.range;
+            PlaneController best = null; float bs = hunt ? float.MaxValue : sieging ? 70 : sight;
             foreach (var p in PlaneController.Planes)
             {
                 if (p.team == me.team || !p.Alive || !p.VisibleTo(me.team)) continue;
@@ -85,7 +87,7 @@ namespace BayBay
             else
             {
                 if (!laneDone && Damageable.Flat(me.Pos - lane).magnitude < 45) laneDone = true;
-                goal = laneDone ? Foe.Pos + Vector3.up * Mathf.Sin(orbit) * 10 : lane;
+                goal = hunt ? lane : laneDone ? Foe.Pos + Vector3.up * Mathf.Sin(orbit) * 10 : lane;
             }
             direct = Time.time > me.WallTouchedAt + 1.5f && ArenaGrid.Clear(me.Pos, Vector3.MoveTowards(goal, me.Pos, laneDone && !target && !retreating ? Foe.radius + 6 : 1), 4);
             Skills();
@@ -95,7 +97,7 @@ namespace BayBay
         {
             float d = target ? Vector3.Distance(target.Pos, me.Pos) : 999;
             bool los = target && ArenaGrid.Clear(me.Pos, target.Pos);
-            bool hitBase = Vector3.Distance(me.Pos, Foe.Pos) < 170 && Ahead(Foe.Pos, .97f);
+            bool hitBase = !MatchManager.I.Deathmatch && Vector3.Distance(me.Pos, Foe.Pos) < 170 && Ahead(Foe.Pos, .97f);
             for (int i = 0; i < 4; i++)
             {
                 if(!me.CanCast(i))continue;
@@ -162,7 +164,7 @@ namespace BayBay
             float foeDist = Vector3.Distance(me.Pos, Foe.Pos);
             if (Time.time < breakUntil) { dir = breakDir; me.boost = true; }
             else if (!retreating && target && Vector3.Distance(target.Pos, me.Pos) < 26) { Break(target.Pos, 1.1f); dir = breakDir; }
-            else if (!retreating && foeDist < 62) { Break(Foe.Pos, 2.1f); dir = breakDir; }
+            else if (!MatchManager.I.Deathmatch && !retreating && foeDist < 62) { Break(Foe.Pos, 2.1f); dir = breakDir; }
             else
             {
                 if (direct) { dir = goal - me.Pos; path.Clear(); nextPath = 0; }
@@ -233,6 +235,7 @@ namespace BayBay
                 me.fire = d < me.data.range * .9f && Time.time > seenAt + reaction && Ahead(target.Pos, .9f) && ArenaGrid.Clear(me.Pos, target.Pos);
                 if (me.fire) return;
             }
+            if (MatchManager.I.Deathmatch) return;
             float bd = Vector3.Distance(Foe.Pos, me.Pos) - Foe.radius;
             if (bd < me.data.range * .9f && Ahead(Foe.Pos, .85f) && ArenaGrid.Clear(me.Pos, Vector3.MoveTowards(Foe.Pos, me.Pos, Foe.radius + 3))) { me.aimPoint = Foe.Pos + error * 4; me.fire = true; }
         }

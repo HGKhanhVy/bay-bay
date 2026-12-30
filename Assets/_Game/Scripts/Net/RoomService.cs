@@ -12,7 +12,7 @@ using UnityEngine;
 namespace BayBay
 {
     /// Đổi mã phòng 4 số thành đường nối giữa các máy. Mã được ghi ở Unity Lobby, dữ liệu đi qua Unity Relay.
-    public static class RoomService
+    public static partial class RoomService
     {
         /// Bật khi kiểm thử: mã phòng là cổng trên chính máy này, không cần dịch vụ của Unity.
 #if BAYBAY_LOCAL
@@ -57,10 +57,11 @@ namespace BayBay
             return q.Results.Count > 0 ? q.Results[0] : null;
         }
 
-        public static async Task<(NetLink link, string code)> Create(int guests)
+        public static async Task<(NetLink link, string code)> Create(int guests, string queue = "", Func<bool> cancelled = null)
         {
             if (Local) return (NetLink.HostLocal(LocalPort(LocalCode)), LocalCode);
             await SignIn();
+            if (cancelled?.Invoke()==true) throw new OperationCanceledException();
             string code = null;
             for (int i = 0; i < 5 && code == null; i++)
             {
@@ -77,6 +78,7 @@ namespace BayBay
                 if (regions.Exists(r => r.Id == NearRegion)) region = NearRegion;
             }
             catch (RelayServiceException e) { Debug.LogWarning("Relay: " + e.Message); }
+            if (cancelled?.Invoke()==true) throw new OperationCanceledException();
             var a = await RelayService.Instance.CreateAllocationAsync(guests, region);
             Debug.Log("Relay chọn: " + a.Region);
             string relay = await RelayService.Instance.GetJoinCodeAsync(a.AllocationId);
@@ -88,9 +90,16 @@ namespace BayBay
                     Data = new Dictionary<string, DataObject>
                     {
                         [CodeKey] = new(DataObject.VisibilityOptions.Public, code, DataObject.IndexOptions.S1),
-                        [RelayKey] = new(DataObject.VisibilityOptions.Public, relay)
+                        [RelayKey] = new(DataObject.VisibilityOptions.Public, relay),
+                        [QueueKey] = new(DataObject.VisibilityOptions.Public, queue.Length==0 ? "private" : queue, DataObject.IndexOptions.S2)
                     }
                 });
+                if (cancelled?.Invoke()==true)
+                {
+                    await LobbyService.Instance.DeleteLobbyAsync(lobby.Id);
+                    throw new OperationCanceledException();
+                }
+                activeLobby = lobby;
                 lobbyId = lobby.Id; nextBeat = Time.realtimeSinceStartup + 12;
             }
             catch { link.Dispose(); throw; }
@@ -120,7 +129,7 @@ namespace BayBay
         public static async void Close()
         {
             if (lobbyId == null) return;
-            string id = lobbyId; lobbyId = null;
+            string id = lobbyId; lobbyId = null; activeLobby = null;
             try { await LobbyService.Instance.DeleteLobbyAsync(id); } catch (Exception e) { Debug.LogWarning("Lobby: " + e.Message); }
         }
 

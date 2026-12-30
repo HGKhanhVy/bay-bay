@@ -6,7 +6,19 @@ using UnityEngine.UI;
 
 namespace BayBay
 {
-    // -autotest <dir> -camera 1 -trial Volcano|Islands
+    public partial class PlaneController
+    {
+        internal void LevelFlightTest() { pitch = pitchRate = 0; steer = Vector2.zero; }
+        internal void BeginDiveTest()
+        {
+            GetComponent<PlayerInput>().enabled=false;
+            pitch=-48;
+            steer=Vector2.down;
+            Energy=.12f;
+        }
+    }
+
+    // -autotest <dir> -camera 1 -trial Volcano|Islands|Arctic
     internal static class TrialFlightTest
     {
         static void Button(string id) => GameObject.Find(id).GetComponent<Button>().onClick.Invoke();
@@ -51,6 +63,52 @@ namespace BayBay
             var game=MatchManager.I;
             bool ok=TrialFlight.Active && game.Player && !ExpeditionRun.I && !game.Racing;
             Debug.Log($"TRIAL {map} active={ok} pos={game.Player.Pos}");
+            if(map=="Arctic")
+            {
+                var ice = TrialFlight.Active.GetComponent<PolarRift>();
+                var rb = game.Player.GetComponent<Rigidbody>();
+                void Place(Vector3 point)
+                {
+                    rb.position = game.Player.transform.position = point;
+                    Physics.SyncTransforms();
+                }
+                bool opening=ClearPassage(new(0,223,-44),new(0,98,44));
+                bool cover=Physics.Linecast(new Vector3(185,251,172),new Vector3(185,90,172),Damageable.ObstacleMask);
+                Debug.Log($"TRIAL rift clear={opening} deck blocks={cover}");
+                ok &= opening && cover;
+                ice.ToggleDefense();
+                yield return new WaitForSeconds(2.35f);
+                shot("radar");
+                Debug.Log($"TRIAL radar={ice.Hazard} message={ice.Message}");
+                ok &= ice.Hazard;
+                yield return new WaitForSeconds(2.81f);
+                var shotMissile=UnityEngine.Object.FindFirstObjectByType<HuntMissile>();
+                ok &= shotMissile!=null;
+                Place(new Vector3(185,96,172));
+                yield return new WaitForSeconds(.32f);
+                shot("shelter");
+                Debug.Log($"TRIAL shelter={ice.Sheltered} lost={!shotMissile} message={ice.Message}");
+                ok &= ice.Sheltered && !shotMissile;
+                ice.ToggleDefense();
+                game.Player.ResetTrial();
+                yield return new WaitForSeconds(.35f);
+                Place(new Vector3(0,215,-45));
+                game.Player.BeginDiveTest();
+                yield return new WaitForSeconds(1.55f);
+                shot("rift");
+                yield return new WaitForSeconds(1.72f);
+                shot("current");
+                Debug.Log($"TRIAL dives={ice.Passes} position={game.Player.Pos} speed={game.Player.Velocity.magnitude} energy={game.Player.Energy}");
+                ok &= ice.Passes==1 && game.Player.Energy>.98f && game.Player.Velocity.magnitude>game.Player.CruiseSpeed*1.05f;
+                game.Player.GetComponent<PlayerInput>().enabled = true;
+                Place(new Vector3(0,107,53));
+                game.Player.LevelFlightTest();
+                yield return new WaitForSeconds(.9f);
+                shot("exit");
+                game.Player.ResetTrial();
+                yield return new WaitForSeconds(.3f);
+                ok &= game.Player.Pos.z < -240;
+            }
             if(map=="Volcano")
             {
                 var env=TrialFlight.Active.GetComponent<Caldera>();
