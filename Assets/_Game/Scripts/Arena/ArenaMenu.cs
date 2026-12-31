@@ -10,7 +10,7 @@ namespace BayBay
         Text arenaSummary, arenaNotice;
         CanvasGroup arenaControls;
         Texture arenaIcons;
-        GameObject raceOverride, dice;
+        GameObject raceOverride;
         readonly ArenaPlate[] arenaFrames = new ArenaPlate[3];
         readonly GameObject[] arenaTicks = new GameObject[3];
         readonly ArenaPlate[] arenaButtons = new ArenaPlate[9];
@@ -24,8 +24,8 @@ namespace BayBay
         {
             if (MatchManager.I && MatchManager.I.State!=MatchState.Menu) returnArena=true;
         }
-        static readonly Color ArenaGold = new(1,.82f,.19f);
-        static readonly Color ArenaInk = new(.035f,.055f,.14f);
+        static readonly Color ArenaGold = FlightUI.Primary;
+        static readonly Color ArenaInk = FlightUI.Night;
         static readonly Color[] ArenaTints = {new(.95f,.45f,.18f),new(.26f,.72f,1),new(.83f,.55f,1)};
         ArenaRules Choice => arenaTab switch
         {
@@ -54,7 +54,7 @@ namespace BayBay
         static void ArenaClick(ArenaPlate p, System.Action action)
         {
             p.raycastTarget=true;
-            var b=p.gameObject.AddComponent<Button>();
+            var b=FlightUI.Connect(p);
             b.targetGraphic=p;
             b.onClick.AddListener(()=>{Sfx.PlayUI(Sfx.Click); action();});
         }
@@ -76,6 +76,7 @@ namespace BayBay
             arenaScreen=Rect("Arena",layout,Mid,Vector2.zero,new Vector2(1672,941));
             arenaScreen.localScale=Vector3.one*(1080f/941);
             arenaControls=arenaScreen.gameObject.AddComponent<CanvasGroup>();
+            arenaScreen.gameObject.AddComponent<FlightReveal>();
             arenaIcons=Resources.Load<Texture2D>("Arena/Ornaments");
             var jets=Resources.Load<Texture2D>("Arena/Squadrons");
             var bg=PanelAt(arenaScreen,"Hangar",-2500,-1500,6672,3941,ArenaInk);
@@ -122,9 +123,7 @@ namespace BayBay
             ArenaClick(Badge("Duel",612,618,451,67),()=>{arenaTab=1;DrawArena();});
             Option(4,615,697,213,"Sinh tử",()=>{arenaTab=1;duelDeath=true;});
             Option(5,842,697,216,"Phá nhà",()=>{arenaTab=1;duelDeath=false;});
-            Option(6,1122,623,444,"Ngẫu nhiên",()=>{arenaTab=2;raceChoice=RaceChoice.Random;});
-            dice=Badge("Dice",1122,623,444,58).gameObject;
-            dice.GetComponent<ArenaPlate>().cut=11;
+            Option(6,1122,623,444,"Luật ngẫu nhiên",()=>{arenaTab=2;raceChoice=RaceChoice.Random;});
             Option(7,1122,697,215,"Có đạo cụ",()=>{arenaTab=2;raceChoice=RaceChoice.Items;});
             Option(8,1349,697,217,"Không đạo cụ",()=>{arenaTab=2;raceChoice=RaceChoice.Speed;});
             PanelAt(arenaScreen,"Footer rim",38,831,1573,84,new Color(.26f,.48f,.83f),20);
@@ -132,7 +131,7 @@ namespace BayBay
             Badge("Squadron",69,838,124,71);
             arenaSummary=Txt(foot.transform,Mid,new Vector2(-265,0),new Vector2(686,60),"",29,Color.white,TextAnchor.MiddleLeft,true);
             ArenaAction("ArenaCreate","TẠO PHÒNG",910,true,CreateArena);
-            ArenaAction("ArenaRandom","NGẪU NHIÊN",1282,false,()=>{
+            ArenaAction("ArenaRandom","GHÉP TRẬN",1282,false,()=>{
                 if (step==MenuStep.Arena) NetGame.I.FindMatch(Choice);
             });
             var info=PanelAt(arenaScreen,"ArenaStatus",203,782,1266,45,ArenaInk,14);
@@ -154,7 +153,7 @@ namespace BayBay
             for(int i=0;i<3;i++)
             {
                 bool on=arenaTab==i;
-                arenaFrames[i].color=on?ArenaGold:ArenaTints[i];
+                arenaFrames[i].color=on?FlightUI.Cyan:ArenaTints[i];
                 arenaTicks[i].SetActive(on);
             }
             for(int i=0;i<arenaButtons.Length;i++)
@@ -163,15 +162,15 @@ namespace BayBay
                     i<4 ? arenaTab==0 && i==(teamDeath?2:3) :
                     i<6 ? arenaTab==1 && i==(duelDeath?4:5) :
                     i==6+(int)raceChoice;
-                bool gold=on && (i<6 || arenaTab==2);
-                arenaButtons[i].color=gold?new Color(1,.94f,.32f):on?new Color(.63f,.27f,.95f):new Color(.105f,.15f,.32f);
-                arenaButtons[i].bottom=gold?new Color(1,.65f,.04f):new Color(.4f,.37f,.55f);
+                bool selected=on && (i<6 || arenaTab==2);
+                arenaButtons[i].color=selected?FlightUI.Cyan:on?new Color(.63f,.27f,.95f):new Color(.105f,.15f,.32f);
+                arenaButtons[i].bottom=selected?new Color(.59f,.93f,1):new Color(.4f,.37f,.55f);
                 arenaButtons[i].SetVerticesDirty();
-                arenaLabels[i].color=gold?Color.black:Color.white;
-                arenaLabels[i].GetComponent<Shadow>().enabled=!gold;
+                arenaLabels[i].color=selected?Color.black:Color.white;
+                arenaLabels[i].GetComponent<Shadow>().enabled=!selected;
             }
             raceOverride.SetActive(raceChoice!=RaceChoice.Random);
-            dice.SetActive(arenaTab!=2 && raceChoice==RaceChoice.Random);
+
             arenaSummary.fontStyle=FontStyle.BoldAndItalic;
             arenaSummary.text=Choice.Summary.Replace("   /   ","      /      ");
             ArenaStatus("");

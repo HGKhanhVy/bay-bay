@@ -60,17 +60,18 @@ namespace BayBay
         void BuildMix()
         {
             mixPanel=Cover("Mixer");
-            mixPanel.gameObject.AddComponent<Image>().color=new Color(.015f,.02f,.075f,.78f);
-            var panel=Img(mixPanel,Mid,Vector2.zero,new Vector2(704,636),Ink);
-            Txt(panel.transform,Top,new Vector2(0,-42),new Vector2(600,54),"Âm thanh & hiệu ứng",36,Color.white,TextAnchor.MiddleCenter,true);
+            mixPanel.gameObject.AddComponent<Image>().color=FlightUI.Scrim;
+            var panel=Sheet(mixPanel,Mid,Vector2.zero,new Vector2(704,636),true);
+            Txt(panel.transform,Top,new Vector2(0,-42),new Vector2(600,54),"ÂM THANH & HIỆU ỨNG",FlightUI.Heading,Color.white,TextAnchor.MiddleCenter,true);
             string[] names={"Nhạc nền","Động cơ & gió","Hiệu ứng","Giao diện & cảnh báo","Chất lượng VFX"};
             string[] tiers={"Thấp","Vừa","Cao"};
             for(int i=0;i<names.Length;i++)
             {
                 int j=i;
                 float y=154-i*80;
+                Img(panel.transform,Mid,new Vector2(0,y),new Vector2(644,70),Glass);
                 Txt(panel.transform,Mid,new Vector2(-141,y),new Vector2(326,64),names[i],24,Color.white,TextAnchor.MiddleLeft);
-                var value=Txt(panel.transform,Mid,new Vector2(163,y),new Vector2(126,60),"",24,Gold,TextAnchor.MiddleCenter,true);
+                var value=Txt(panel.transform,Mid,new Vector2(163,y),new Vector2(126,60),"",24,FlightUI.Cyan,TextAnchor.MiddleCenter,true);
                 void Change(int delta){
                     if(j==4){Sfx.SetQuality(Sfx.Quality+delta);value.text=tiers[Sfx.Quality];}
                     else {Sfx.SetLevel(j,Sfx.Level(j)+delta*10);value.text=Sfx.Level(j)+"%";}
@@ -79,7 +80,7 @@ namespace BayBay
                 BtnSmall(panel.transform,Mid,new Vector2(52,y),new Vector2(72,56),"−",Slate,()=>Change(-1),30);
                 BtnSmall(panel.transform,Mid,new Vector2(274,y),new Vector2(72,56),"+",Slate,()=>Change(1),30);
             }
-            BtnSmall(panel.transform,Bottom,new Vector2(0,34),new Vector2(260,60),"Hoàn tất",Slate,()=>{
+            BtnSmall(panel.transform,Bottom,new Vector2(0,34),new Vector2(260,60),"HOÀN TẤT",Gold,()=>{
                 PlayerPrefs.Save();mixPanel.gameObject.SetActive(false);
             },24);
             mixPanel.gameObject.SetActive(false);

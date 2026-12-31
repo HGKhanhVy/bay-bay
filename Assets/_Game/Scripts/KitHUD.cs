@@ -48,14 +48,14 @@ namespace BayBay
         void BuildKit(PlaneController p,bool racing)
         {
             var area=Img(game,racing?new Vector2(0,1):Bottom,racing?new Vector2(36,-452):new Vector2(0,26),
-                new Vector2(714,146),new Color(.023f,.039f,.093f,.88f)).rectTransform;
+                new Vector2(738,154),Glass).rectTransform;
             if(racing)area.localScale=Vector3.one*.9f;
             for(int col=0;col<4;col++)
             {
                 int i=slotsByColumn[col];
                 var skill=p.Skill(i);
                 var c=i==3?Gold:Color.Lerp(p.AbilityColor,Color.white,.36f);
-                float x=col*172-258;
+                float x=col*180-270;
                 var root=Img(area,Mid,new Vector2(x,9),Vector2.one*(i==3?78:64),new Color(.08f,.12f,.21f),true);
                 Glyph(root.transform,skill.id,c);
                 var arc=dial[i]=Img(root.transform,Mid,Vector2.zero,root.rectTransform.sizeDelta,c);
@@ -64,8 +64,8 @@ namespace BayBay
                 var key=Img(area,Mid,new Vector2(x,-23),new Vector2(i==3?78:38,24),c);
                 var hot=Txt(key.transform,Mid,Vector2.zero,key.rectTransform.sizeDelta,racing&&i==3?"V":bindings[i],18,Ink,TextAnchor.MiddleCenter,true);
                 NoShadow(hot);
-                var label=Txt(area,Mid,new Vector2(x,-51),new Vector2(168,30),skill.title,19,Color.white,TextAnchor.MiddleCenter,true);
-                label.resizeTextForBestFit=true; label.resizeTextMinSize=15; label.resizeTextMaxSize=19;
+                var label=Txt(area,Mid,new Vector2(x,-54),new Vector2(176,37),skill.title,22,Color.white,TextAnchor.MiddleCenter,true);
+                FitLabel(label,15,22);
             }
             combatInfo=Txt(area,Mid,new Vector2(0,57),new Vector2(680,26),"",18,Color.white,TextAnchor.MiddleCenter,true);
             ultReady=false;

@@ -50,7 +50,7 @@ namespace BayBay
             if(!summonOverlay){ShowFactoryToast("Đang xác nhận lượt quay…");return;}
             var color=limited ? FacGold : FacCyan;
             summonArt.sprite=factoryMainBgImg.sprite;
-            summonIndex.text=(limited?"TRIỆU HỒI SIÊU HẠN":"NHÀ MÁY CHẾ TẠO")+"    /    ×"+count;
+            summonIndex.text=(limited?"QUAY SIÊU HẠN":"QUAY PHI CƠ")+"    /    ×"+count;
             summonName.text="";
             summonStatus.text=AuthClient.HasPending ? "ĐANG XÁC NHẬN LẠI LƯỢT QUAY" : "ĐANG TÍCH NĂNG LƯỢNG";
             summonStatus.color=Color.Lerp(color,Color.white,.38f);
@@ -183,7 +183,7 @@ namespace BayBay
             float start=precharge;
             precharge=0;
             revealTime=start*ChargeDuration(item);
-            summonIndex.text = (revealLimited ? "TRIỆU HỒI SIÊU HẠN" : "NHÀ MÁY CHẾ TẠO")
+            summonIndex.text = (revealLimited ? "QUAY SIÊU HẠN" : "QUAY PHI CƠ")
                 + (highlights.Count > 1 ? $"     /     {revealIndex+1:00}   ·   {highlights.Count:00}" : "");
             summonGlow.color = new Color(tint.r,tint.g,tint.b,.45f);
             summonBadge.color = summonProgress.color = tint;

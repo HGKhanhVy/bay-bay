@@ -157,12 +157,12 @@ namespace BayBay
             bossStatus = WText(bossScreen, -220, 45, 900, "", 28, Color.white);
             WText(bossScreen, -220, -340, 900, "Kéo để xoay   •   Lăn chuột để phóng to   •   Phím mũi tên để đổi boss", 21, WMuted);
 
-            var bar = WBox(bossScreen, 0, 500, 1920, 80, WInk); Flat(bar);
+            var bar = WBox(bossScreen, 0, 494, 1920, 92, WInk); Flat(bar);
             var back = WBox(bar.transform, -890, 0, 86, 49, WBlue); Wire(back, "Back", LeaveBosses); WArrow(back.transform, 0, 0, -1, Color.white, 21);
             WText(bar.transform, -500, 2, 620, "BỘ SƯU TẬP BOSS", 36, Color.white, true);
             bossCount = WText(bar.transform, 780, 0, 300, "", 26, WIce);
 
-            var card = WBox(bossScreen, 725, 105, 430, 610, WInk).transform;
+            var card = Sheet(bossScreen, Mid, new Vector2(725,105),new Vector2(430,610),true).transform;
             bossChapter = WText(card, 0, 252, 374, "", 24, WIce, true);
             bossTitle = WText(card, 0, 192, 374, "", 50, Color.white, true);
             bossTrait = WText(card, 0, 128, 374, "", 28, Gold, true);
@@ -191,7 +191,7 @@ namespace BayBay
             var tl = Vector2.up;
             var modesBtn = BtnSmall(modeScreen, tl, new Vector2(94, -112), new Vector2(262, 56), "Bộ sưu tập boss", Slate, OpenBosses, 22); modesBtn.name = "BossGalleryModes";
             var hubBtn = Img(lobbyHubScreen, tl, new Vector2(22, -382), new Vector2(106, 86), new Color(.055f, .095f, .205f, .82f)); hubBtn.name = "BossGalleryHub"; hubBtn.raycastTarget = true;
-            hubBtn.gameObject.AddComponent<Button>().onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); OpenBosses(); });
+            FlightUI.Connect(hubBtn).onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); OpenBosses(); });
             BossThumb(hubBtn.transform, thumbs, 13, new Vector2(0, 11), new Vector2(84, 56));
             NoShadow(Txt(hubBtn.transform, Bottom, new Vector2(0, 4), new Vector2(102, 24), "Bộ sưu tập boss", 13, Color.white, TextAnchor.MiddleCenter, true));
             BtnSmall(authScreen, tl, new Vector2(72, -146), new Vector2(262, 56), "Bộ sưu tập boss", Slate, OpenBosses, 22).name = "BossGalleryAuth";

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Bay Bay UI"
+  short_description: "Dựng và kiểm tra giao diện Unity cho Bay Bay"
+  default_prompt: "Dùng $bay-bay-ui để triển khai màn hình Bay Bay theo quy chuẩn chung và kiểm tra bố cục tiếng Việt."

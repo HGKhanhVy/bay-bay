@@ -227,7 +227,7 @@ namespace BayBay
             RenderTexture view = null;
             if (Arg("-camera") != null)
             {
-                view = new RenderTexture(960,540,24);
+                view = new RenderTexture(int.Parse(Arg("-viewWidth")??"960"),int.Parse(Arg("-viewHeight")??"540"),24);
                 Camera.main.targetTexture = view;
             }
             void Shot(string n)
@@ -245,6 +245,12 @@ namespace BayBay
                 Destroy(pixels);
             }
             var mm = MatchManager.I;
+            if(Arg("-uiReview")!=null)
+            {
+                yield return HUD.I.ReviewFlightUI(Shot,Arg("-uiReview"));
+                Application.Quit();
+                yield break;
+            }
             if (Arg("-arena") != null)
             {
                 yield return ArenaTest(Arg("-arena"),Arg("-guest")!=null,Arg("-code")??"7532",Shot);

@@ -137,7 +137,7 @@ namespace BayBay
             Control(-182,84,"−",()=>{mergeCount--;RefreshMaterials();});
             Control(103,84,"+",()=>{mergeCount++;RefreshMaterials();});
             Control(243,152,"Tối đa",()=>{mergeCount=10000;RefreshMaterials();});
-            var craft=WBox(right,0,-381,510,92,Quality[4]);
+            var craft=WBox(right,0,-381,510,92,Gold);
             matDirect=Wire(craft,"Merge",DescribeWork);
             NoShadow(WText(craft.transform,0,0,492,"GHÉP NGUYÊN LIỆU",33,WInk));
         }
@@ -165,6 +165,10 @@ namespace BayBay
             matSummary.text=!AuthClient.LoggedIn?"Đăng nhập để ghép và lưu nguyên liệu":sourceTier==5?"Chọn một cấp thấp hơn để ghép":
                 max==0?$"Còn thiếu {3-have} nguyên liệu cùng cấp":$"Sau khi ghép còn {have-3*mergeCount} cấp {Roman[sourceTier-1]}   •   Có {Stock(materialIndex,sourceTier+1)+mergeCount} cấp {Roman[sourceTier]}";
             matDirect.interactable=max>0 && AuthClient.LoggedIn;
+            matDirect.image.color=matDirect.interactable?Gold:Slate;
+            var caption=matDirect.GetComponentInChildren<Text>();
+            caption.color=matDirect.interactable?Ink:Color.white;
+            caption.text=!AuthClient.LoggedIn?"CẦN ĐĂNG NHẬP":sourceTier==5?"ĐÃ TỐI ĐA":max==0?"THIẾU NGUYÊN LIỆU":"GHÉP NGUYÊN LIỆU";
         }
 
         string sessionMatch;

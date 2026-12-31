@@ -163,7 +163,7 @@ namespace BayBay
         {
             var tl = new Vector2(0, 1); var tr = new Vector2(1, 1);
             var bl = Vector2.zero; var br = new Vector2(1, 0);
-            var hudDark = new Color(.055f, .095f, .205f, .82f);
+            var hudDark = Glass;
             var hudEdge = new Color(1, 1, 1, .34f);
 
             // Nền trời xanh tràn kín màn hình khi window rộng hơn 16:9
@@ -174,6 +174,7 @@ namespace BayBay
             lobbyHubSkyBg = fullSky.gameObject;
 
             lobbyHubScreen = Full("LobbyHub", layout);
+            lobbyHubScreen.gameObject.AddComponent<FlightReveal>();
             if (lobbyScreen) lobbyHubScreen.SetSiblingIndex(lobbyScreen.GetSiblingIndex() + 1);
 
             // Ảnh đảo nổi 16:9 khớp tuyệt đối với tọa độ 5 công trình
@@ -196,19 +197,19 @@ namespace BayBay
                 new Color(1f, .94f, .54f), new Color(.48f, .18f, .06f),
                 new Vector2(280, 56), 24, 0, OpenArena);
 
-            factorySpot = AddBuilding("NHÀ MÁY", "THƯỜNG • SIÊU HẠN", "▸ VÀO NHÀ MÁY", "Lobby/Outline_Factory",
+            factorySpot = AddBuilding("NHÀ MÁY", "QUAY PHI CƠ", "▸ VÀO NHÀ MÁY", "Lobby/Outline_Factory",
                 new Vector2(-490, 354), new Vector2(-456, 243), new Vector2(291, 302),
                 new Color(.06f, .68f, .48f, .95f), new Color(.14f, .86f, .58f, 1),
                 new Color(.65f, .96f, .81f), new Color(.03f, .31f, .23f),
                 new Vector2(216, 48), 20, 1.1f, () => { Sfx.PlayUI("Door", 0.48f); SetStep(MenuStep.Factory); });
 
-            AddBuilding("GIẢI TRÍ", "ĐUA • LUYỆN TẬP", "▸ MỞ KHU GIẢI TRÍ", "Lobby/Outline_Fun",
+            AddBuilding("LUYỆN TẬP", "BOT • BAY THỬ", "▸ MỞ KHU LUYỆN TẬP", "Lobby/Outline_Fun",
                 new Vector2(465, 318), new Vector2(415, 266), new Vector2(252, 226),
                 new Color(.52f, .34f, .92f, .95f), new Color(.68f, .48f, 1f, 1),
                 new Color(.94f, .88f, 1f), new Color(.34f, .11f, .52f),
                 new Vector2(204, 48), 21, 2.3f, () => SetStep(MenuStep.Modes));
 
-            AddBuilding("XƯỞNG CHẾ TẠO", "MỚI • NÂNG CẤP", "▸ MỞ XƯỞNG MÁY BAY", "Lobby/Outline_Hangar",
+            AddBuilding("XƯỞNG CHẾ TẠO", "GHÉP • NÂNG CẤP", "▸ MỞ XƯỞNG", "Lobby/Outline_Hangar",
                 new Vector2(-470, 54), new Vector2(-452, -105), new Vector2(349, 272),
                 new Color(.06f, .62f, .9f, .95f), new Color(.22f, .78f, 1f, 1),
                 new Color(.73f, .9f, .99f), new Color(.04f, .29f, .43f),
@@ -236,7 +237,7 @@ namespace BayBay
             // Thẻ máy bay mini bấm vào mở Kho máy bay
             var jEdge = Img(lobbyHubScreen, tl, new Vector2(378, -18), new Vector2(114, 82), new Color(.98f, .76f, .18f, .95f));
             jEdge.raycastTarget = true;
-            jEdge.gameObject.AddComponent<Button>().onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); editingPlane = false; SetStep(MenuStep.Aircraft); });
+            FlightUI.Connect(jEdge).onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); editingPlane = false; SetStep(MenuStep.Aircraft); });
             var jCard = Img(jEdge.transform, Mid, Vector2.zero, new Vector2(110, 78), hudDark).transform;
             lobbyJetIcon = Img(jCard, Top, new Vector2(0, -4), new Vector2(90, 52), Color.white);
             lobbyJetIcon.type = Image.Type.Simple; lobbyJetIcon.preserveAspect = true;
@@ -255,7 +256,7 @@ namespace BayBay
             {
                 () => ShowLobbyModal("ĐIỂM DANH 7 NGÀY", "Ngày 1: <b>500 Hợp kim</b>\nNgày 2: <b>30 Tinh thể</b>\nNgày 3: <b>Rương linh kiện</b>\n\n(Tính năng phần thưởng đang kết nối server.)", "ĐÓNG", () => lobbyModal.gameObject.SetActive(false)),
                 () => ShowLobbyModal("HỘP THƯ", "<b>[Hệ thống]</b> Chào mừng bạn đến với Bay Bay Sky Base!\n<b>[Mùa 1]</b> Mùa giải Đấu trường đã bắt đầu.", "ĐÓNG", () => lobbyModal.gameObject.SetActive(false)),
-                () => ShowLobbyModal("BẠN BÈ", "Danh sách bạn bè trực tuyến đang được hoàn thiện.\n\nHiện bạn có thể tạo phòng mã 4 số ở mục <b>ĐẤU TRƯỜNG</b> hoặc <b>GIẢI TRÍ</b> để chơi cùng bạn bè.", "TẠO PHÒNG", () => { lobbyModal.gameObject.SetActive(false); OpenArena(); }),
+                () => ShowLobbyModal("BẠN BÈ", "Danh sách bạn bè trực tuyến đang được hoàn thiện.\n\nHiện bạn có thể tạo phòng mã 4 số ở mục <b>ĐẤU TRƯỜNG</b> hoặc <b>LUYỆN TẬP</b> để chơi cùng bạn bè.", "TẠO PHÒNG", () => { lobbyModal.gameObject.SetActive(false); OpenArena(); }),
                 () => { mixPanel.SetAsLastSibling(); mixPanel.gameObject.SetActive(true); },
                 OnAccountButton
             };
@@ -264,17 +265,17 @@ namespace BayBay
                 var ub = Img(lobbyHubScreen, tr, new Vector2(-22 - (utils.Length - 1 - i) * 90, -72), new Vector2(82, 62), hudDark);
                 ub.raycastTarget = true;
                 int k = i;
-                ub.gameObject.AddComponent<Button>().onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); uActs[k](); });
+                FlightUI.Connect(ub).onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); uActs[k](); });
                 var icSp = !string.IsNullOrEmpty(uIcons[i]) ? LoadUIIcon(uIcons[i]) : null;
                 if (icSp)
                 {
                     var ui = Img(ub.transform, Top, new Vector2(0, -5), new Vector2(30, 30), Color.white);
                     ui.sprite = icSp; ui.preserveAspect = true;
-                    var ut = Txt(ub.transform, Bottom, new Vector2(0, 4), new Vector2(80, 22), utils[i], 13, Color.white, TextAnchor.MiddleCenter, true); NoShadow(ut);
+                    var ut = Txt(ub.transform, Bottom, new Vector2(0, 4), new Vector2(80, 22), utils[i], 16, Color.white, TextAnchor.MiddleCenter, true); NoShadow(ut); FitLabel(ut,12,16);
                 }
                 else
                 {
-                    var ut = Txt(ub.transform, Mid, Vector2.zero, new Vector2(78, 48), utils[i], 15, Color.white, TextAnchor.MiddleCenter, true); NoShadow(ut);
+                    var ut = Txt(ub.transform, Mid, Vector2.zero, new Vector2(78, 48), utils[i], 16, Color.white, TextAnchor.MiddleCenter, true); NoShadow(ut); FitLabel(ut,12,16);
                 }
             }
 
@@ -283,7 +284,7 @@ namespace BayBay
             string[] sideIcons = { "Icon_Quest", "Icon_Event", "Icon_Spin" };
             Action[] sActs =
             {
-                () => ShowLobbyModal("NHIỆM VỤ HÔM NAY", "• Hạ 10 máy bay trong Đấu trường  (7/10)\n• Chế tạo 1 phi cơ tại Nhà máy  (0/1)\n• Hoàn thành 1 chặng Đua tốc độ  (0/1)", "ĐÓNG", () => lobbyModal.gameObject.SetActive(false)),
+                () => ShowLobbyModal("NHIỆM VỤ • MINH HỌA", "• Hạ 10 máy bay trong Đấu trường  (7/10)\n• Quay 1 lượt tại Nhà máy  (0/1)\n• Hoàn thành 1 chặng Đua tốc độ  (0/1)", "ĐÓNG", () => lobbyModal.gameObject.SetActive(false)),
                 () => ShowLobbyModal("SỰ KIỆN", "<b>Tuần lễ Khai mở Hẻm núi 960 m</b>\nNhận thêm kinh nghiệm và vàng khi chơi chế độ 3v3 & Đua đạo cụ.", "ĐÓNG", () => lobbyModal.gameObject.SetActive(false)),
                 () => ShowLobbyModal("VÒNG QUAY MAY MẮN", "Cơ hội quay ra linh kiện nâng cấp và tinh thể.\n(Sẽ mở trong bản cập nhật tiếp theo.)", "ĐÓNG", () => lobbyModal.gameObject.SetActive(false)),
             };
@@ -292,14 +293,14 @@ namespace BayBay
                 var sb = Img(lobbyHubScreen, tl, new Vector2(22, -124 - i * 86), new Vector2(106, 76), hudDark);
                 sb.raycastTarget = true;
                 int k = i;
-                sb.gameObject.AddComponent<Button>().onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); sActs[k](); });
+                FlightUI.Connect(sb).onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); sActs[k](); });
                 var sSp = LoadUIIcon(sideIcons[i]);
                 if (sSp)
                 {
                     var si = Img(sb.transform, Top, new Vector2(0, -6), new Vector2(42, 42), Color.white);
                     si.sprite = sSp; si.preserveAspect = true;
                 }
-                var st = Txt(sb.transform, Bottom, new Vector2(0, 5), new Vector2(102, 24), sides[i], 14, Color.white, TextAnchor.MiddleCenter, true); NoShadow(st);
+                var st = Txt(sb.transform, Bottom, new Vector2(0, 5), new Vector2(102, 24), sides[i], 17, Color.white, TextAnchor.MiddleCenter, true); NoShadow(st);
             }
 
             // --- GÓC DƯỚI TRÁI: KHUNG CHAT GỌN ---
@@ -321,47 +322,48 @@ namespace BayBay
             lobbyChatInput.onSubmit.AddListener(SendLobbyChat);
 
             // --- GÓC DƯỚI PHẢI: THANH MENU NHANH CÓ ICON RÕ RÀNG ---
-            var shopBtn = Img(lobbyHubScreen, br, new Vector2(-478, 18), new Vector2(182, 74), new Color(.98f, .46f, .06f, .96f));
+            var shopBtn = Img(lobbyHubScreen, br, new Vector2(-478, 18), new Vector2(182, 74), Gold);
             shopBtn.raycastTarget = true;
-            shopBtn.gameObject.AddComponent<Button>().onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); ShowLobbyModal("CỬA HÀNG", "Mua sơn máy bay, hiệu ứng lửa phụt và gói linh kiện.\n(Đang đồng bộ danh mục vật phẩm từ server.)", "ĐÓNG", () => lobbyModal.gameObject.SetActive(false)); });
+            FlightUI.Connect(shopBtn).onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); ShowLobbyModal("CỬA HÀNG", "Mua sơn máy bay, hiệu ứng lửa phụt và gói linh kiện.\n(Đang đồng bộ danh mục vật phẩm từ server.)", "ĐÓNG", () => lobbyModal.gameObject.SetActive(false)); });
             var shSp = LoadUIIcon("Icon_Shop");
             if (shSp)
             {
                 var si = Img(shopBtn.transform, new Vector2(0, .5f), new Vector2(12, 0), new Vector2(46, 46), Color.white);
                 si.sprite = shSp; si.preserveAspect = true;
             }
-            var shT = Txt(shopBtn.transform, new Vector2(1, .5f), new Vector2(-12, 0), new Vector2(110, 56), "CỬA HÀNG", 17, Color.white, TextAnchor.MiddleCenter, true); NoShadow(shT);
+            var shT = Txt(shopBtn.transform, new Vector2(1, .5f), new Vector2(-12, 0), new Vector2(110, 56), "CỬA HÀNG", 18, Ink, TextAnchor.MiddleCenter, true); NoShadow(shT);
 
             (string label, string iconName, Action act)[] bNavs =
             {
-                ("MÁY BAY", "Icon_Hangar", () => { editingPlane = false; SetStep(MenuStep.Aircraft); }),
+                ("PHI CƠ", "Icon_Hangar", () => { editingPlane = false; SetStep(MenuStep.Aircraft); }),
                 ("KHO ĐỒ", "Icon_Bag", OpenInventoryModal),
-                ("XẾP HẠNG", "Icon_Rank", () => ShowLobbyModal("BẢNG XẾP HẠNG", "<b>Mùa 1 — Không chiến 3v3</b>\n1. SaoBang99 — 1,820 RP\n2. CuDemPRO — 1,740 RP\n3. " + NetGame.PlayerName + " — " + (AuthClient.CurrentProfile != null ? AuthClient.CurrentProfile.rp.ToString("N0") : "1,000") + " RP", "ĐÓNG", () => lobbyModal.gameObject.SetActive(false)))
+                ("XẾP HẠNG", "Icon_Rank", () => ShowLobbyModal("XẾP HẠNG • MINH HỌA", "<b>Mùa 1 — Không chiến 3v3</b>\n1. SaoBang99 — 1,820 RP\n2. CuDemPRO — 1,740 RP\n3. " + NetGame.PlayerName + " — " + (AuthClient.CurrentProfile != null ? AuthClient.CurrentProfile.rp.ToString("N0") : "1,000") + " RP", "ĐÓNG", () => lobbyModal.gameObject.SetActive(false)))
             };
             for (int i = 0; i < bNavs.Length; i++)
             {
                 var bb = Img(lobbyHubScreen, br, new Vector2(-324 + i * 150, 18), new Vector2(142, 74), hudDark);
                 bb.raycastTarget = true;
                 int k = i;
-                bb.gameObject.AddComponent<Button>().onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); bNavs[k].act(); });
+                FlightUI.Connect(bb).onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); bNavs[k].act(); });
                 var bSp = LoadUIIcon(bNavs[i].iconName);
                 if (bSp)
                 {
                     var bi = Img(bb.transform, Top, new Vector2(0, -6), new Vector2(40, 40), Color.white);
                     bi.sprite = bSp; bi.preserveAspect = true;
                 }
-                var bt = Txt(bb.transform, Bottom, new Vector2(0, 5), new Vector2(138, 24), bNavs[i].label, 15, Color.white, TextAnchor.MiddleCenter, true); NoShadow(bt);
+                var bt = Txt(bb.transform, Bottom, new Vector2(0, 5), new Vector2(138, 24), bNavs[i].label, 18, Color.white, TextAnchor.MiddleCenter, true); NoShadow(bt);
             }
 
             // --- MODAL THÔNG TIN CHUNG ---
             lobbyModal = Full("LobbyModal", lobbyHubScreen);
-            var mDim = lobbyModal.gameObject.AddComponent<Image>(); mDim.color = new Color(0, 0, 0, .62f); mDim.raycastTarget = true;
+            var mDim = lobbyModal.gameObject.AddComponent<Image>(); mDim.color = FlightUI.Scrim; mDim.raycastTarget = true;
             lobbyModal.gameObject.AddComponent<Button>().onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); lobbyModal.gameObject.SetActive(false); });
-            var mEdge = Img(lobbyModal, Mid, Vector2.zero, new Vector2(560, 360), new Color(.58f, .64f, .96f, .52f)); mEdge.raycastTarget = true;
-            var mBox = Img(mEdge.transform, Mid, Vector2.zero, new Vector2(556, 356), Ink).transform;
-            lobbyModalTitle = Txt(mBox, Top, new Vector2(0, -28), new Vector2(500, 44), "", 30, Gold, TextAnchor.MiddleCenter, true); NoShadow(lobbyModalTitle);
-            lobbyModalBody = Txt(mBox, Mid, new Vector2(0, 10), new Vector2(490, 176), "", 19, Color.white, TextAnchor.MiddleCenter); NoShadow(lobbyModalBody);
-            var mAct = BtnSmall(mBox, Bottom, new Vector2(0, 28), new Vector2(260, 56), "ĐÓNG", new Color(.98f, .48f, .08f), () => lobbyModalAction?.Invoke(), 19);
+            var mSheet = Sheet(lobbyModal, Mid, Vector2.zero, new Vector2(680,402),true);
+            mSheet.raycastTarget=true;
+            var mBox=mSheet.transform;
+            lobbyModalTitle = Txt(mBox, Top, new Vector2(0, -28), new Vector2(626, 54), "", 30, Color.white, TextAnchor.MiddleCenter, true); NoShadow(lobbyModalTitle);
+            lobbyModalBody = Txt(mBox, Mid, new Vector2(0, 10), new Vector2(606, 206), "", 21, Color.white, TextAnchor.MiddleCenter); NoShadow(lobbyModalBody);
+            var mAct = BtnSmall(mBox, Bottom, new Vector2(0, 28), new Vector2(260, 56), "ĐÓNG", FlightUI.Primary, () => lobbyModalAction?.Invoke(), 19);
             lobbyModalActionTxt = mAct.GetComponentInChildren<Text>(); NoShadow(lobbyModalActionTxt); lobbyModalActionTxt.color = Ink;
             lobbyModal.gameObject.SetActive(false);
 

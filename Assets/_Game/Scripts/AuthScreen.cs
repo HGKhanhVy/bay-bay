@@ -75,10 +75,9 @@ namespace BayBay
         {
             var tl = new Vector2(0, 1); var tr = new Vector2(1, 1);
             var bl = Vector2.zero;
-            var orange = new Color(.98f, .48f, .08f);
-            var cyan = new Color(.28f, .83f, 1f);
-            var cardFill = new Color(.047f, .067f, .14f, .93f);
-            var cardEdge = new Color(.36f, .46f, .72f, .42f);
+            var primary = FlightUI.Primary;
+            var cyan = FlightUI.Cyan;
+            var cardEdge = FlightUI.Line;
             var fieldBorder = new Color(.34f, .42f, .66f, .35f);
 
             authScreen = Full("AuthScreen", layout);
@@ -94,37 +93,37 @@ namespace BayBay
             var logo = Rect("AuthLogo", authScreen, tl, new Vector2(72, -46), new Vector2(320, 62));
             for (int i = 0; i < 3; i++)
             {
-                var st = Img(logo, new Vector2(0, .5f), new Vector2(i * 18, 0), new Vector2(12, 26 + 8 * i), i == 2 ? Color.white : orange);
+                var st = Img(logo, new Vector2(0, .5f), new Vector2(i * 18, 0), new Vector2(12, 26 + 8 * i), i == 2 ? Color.white : primary);
                 Flat(st); st.gameObject.AddComponent<Slant>().skew = .32f;
             }
             Txt(logo, new Vector2(0, .5f), new Vector2(74, 0), new Vector2(240, 60), "<i>BAY BAY</i>", 44, Color.white, TextAnchor.MiddleLeft, true);
 
             // Khẩu hiệu gọn góc dưới trái
             var cap = Rect("AuthHeroCopy", authScreen, bl, new Vector2(72, 62), new Vector2(880, 206));
-            var eye = Txt(cap, tl, new Vector2(0, 0), new Vector2(600, 24), "CỔNG ĐĂNG NHẬP  •  SKY ARENA", 15, Gold, TextAnchor.MiddleLeft, true);
+            var eye = Txt(cap, tl, new Vector2(0, 0), new Vector2(600, 24), "CỔNG ĐĂNG NHẬP  •  BAY BAY", 15, Gold, TextAnchor.MiddleLeft, true);
             NoShadow(eye);
             Txt(cap, tl, new Vector2(0, -28), new Vector2(860, 60), "Làm chủ bầu trời hẻm núi", 50, Color.white, TextAnchor.MiddleLeft, true);
-            var sub = Txt(cap, tl, new Vector2(0, -94), new Vector2(780, 56), "Đăng nhập để lưu hồ sơ phi công và chơi trực tuyến — hoặc vào thẳng Chế độ Luyện tập với bot.", 20, new Color(.84f, .88f, .96f, .9f), TextAnchor.UpperLeft);
+            var sub = Txt(cap, tl, new Vector2(0, -94), new Vector2(780, 56), "Đăng nhập để lưu hồ sơ phi công và chơi trực tuyến — hoặc vào thẳng Luyện tập với bot.", 20, new Color(.84f, .88f, .96f, .9f), TextAnchor.UpperLeft);
             NoShadow(sub);
 
-            string[] chips = { "Đông Nam Á", "11 Máy bay", "3 Chế độ chơi" };
+            string[] chips = { "Đông Nam Á", mm.config.planes.Length+" phi cơ", "3 Chế độ chơi" };
             for (int i = 0; i < chips.Length; i++)
             {
                 var chip = Img(cap, bl, new Vector2(i * 172, 0), new Vector2(160, 34), new Color(.04f, .06f, .13f, .76f));
-                var ct = Txt(chip.transform, Mid, Vector2.zero, new Vector2(150, 30), chips[i], 14, Color.white, TextAnchor.MiddleCenter, true);
+                var ct = Txt(chip.transform, Mid, Vector2.zero, new Vector2(150, 30), chips[i], 17, Color.white, TextAnchor.MiddleCenter, true);
                 NoShadow(ct);
             }
 
             // Thẻ Đăng nhập / Đăng ký sắc nét, đồng bộ tông Ink/Slate của ModeMenu (580 x 844, nằm trọn trong 1080px)
             var cardBorder = Img(authScreen, new Vector2(1, .5f), new Vector2(-92, 0), new Vector2(582, 846), cardEdge);
-            var card = Img(cardBorder.transform, Mid, Vector2.zero, new Vector2(578, 842), cardFill).transform;
+            var card = Sheet(cardBorder.transform, Mid, Vector2.zero, new Vector2(578, 842), true).transform;
 
             // Thanh nhấn màu mảnh nằm gọn bên trong mép trên (không tràn ra ngoài góc bo)
-            var topAccent = Img(card, Top, new Vector2(0, -1), new Vector2(536, 3), orange); Flat(topAccent);
+            cardBorder.sprite=FlightUI.Trim;
 
             // Tab chuyển Đăng nhập | Đăng ký
             var tabWrap = Img(card, Top, new Vector2(0, -32), new Vector2(490, 58), new Color(.025f, .035f, .08f, .95f));
-            var tLogin = BtnSmall(tabWrap.transform, new Vector2(0, .5f), new Vector2(5, 0), new Vector2(236, 48), "ĐĂNG NHẬP", orange, () => SetAuthTab(false), 18);
+            var tLogin = BtnSmall(tabWrap.transform, new Vector2(0, .5f), new Vector2(5, 0), new Vector2(236, 48), "ĐĂNG NHẬP", primary, () => SetAuthTab(false), 18);
             var tReg = BtnSmall(tabWrap.transform, new Vector2(1, .5f), new Vector2(-5, 0), new Vector2(236, 48), "ĐĂNG KÝ", Color.clear, () => SetAuthTab(true), 18);
             authTabLoginBg = tLogin.GetComponent<Image>(); authTabRegBg = tReg.GetComponent<Image>();
             NoShadow(tLogin.GetComponentInChildren<Text>()); NoShadow(tReg.GetComponentInChildren<Text>());
@@ -147,7 +146,7 @@ namespace BayBay
 
             // Ghi nhớ đăng nhập
             var remRow = Rect("Remember", loginPane, tl, new Vector2(0, -310), new Vector2(300, 32));
-            rememberCheckBg = Img(remRow, new Vector2(0, .5f), Vector2.zero, new Vector2(22, 22), AuthClient.Remember ? orange : Slate);
+            rememberCheckBg = Img(remRow, new Vector2(0, .5f), Vector2.zero, new Vector2(22, 22), AuthClient.Remember ? primary : Slate);
             rememberCheckBg.raycastTarget = true;
             authRememberMark = Txt(rememberCheckBg.transform, Mid, Vector2.zero, new Vector2(20, 20), "✓", 14, Color.white, TextAnchor.MiddleCenter, true).gameObject;
             NoShadow(authRememberMark.GetComponent<Text>());
@@ -155,7 +154,7 @@ namespace BayBay
             rememberCheckBg.gameObject.AddComponent<Button>().onClick.AddListener(ToggleRemember);
             var remLbl = Txt(remRow, new Vector2(0, .5f), new Vector2(34, 0), new Vector2(250, 28), "Ghi nhớ đăng nhập", 16, Dim, TextAnchor.MiddleLeft); NoShadow(remLbl);
 
-            loginSubmitBtn = BtnSmall(loginPane, tl, new Vector2(0, -364), new Vector2(490, 64), "▶   ĐĂNG NHẬP", orange, SubmitLogin, 21);
+            loginSubmitBtn = BtnSmall(loginPane, tl, new Vector2(0, -364), new Vector2(490, 64), "▶   ĐĂNG NHẬP", primary, SubmitLogin, 21);
             NoShadow(loginSubmitBtn.GetComponentInChildren<Text>()); loginSubmitBtn.GetComponentInChildren<Text>().color = Ink;
             var switchReg = BtnSmall(loginPane, tl, new Vector2(0, -444), new Vector2(490, 36), "Chưa có tài khoản?  Đăng ký ngay", Color.clear, () => SetAuthTab(true), 16);
             var srTxt = switchReg.GetComponentInChildren<Text>(); srTxt.color = Gold; NoShadow(srTxt);
@@ -186,7 +185,7 @@ namespace BayBay
             regConfirmInput = AuthField(rcEdge.transform, Mid, Vector2.zero, new Vector2(486, 44), "Nhập lại mật khẩu", 18, 128, true);
             regConfirmInput.onSubmit.AddListener(_ => SubmitRegister());
 
-            regSubmitBtn = BtnSmall(regPane, tl, new Vector2(0, -410), new Vector2(490, 56), "TẠO TÀI KHOẢN", orange, SubmitRegister, 20);
+            regSubmitBtn = BtnSmall(regPane, tl, new Vector2(0, -410), new Vector2(490, 56), "TẠO TÀI KHOẢN", primary, SubmitRegister, 20);
             NoShadow(regSubmitBtn.GetComponentInChildren<Text>()); regSubmitBtn.GetComponentInChildren<Text>().color = Ink;
             var switchLog = BtnSmall(regPane, tl, new Vector2(0, -474), new Vector2(490, 30), "Đã có tài khoản?  Đăng nhập", Color.clear, () => SetAuthTab(false), 15);
             var slTxt = switchLog.GetComponentInChildren<Text>(); slTxt.color = cyan; NoShadow(slTxt);
@@ -228,12 +227,12 @@ namespace BayBay
             if (regPane) regPane.gameObject.SetActive(register);
             if (authTabLoginBg)
             {
-                authTabLoginBg.color = !register ? new Color(.98f, .48f, .08f) : Color.clear;
+                authTabLoginBg.color = !register ? FlightUI.Cyan : Color.clear;
                 var lt = authTabLoginBg.GetComponentInChildren<Text>(); if (lt) lt.color = !register ? Ink : Dim;
             }
             if (authTabRegBg)
             {
-                authTabRegBg.color = register ? new Color(.22f, .68f, .98f) : Color.clear;
+                authTabRegBg.color = register ? FlightUI.Cyan : Color.clear;
                 var rt = authTabRegBg.GetComponentInChildren<Text>(); if (rt) rt.color = register ? Ink : Dim;
             }
             SetAuthMsg("", Gold);
@@ -242,7 +241,7 @@ namespace BayBay
         void ToggleRemember()
         {
             AuthClient.Remember = !AuthClient.Remember;
-            if (rememberCheckBg) rememberCheckBg.color = AuthClient.Remember ? new Color(.98f, .48f, .08f) : Slate;
+            if (rememberCheckBg) rememberCheckBg.color = AuthClient.Remember ? FlightUI.Cyan : Slate;
             if (authRememberMark) authRememberMark.SetActive(AuthClient.Remember);
         }
 

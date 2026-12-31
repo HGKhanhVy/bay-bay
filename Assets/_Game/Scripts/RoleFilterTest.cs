@@ -40,9 +40,21 @@ namespace BayBay
                     filterBgs[id].GetComponent<Button>().onClick.Invoke();
                     yield return null;
                     var visible=Enumerable.Range(0,cards.Count).Where(i=>cardRects[i].gameObject.activeInHierarchy).ToArray();
-                    bool can=visible.Any(i=>mm.CanFly(i));
-                    bool valid=visible.Length==sizes[id] && filterRole==id && visible.All(i=>id==0 || mm.config.planes[i].roleId==id)
+                    var expected=Enumerable.Range(0,cards.Count)
+                        .Where(i=>id==0 || mm.config.planes[i].roleId==id).ToArray();
+                    bool can=expected.Any(i=>mm.CanFly(i));
+                    bool valid=expected.Length==sizes[id] && filterRole==id
+                        && visible.SequenceEqual(expected.Skip(fleetPage*FleetSize).Take(FleetSize))
                         && confirm.interactable==can && (can?visible.Contains(MatchManager.Selected):previous==MatchManager.Selected);
+                    int selectedPage=fleetPage;
+                    for(int page=0;page*FleetSize<expected.Length;page++)
+                    {
+                        LayoutFleet(page);
+                        var shown=Enumerable.Range(0,cards.Count).Where(i=>cardRects[i].gameObject.activeInHierarchy);
+                        valid &= shown.SequenceEqual(expected.Skip(page*FleetSize).Take(FleetSize));
+                        valid &= fleetPrev.interactable==(page>0) && fleetNext.interactable==((page+1)*FleetSize<expected.Length);
+                    }
+                    LayoutFleet(selectedPage);
                     ok &= valid;
                     Debug.Log($"ROLE pass={pass} id={id} ok={valid} selectable={can} planes={string.Join(",",visible.Select(i=>mm.config.planes[i].name))}");
                     if(id==0 || id==3 || id==6){

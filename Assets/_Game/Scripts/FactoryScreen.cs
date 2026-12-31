@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace BayBay
 {
-    /// Hiệu ứng bay lơ lửng mượt cho máy bay trên bệ phóng; khi click vào sẽ cất cánh bay 1 vòng ngoạn mục rồi đáp lại.
+    /// Hiệu ứng bay lơ lửng mượt cho phi cơ trên bệ phóng; khi click vào sẽ cất cánh bay 1 vòng ngoạn mục rồi đáp lại.
     public class FactoryHeroFloat : MonoBehaviour
     {
         public RectTransform jetRt;
@@ -263,13 +263,13 @@ namespace BayBay
         readonly HashSet<string> ownedPlanes = new();
         readonly List<string> gachaHistory = new();
 
-        static readonly Color FacCyan = new(.18f, .83f, .75f);
+        static readonly Color FacCyan = FlightUI.Cyan;
         static readonly Color FacSky = new(.22f, .74f, .97f);
-        static readonly Color FacGold = new(.98f, .75f, .14f);
+        static readonly Color FacGold = FlightUI.Primary;
         static readonly Color FacOrange = new(.98f, .45f, .09f);
         static readonly Color FacRed = new(.94f, .27f, .27f);
         static readonly Color FacViolet = new(.75f, .52f, .99f);
-        static readonly Color FacGlass = new(.04f, .062f, .125f, .80f);
+        static readonly Color FacGlass = new Color32(12,27,44,239);
 
         [Serializable] class BannerFile { public GachaBannerDTO[] banners; }
         static GachaBannerDTO[] defaults;
@@ -418,7 +418,7 @@ namespace BayBay
             factoryScreen = Full("FactoryScreen", layout);
             if (lobbyHubScreen) factoryScreen.SetSiblingIndex(lobbyHubScreen.GetSiblingIndex() + 1);
 
-            // Ảnh nền khoang chế tạo 16:9
+            // Ảnh nền khoang quay 16:9
             var bgRt = Full("FactoryBg", factoryScreen);
             factoryMainBgImg = bgRt.gameObject.AddComponent<Image>();
             factoryMainBgImg.sprite = factoryStdBg;
@@ -448,15 +448,18 @@ namespace BayBay
             factoryRightVig.raycastTarget = false;
 
             // --- TOP BAR ---
+            Flat(Img(factoryScreen,Top,Vector2.zero,new Vector2(1920,100),Glass));
+            Flat(Img(factoryScreen,Top,new Vector2(0,-98),new Vector2(1920,2),Edge));
             var backEdge = Img(factoryScreen, tl, new Vector2(36, -32), new Vector2(158, 52), new Color(1, 1, 1, .24f));
             backEdge.raycastTarget = true;
-            backEdge.gameObject.AddComponent<Button>().onClick.AddListener(() => { Sfx.PlayUI("Back", 0.52f); SetStep(MenuStep.LobbyHub); });
+            FlightUI.Connect(backEdge).onClick.AddListener(() => { Sfx.PlayUI("Back", 0.52f); SetStep(MenuStep.LobbyHub); });
             var backFill = Img(backEdge.transform, Mid, Vector2.zero, new Vector2(154, 48), new Color(.04f, .065f, .13f, .86f));
-            var backTxt = Txt(backFill.transform, Mid, Vector2.zero, new Vector2(146, 40), "◂  Đảo nổi", 18, Color.white, TextAnchor.MiddleCenter, true); NoShadow(backTxt);
+            backFill.sprite=FlightUI.Trim;
+            var backTxt = Txt(backFill.transform, Mid, Vector2.zero, new Vector2(146, 40), "Quay lại", 18, Color.white, TextAnchor.MiddleCenter, true); NoShadow(backTxt);
 
-            var tMain = Txt(factoryScreen, tl, new Vector2(214, -26), new Vector2(520, 38), "NHÀ MÁY CHẾ TẠO", 31, Color.white, TextAnchor.MiddleLeft, true);
+            var tMain = Txt(factoryScreen, tl, new Vector2(214, -26), new Vector2(520, 38), "NHÀ MÁY", 36, Color.white, TextAnchor.MiddleLeft, true);
             tMain.GetComponent<Shadow>().effectColor = new Color(0, 0, 0, .55f);
-            factorySubTitleTxt = Txt(factoryScreen, tl, new Vector2(216, -64), new Vector2(520, 22), "LẮP RÁP & TRIỆU HỒI PHI CƠ", 13, FacCyan, TextAnchor.MiddleLeft, true); NoShadow(factorySubTitleTxt);
+            factorySubTitleTxt = Txt(factoryScreen, tl, new Vector2(216, -64), new Vector2(520, 22), "QUAY PHI CƠ", 16, FacCyan, TextAnchor.MiddleLeft, true); NoShadow(factorySubTitleTxt);
 
             factoryGoldTxt = MakeFactoryCurrency(tr, new Vector2(-590, -34), new Vector2(182, 48), new Color(1, 1, 1, .22f), "Icon_Alloy", playerGold.ToString("N0"), true);
             factoryGemTxt = MakeFactoryCurrency(tr, new Vector2(-426, -34), new Vector2(154, 48), new Color(1, 1, 1, .22f), "Icon_Crystal", playerGem.ToString("N0"), true);
@@ -476,7 +479,7 @@ namespace BayBay
 
             factorySideNoteBorder = Img(factoryScreen, tl, new Vector2(36, -502), new Vector2(336, 178), new Color(1, 1, 1, .16f));
             var snFill = Img(factorySideNoteBorder.transform, Mid, Vector2.zero, new Vector2(332, 174), new Color(.04f, .062f, .125f, .76f)).transform;
-            factoryMechanicsTitleTxt = Txt(snFill, tl, new Vector2(18, -16), new Vector2(296, 20), "CƠ CHẾ CHẾ TẠO", 12, Dim, TextAnchor.MiddleLeft, true); NoShadow(factoryMechanicsTitleTxt);
+            factoryMechanicsTitleTxt = Txt(snFill, tl, new Vector2(18, -16), new Vector2(296, 20), "CƠ CHẾ QUAY", 12, Dim, TextAnchor.MiddleLeft, true); NoShadow(factoryMechanicsTitleTxt);
             factoryMechanicsBodyTxt = Txt(snFill, tl, new Vector2(18, -42), new Vector2(296, 118), "", 14, new Color(.91f, .94f, .99f), TextAnchor.UpperLeft); NoShadow(factoryMechanicsBodyTxt);
 
             // --- CENTER SHOWCASE ---
@@ -489,7 +492,10 @@ namespace BayBay
             factoryTimerBg = Img(tEdge.transform, Mid, Vector2.zero, new Vector2(226, 32), new Color(.03f, .05f, .10f, .82f));
             factoryTimerTxt = Txt(factoryTimerBg.transform, Mid, Vector2.zero, new Vector2(216, 28), "", 13, Color.white, TextAnchor.MiddleCenter, true); NoShadow(factoryTimerTxt);
 
+            var identity=Img(hero,Top,new Vector2(0,-43),new Vector2(770,119),new Color32(8,15,28,204));
+            identity.sprite=FlightUI.Trim;
             factoryHeroTitleTxt = Txt(hero, Top, new Vector2(0, -48), new Vector2(800, 78), "XÍCH ƯNG", 64, Color.white, TextAnchor.MiddleCenter, true);
+            FitLabel(factoryHeroTitleTxt,38,60);
             factoryHeroTitleTxt.GetComponent<Shadow>().effectColor = new Color(0, 0, 0, .65f);
             factoryHeroSubTxt = Txt(hero, Top, new Vector2(0, -128), new Vector2(780, 32), "", 19, new Color(.94f, .96f, 1), TextAnchor.MiddleCenter); NoShadow(factoryHeroSubTxt);
 
@@ -506,7 +512,7 @@ namespace BayBay
             var s3f = Img(s3e.transform, Mid, Vector2.zero, new Vector2(190, 30), new Color(.04f, .14f, .18f, .84f)); factorySkill3Bg = s3f;
             factorySkill3Txt = Txt(s3f.transform, Mid, Vector2.zero, new Vector2(182, 26), "", 13, new Color(.62f, .96f, .9f), TextAnchor.MiddleCenter, true); NoShadow(factorySkill3Txt);
 
-            // Khung 3D Hybrid thật: Bệ phóng 3D + vòng năng lượng xoay + hạt bụi/tia lửa + máy bay 3D thật giữ màu gốc
+            // Khung 3D Hybrid thật: Bệ phóng 3D + vòng năng lượng xoay + hạt bụi/tia lửa + phi cơ 3D thật giữ màu gốc
             if (mm && mm.config)
             {
                 factoryStage3D = FactoryStage3D.Create(transform, mm.config);
@@ -521,7 +527,7 @@ namespace BayBay
 
             // Chỉ dẫn tương tác nhẹ ngay dưới bệ phóng 3D
             var hint3D = Txt(factoryScreen, Bottom, new Vector2(0, 146), new Vector2(560, 26),
-                "Kéo chuột để xoay 360°  •  Click máy bay để bay 1 vòng 3D", 13, new Color(.84f, .92f, 1f, .78f), TextAnchor.MiddleCenter, true);
+                "Kéo chuột để xoay 360°  •  Click phi cơ để bay 1 vòng 3D", 13, new Color(.84f, .92f, 1f, .78f), TextAnchor.MiddleCenter, true);
             NoShadow(hint3D);
 
             // Ẩn lớp sprite 2D cũ khi đã có sân khấu 3D thật (giữ dự phòng nếu thiếu config)
@@ -568,7 +574,7 @@ namespace BayBay
 
             factoryRateCardBorder = Img(factoryScreen, tr, new Vector2(-36, -348), new Vector2(364, 168), new Color(1, 1, 1, .18f));
             var rc = Img(factoryRateCardBorder.transform, Mid, Vector2.zero, new Vector2(360, 164), FacGlass).transform;
-            var rHead = Txt(rc, tl, new Vector2(22, -18), new Vector2(300, 20), "TỈ LỆ CHẾ TẠO", 12, Dim, TextAnchor.MiddleLeft, true); NoShadow(rHead);
+            var rHead = Txt(rc, tl, new Vector2(22, -18), new Vector2(300, 20), "TỈ LỆ QUAY", 12, Dim, TextAnchor.MiddleLeft, true); NoShadow(rHead);
             (factoryRate1Lbl, factoryRate1Val) = MakeRateRow(rc, -50, "Phi cơ Bậc S", "1%", Gold);
             (factoryRate2Lbl, factoryRate2Val) = MakeRateRow(rc, -88, "Phi cơ Bậc A", "4%", FacSky);
             (factoryRate3Lbl, factoryRate3Val) = MakeRateRow(rc, -126, "Mảnh & Vật phẩm", "95%", new Color(.82f, .86f, .93f));
@@ -579,9 +585,9 @@ namespace BayBay
 
             var jcEdge = Img(factoryScreen, tr, new Vector2(-36, -592), new Vector2(364, 48), new Color(FacCyan.r, FacCyan.g, FacCyan.b, .42f));
             jcEdge.raycastTarget = true;
-            jcEdge.gameObject.AddComponent<Button>().onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); editingPlane = false; SetStep(MenuStep.Aircraft); });
+            FlightUI.Connect(jcEdge).onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); editingPlane = false; SetStep(MenuStep.Aircraft); });
             factoryJetCountBtnBg = Img(jcEdge.transform, Mid, Vector2.zero, new Vector2(360, 44), new Color(.06f, .18f, .22f, .84f));
-            factoryJetCountBtnTxt = Txt(factoryJetCountBtnBg.transform, Mid, Vector2.zero, new Vector2(344, 36), "Xem kho máy bay (14)", 14, Color.white, TextAnchor.MiddleCenter, true); NoShadow(factoryJetCountBtnTxt);
+            factoryJetCountBtnTxt = Txt(factoryJetCountBtnBg.transform, Mid, Vector2.zero, new Vector2(344, 36), "Xem kho phi cơ (14)", 14, Color.white, TextAnchor.MiddleCenter, true); NoShadow(factoryJetCountBtnTxt);
 
             // --- BOTTOM BAR: DANH SÁCH CHỌN PHI CƠ MỤC TIÊU (TRÁI) + NÚT QUAY ×1 / ×10 (PHẢI) ---
             factoryPoolBoxBorder = Img(factoryScreen, bl, new Vector2(36, 30), new Vector2(836, 108), new Color(1, 1, 1, .16f));
@@ -592,9 +598,9 @@ namespace BayBay
             // Nút quay ×1 (dùng icon vé & tiền tệ thật)
             factoryDraw1Border = Img(factoryScreen, br, new Vector2(-350, 30), new Vector2(296, 98), new Color(FacCyan.r, FacCyan.g, FacCyan.b, .58f));
             factoryDraw1Border.raycastTarget = true;
-            factoryDraw1Border.gameObject.AddComponent<Button>().onClick.AddListener(() => DoGachaPull(1));
+            FlightUI.Connect(factoryDraw1Border).onClick.AddListener(() => DoGachaPull(1));
             factoryDraw1Bg = Img(factoryDraw1Border.transform, Mid, Vector2.zero, new Vector2(292, 94), new Color(.06f, .14f, .24f, .95f));
-            factoryDraw1MainTxt = Txt(factoryDraw1Bg.transform, Top, new Vector2(0, -16), new Vector2(276, 36), "CHẾ TẠO ×1", 25, Color.white, TextAnchor.MiddleCenter, true); NoShadow(factoryDraw1MainTxt);
+            factoryDraw1MainTxt = Txt(factoryDraw1Bg.transform, Top, new Vector2(0, -16), new Vector2(276, 36), "QUAY ×1", 25, Color.white, TextAnchor.MiddleCenter, true); NoShadow(factoryDraw1MainTxt);
             factoryDraw1CostIcon = Img(factoryDraw1Bg.transform, Bottom, new Vector2(-78, 13), new Vector2(28, 28), Color.white); factoryDraw1CostIcon.preserveAspect = true;
             factoryDraw1AltIcon = Img(factoryDraw1Bg.transform, Bottom, new Vector2(18, 13), new Vector2(26, 26), Color.white); factoryDraw1AltIcon.preserveAspect = true;
             factoryDraw1CostTxt = Txt(factoryDraw1Bg.transform, Bottom, new Vector2(-42, 14), new Vector2(44, 26), "1", 15, Color.white, TextAnchor.MiddleLeft, true); NoShadow(factoryDraw1CostTxt);
@@ -604,9 +610,9 @@ namespace BayBay
             // Nút quay ×10 (dùng icon vé & tiền tệ thật)
             factoryDraw10Border = Img(factoryScreen, br, new Vector2(-36, 30), new Vector2(296, 98), new Color(.82f, .98f, .98f, .95f));
             factoryDraw10Border.raycastTarget = true;
-            factoryDraw10Border.gameObject.AddComponent<Button>().onClick.AddListener(() => DoGachaPull(10));
-            factoryDraw10Bg = Img(factoryDraw10Border.transform, Mid, Vector2.zero, new Vector2(292, 94), FacCyan);
-            factoryDraw10MainTxt = Txt(factoryDraw10Bg.transform, Top, new Vector2(0, -16), new Vector2(276, 36), "CHẾ TẠO ×10", 25, Ink, TextAnchor.MiddleCenter, true); NoShadow(factoryDraw10MainTxt);
+            FlightUI.Connect(factoryDraw10Border).onClick.AddListener(() => DoGachaPull(10));
+            factoryDraw10Bg = Img(factoryDraw10Border.transform, Mid, Vector2.zero, new Vector2(292, 94), FacGold);
+            factoryDraw10MainTxt = Txt(factoryDraw10Bg.transform, Top, new Vector2(0, -16), new Vector2(276, 36), "QUAY ×10", 25, Ink, TextAnchor.MiddleCenter, true); NoShadow(factoryDraw10MainTxt);
             factoryDraw10CostIcon = Img(factoryDraw10Bg.transform, Bottom, new Vector2(-88, 13), new Vector2(28, 28), Color.white); factoryDraw10CostIcon.preserveAspect = true;
             factoryDraw10AltIcon = Img(factoryDraw10Bg.transform, Bottom, new Vector2(12, 13), new Vector2(26, 26), Color.white); factoryDraw10AltIcon.preserveAspect = true;
             factoryDraw10CostTxt = Txt(factoryDraw10Bg.transform, Bottom, new Vector2(-50, 14), new Vector2(46, 26), "10", 15, Ink, TextAnchor.MiddleLeft, true); NoShadow(factoryDraw10CostTxt);
@@ -642,7 +648,7 @@ namespace BayBay
         {
             var border = Img(factoryScreen, new Vector2(0, 1), pos, new Vector2(336, 158), new Color(1, 1, 1, .16f));
             border.raycastTarget = true;
-            border.gameObject.AddComponent<Button>().onClick.AddListener(() =>
+            FlightUI.Connect(border).onClick.AddListener(() =>
             {
                 Sfx.PlayUI("Select", 0.45f);
                 SetFactoryTab(isLim);
@@ -675,7 +681,7 @@ namespace BayBay
         {
             var edge = Img(parent, anchor, pos, size, new Color(1, 1, 1, .18f));
             edge.raycastTarget = true;
-            var button=edge.gameObject.AddComponent<Button>();
+            var button=FlightUI.Connect(edge);
             button.onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); onClick(); });
             var fill = Img(edge.transform, Mid, Vector2.zero, size - new Vector2(4, 4), new Color(.05f, .078f, .15f, .86f));
             var t = Txt(fill.transform, Mid, Vector2.zero, size - new Vector2(12, 6), label, 14, Color.white, TextAnchor.MiddleCenter, true); NoShadow(t);
@@ -705,24 +711,24 @@ namespace BayBay
         {
             // Overlay kết quả Gacha (×1 / ×10)
             factoryResultOverlay = Full("FactoryResultOverlay", factoryScreen);
-            var rDim = factoryResultOverlay.gameObject.AddComponent<Image>(); rDim.color = new Color(0, 0, 0, .78f); rDim.raycastTarget = true;
+            var rDim = factoryResultOverlay.gameObject.AddComponent<Image>(); rDim.color = FlightUI.Scrim; rDim.raycastTarget = true;
             factoryResultBoxBorder = Img(factoryResultOverlay, Mid, Vector2.zero, new Vector2(1320, 700), FacCyan);
             factoryResultBoxBorder.raycastTarget = true;
-            var rBox = Img(factoryResultBoxBorder.transform, Mid, Vector2.zero, new Vector2(1314, 694), new Color(.04f, .06f, .12f, .98f)).transform;
-            factoryResultTitleTxt = Txt(rBox, Top, new Vector2(0, -28), new Vector2(1100, 46), "KẾT QUẢ CHẾ TẠO", 34, Color.white, TextAnchor.MiddleCenter, true); NoShadow(factoryResultTitleTxt);
+            var rBox = Sheet(factoryResultBoxBorder.transform, Mid, Vector2.zero, new Vector2(1314, 694), true).transform;
+            factoryResultTitleTxt = Txt(rBox, Top, new Vector2(0, -28), new Vector2(1100, 46), "KẾT QUẢ QUAY", 34, Color.white, TextAnchor.MiddleCenter, true); NoShadow(factoryResultTitleTxt);
             factoryResultSubTxt = Txt(rBox, Top, new Vector2(0, -76), new Vector2(1100, 26), "", 16, Dim, TextAnchor.MiddleCenter); NoShadow(factoryResultSubTxt);
             factoryResultGrid = Rect("ResultGrid", rBox, Mid, new Vector2(0, -10), new Vector2(1220, 440));
-            var closeRes = BtnSmall(rBox, Bottom, new Vector2(0, 32), new Vector2(260, 56), "XÁC NHẬN", FacCyan, () => factoryResultOverlay.gameObject.SetActive(false), 20);
+            var closeRes = BtnSmall(rBox, Bottom, new Vector2(0, 32), new Vector2(260, 56), "XÁC NHẬN", Gold, () => factoryResultOverlay.gameObject.SetActive(false), 20);
             NoShadow(closeRes.GetComponentInChildren<Text>()); closeRes.GetComponentInChildren<Text>().color = Ink;
             factoryResultOverlay.gameObject.SetActive(false);
 
             // Modal thông tin (Tỉ lệ & Quy tắc / Lịch sử)
             factoryInfoModal = Full("FactoryInfoModal", factoryScreen);
-            var iDim = factoryInfoModal.gameObject.AddComponent<Image>(); iDim.color = new Color(0, 0, 0, .68f); iDim.raycastTarget = true;
+            var iDim = factoryInfoModal.gameObject.AddComponent<Image>(); iDim.color = FlightUI.Scrim; iDim.raycastTarget = true;
             factoryInfoModal.gameObject.AddComponent<Button>().onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); factoryInfoModal.gameObject.SetActive(false); });
             factoryInfoBoxBorder = Img(factoryInfoModal, Mid, Vector2.zero, new Vector2(680, 540), new Color(1, 1, 1, .28f));
             factoryInfoBoxBorder.raycastTarget = true;
-            var iBox = Img(factoryInfoBoxBorder.transform, Mid, Vector2.zero, new Vector2(676, 536), Ink).transform;
+            var iBox = Sheet(factoryInfoBoxBorder.transform, Mid, Vector2.zero, new Vector2(676, 536),true).transform;
             factoryInfoTitleTxt = Txt(iBox, Top, new Vector2(0, -26), new Vector2(620, 40), "", 28, Gold, TextAnchor.MiddleCenter, true); NoShadow(factoryInfoTitleTxt);
             factoryInfoBodyTxt = Txt(iBox, Mid, new Vector2(0, -6), new Vector2(600, 350), "", 16, Color.white, TextAnchor.UpperLeft); NoShadow(factoryInfoBodyTxt);
             var closeInfo = BtnSmall(iBox, Bottom, new Vector2(0, 26), new Vector2(220, 52), "ĐÓNG", Slate, () => factoryInfoModal.gameObject.SetActive(false), 18);
@@ -737,7 +743,7 @@ namespace BayBay
             bool same=pending==null || pending.bannerId==Banner(factoryIsLimited).bannerId;
             factoryDraw1Border.GetComponent<Button>().interactable=!busy && same && (pending==null || pending.count==1);
             factoryDraw10Border.GetComponent<Button>().interactable=!busy && same && (pending==null || pending.count==10);
-            string action=factoryIsLimited?"TRIỆU HỒI":"CHẾ TẠO";
+            string action="QUAY";
             factoryDraw1MainTxt.text=pending==null?action+" ×1":same && pending.count==1?"XÁC NHẬN LẠI ×1":"TẠM KHÓA";
             factoryDraw10MainTxt.text=pending==null?action+" ×10":same && pending.count==10?"XÁC NHẬN LẠI ×10":"TẠM KHÓA";
         }
@@ -856,7 +862,7 @@ namespace BayBay
             // Nền + vignette theo banner
             factoryMainBgImg.sprite = lim ? factoryLimBg : factoryStdBg;
             factoryOuterBgImg.color = lim ? new Color(.065f, .025f, .055f, 1) : new Color(.025f, .055f, .105f, 1);
-            factorySubTitleTxt.text = lim ? "KHOANG TRIỆU HỒI GIỚI HẠN • MÙA 1" : "LẮP RÁP & TRIỆU HỒI PHI CƠ";
+            factorySubTitleTxt.text = lim ? "QUAY GIỚI HẠN • MÙA 1" : "QUAY PHI CƠ";
             factorySubTitleTxt.color = lim ? FacGold : FacCyan;
 
             // Tab active
@@ -865,7 +871,7 @@ namespace BayBay
             factoryTabStdBar.gameObject.SetActive(!lim);
             factoryTabStdThumb.color = !lim ? Color.white : new Color(1, 1, 1, .74f);
 
-            factoryTabLimBorder.color = lim ? FacGold : new Color(FacOrange.r, FacOrange.g, FacOrange.b, .42f);
+            factoryTabLimBorder.color = lim ? FacCyan : new Color(FacOrange.r, FacOrange.g, FacOrange.b, .42f);
             factoryTabLimBg.color = lim ? new Color(.36f, .13f, .06f, .92f) : new Color(.04f, .062f, .125f, .76f);
             factoryTabLimBar.gameObject.SetActive(lim);
             factoryTabLimThumb.color = lim ? Color.white : new Color(1, 1, 1, .74f);
@@ -883,7 +889,7 @@ namespace BayBay
             if (limThumbP && limThumbP.icon && factoryTabLimThumb) factoryTabLimThumb.sprite = limThumbP.icon;
 
             factorySideNoteBorder.color = lim ? new Color(FacGold.r, FacGold.g, FacGold.b, .28f) : new Color(1, 1, 1, .16f);
-            factoryMechanicsTitleTxt.text = lim ? "CAM KẾT GIỚI HẠN" : "CƠ CHẾ CHẾ TẠO";
+            factoryMechanicsTitleTxt.text = lim ? "CAM KẾT GIỚI HẠN" : "CƠ CHẾ QUAY";
             factoryMechanicsTitleTxt.color = lim ? new Color(1f, .9f, .54f) : Dim;
             factoryMechanicsBodyTxt.text = lim
                 ? $"• Bấm thẻ ở dưới để chọn <b>phi cơ mục tiêu</b>.\n• Dùng <b>Vé Siêu Hạn (✦)</b> hoặc <b>Tinh thể (◆)</b>.\n• Trượt mục tiêu SSR → lần SSR kế tiếp <b>100% ra {targetName}</b>."
@@ -942,7 +948,7 @@ namespace BayBay
             if (d1a) d1a.text = rule.singleCost.ToString();
 
             factoryDraw10Border.color = lim ? new Color(1, .98f, .9f, .95f) : new Color(.82f, .98f, .98f, .95f);
-            factoryDraw10Bg.color = lim ? FacGold : FacCyan;
+            factoryDraw10Bg.color = FacGold;
             factoryDraw10MainTxt.color = lim ? new Color(.18f, .07f, .01f) : Ink;
             factoryDraw10CostTxt.text = "10";
             factoryDraw10CostTxt.color = lim ? new Color(.18f, .07f, .01f) : Ink;
@@ -951,6 +957,7 @@ namespace BayBay
             factoryDraw10TagBg.color = lim ? new Color(.27f, .10f, .01f) : new Color(.02f, .19f, .18f);
             factoryDraw10TagTxt.color = lim ? Gold : new Color(.65f, .98f, .92f);
 
+            factoryDraw1Border.sprite=factoryDraw10Border.sprite=factoryDraw1Bg.sprite=factoryDraw10Bg.sprite=FlightUI.Trim;
             SetDrawBusy(factoryPullBusy);
             UpdateFactoryTimers();
         }
@@ -972,12 +979,12 @@ namespace BayBay
             factoryPityBarFill.color = lim ? FacOrange : FacCyan;
             factoryPityDescTxt.text = lim
                 ? $"Còn tối đa <color=#FDE047><b>{maxPity - pity} lần</b></color> chắc chắn nhận SSR. Trạng thái: <color=#FCA5A5><b>{(limGuaranteedUp ? "100% UP" : Percent(rule.upChance)+" UP")}</b></color>."
-                : $"Chắc chắn nhận <b>Phi cơ Bậc S</b> trong tối đa <color=#5EEAD4><b>{maxPity - pity} lần</b></color> chế tạo nữa.";
+                : $"Chắc chắn nhận <b>Phi cơ Bậc S</b> trong tối đa <color=#5EEAD4><b>{maxPity - pity} lần</b></color> quay nữa.";
 
             int ownedCount = ownedPlanes.Count;
             int totalPlanes = mm && mm.config && mm.config.planes != null ? mm.config.planes.Length : 14;
             factoryJetCountBtnBg.color = lim ? new Color(.28f, .12f, .06f, .86f) : new Color(.06f, .18f, .22f, .86f);
-            factoryJetCountBtnTxt.text = $"Xem kho máy bay ({ownedCount}/{totalPlanes} đã mở)";
+            factoryJetCountBtnTxt.text = $"Xem kho phi cơ ({ownedCount}/{totalPlanes} đã mở)";
             factoryJetCountBtnTxt.color = lim ? new Color(1f, .94f, .54f) : Color.white;
 
         }
@@ -1000,9 +1007,9 @@ namespace BayBay
                     string asset = items[i];
                     bool selected = limTargetAsset == asset;
                     var col = RarityColor(PlaneTier(asset));
-                    var card = Img(factoryPoolContainer, new Vector2(0, .5f), new Vector2(i * width, 0), new Vector2(width-8, 62), selected ? FacGold : new Color(col.r, col.g, col.b, .38f));
+                    var card = Img(factoryPoolContainer, new Vector2(0, .5f), new Vector2(i * width, 0), new Vector2(width-8, 62), selected ? FacCyan : new Color(col.r, col.g, col.b, .38f));
                     card.raycastTarget = true;
-                    card.gameObject.AddComponent<Button>().onClick.AddListener(() => SelectFactoryTarget(asset, true));
+                    FlightUI.Connect(card).onClick.AddListener(() => SelectFactoryTarget(asset, true));
                     var fill = Img(card.transform, Mid, Vector2.zero, new Vector2(width-12, 58), selected ? new Color(.24f, .12f, .05f, .96f) : new Color(.06f, .08f, .14f, .90f));
                     var p = FindPlaneByAsset(asset);
                     var ic = Img(fill.transform, new Vector2(0, .5f), new Vector2(5, 0), new Vector2(64, 48), Color.white);
@@ -1022,7 +1029,7 @@ namespace BayBay
                     float width=800f/StdSelectable.Length;
                     var card = Img(factoryPoolContainer, new Vector2(0, .5f), new Vector2(i * width, 0), new Vector2(width-7, 62), selected ? FacCyan : new Color(1, 1, 1, .18f));
                     card.raycastTarget = true;
-                    card.gameObject.AddComponent<Button>().onClick.AddListener(() => SelectFactoryTarget(asset, false));
+                    FlightUI.Connect(card).onClick.AddListener(() => SelectFactoryTarget(asset, false));
                     var fill = Img(card.transform, Mid, Vector2.zero, new Vector2(width-11, 58), selected ? new Color(.06f, .24f, .28f, .96f) : new Color(.08f, .12f, .20f, .88f));
                     var p = FindPlaneByAsset(asset);
                     var ic = Img(fill.transform, Mid, new Vector2(0, 2), new Vector2(66, 48), Color.white);
@@ -1312,12 +1319,12 @@ namespace BayBay
                 Destroy(factoryResultGrid.GetChild(i).gameObject);
 
             factoryResultBoxBorder.color = lim ? FacGold : FacCyan;
-            factoryResultTitleTxt.text = lim ? "KẾT QUẢ TRIỆU HỒI SIÊU HẠN" : "KẾT QUẢ CHẾ TẠO";
-            factoryResultSubTxt.text = items.Count == 1 ? "Bạn đã nhận được vật phẩm sau" : $"Tổng hợp {items.Count} lần chế tạo — Đã lưu tự động";
+            factoryResultTitleTxt.text = lim ? "KẾT QUẢ QUAY SIÊU HẠN" : "KẾT QUẢ QUAY";
+            factoryResultSubTxt.text = items.Count == 1 ? "Bạn đã nhận được vật phẩm sau" : $"Tổng hợp {items.Count} lần quay — Đã lưu tự động";
             var closeResBtn = factoryResultOverlay.GetComponentInChildren<Button>();
             if (closeResBtn)
             {
-                closeResBtn.GetComponent<Image>().color = lim ? FacGold : FacCyan;
+                closeResBtn.GetComponent<Image>().color = FacGold;
                 var ct = closeResBtn.GetComponentInChildren<Text>();
                 if (ct) ct.color = lim ? new Color(.18f, .07f, .01f) : Ink;
             }
@@ -1425,9 +1432,9 @@ namespace BayBay
                     }
             }
             factoryInfoBoxBorder.color = factoryIsLimited ? FacGold : FacCyan;
-            factoryInfoTitleTxt.text = "LỊCH SỬ CHẾ TẠO GẦN ĐÂY";
+            factoryInfoTitleTxt.text = "LỊCH SỬ QUAY GẦN ĐÂY";
             factoryInfoBodyTxt.text = gachaHistory.Count == 0
-                ? "Chưa có lượt chế tạo nào.\n\nHãy bấm <b>CHẾ TẠO ×1</b> hoặc <b>×10</b> để thử vận may ngay!"
+                ? "Chưa có lượt quay nào.\n\nHãy bấm <b>QUAY ×1</b> hoặc <b>×10</b> để thử vận may ngay!"
                 : string.Join("\n", gachaHistory.GetRange(0, Math.Min(12, gachaHistory.Count)));
             factoryInfoModal.gameObject.SetActive(true);
         }

@@ -35,8 +35,8 @@ namespace BayBay
         int modeSeen = -1;
         bool editingPlane;
         float dismissStatusAt;
-        static readonly Color Ink = new(.047f, .067f, .14f);
-        static readonly Color Slate = new(.15f, .19f, .31f);
+        static readonly Color Ink = FlightUI.Night;
+        static readonly Color Slate = FlightUI.Steel;
         static readonly string[] ModeNames = { "KHÔNG CHIẾN", "ĐUA TỐC ĐỘ", "ĐUA ĐẠO CỤ" };
         static readonly string[] ModeRules = { "3 đấu 3    /    5 phút", "Đua cá nhân    /    2 vòng", "Đua cá nhân    /    2 vòng" };
         static readonly string[] ModeGoals = { "Phá căn cứ địch trong hẻm núi.", "Drift qua cua, xả N2O để về nhất.", "Nhặt đạo cụ, cản đối thủ trên đường đua." };
@@ -53,6 +53,12 @@ namespace BayBay
             sky.color = new Color(.025f, .045f, .105f, .85f);
             sky.raycastTarget = false;
             modeSky = sky.gameObject;
+            var backdrop=Resources.Load<Texture2D>("Workshop/Hangar");
+            if(backdrop)
+            {
+                sky.sprite=Sprite.Create(backdrop,new Rect(0,0,backdrop.width,backdrop.height),Mid);
+                sky.color=new Color(.23f,.35f,.52f);
+            }
 
             layout = Rect("MenuLayout", menu, Mid, Vector2.zero, new Vector2(1920, 1080));
             FitMenu();
@@ -61,6 +67,8 @@ namespace BayBay
             if (mm && mm.config) AircraftCatalogSync.ApplyOffline(mm.config);
             hangarScreen = Full("Aircraft", layout);
             lobbyScreen = Full("Room", layout);
+            hangarScreen.gameObject.AddComponent<FlightReveal>();
+            lobbyScreen.gameObject.AddComponent<FlightReveal>();
             BuildModes();
             BuildHangar();
             BuildLobby();
@@ -109,16 +117,18 @@ namespace BayBay
         void BuildModes()
         {
             modeActions = modeScreen.gameObject.AddComponent<CanvasGroup>();
+            modeScreen.gameObject.AddComponent<FlightReveal>();
             var tl = Vector2.up;
             for (int i = 0; i < ModeNames.Length; i++)
             {
                 int k = i;
                 Color accent = ModeAccent[i];
                 var frame = modeFrames[i] = Img(modeScreen, Mid, new Vector2((i - 1) * 588, 0), new Vector2(556, 624), Slate);
+                frame.sprite=FlightUI.Trim;
                 frame.name = "Mode_" + (GameMode)i;
                 modeCards[i] = frame.rectTransform;
                 frame.raycastTarget = true;
-                var selector = frame.gameObject.AddComponent<Button>();
+                var selector = FlightUI.Connect(frame);
                 selector.targetGraphic = frame;
                 selector.onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); ChooseMode(k); });
 
@@ -139,50 +149,48 @@ namespace BayBay
                 rule.GetComponent<Shadow>().enabled = false;
                 Txt(body.transform, tl, new Vector2(30, -372), new Vector2(490, 60), ModeNames[i], 42, Color.white, TextAnchor.MiddleLeft, true);
                 Txt(body.transform, tl, new Vector2(32, -440), new Vector2(488, 54), ModeGoals[i], 21, new Color(.79f,.83f,.93f), TextAnchor.UpperLeft);
-                var solo = BtnSmall(body.transform, Bottom, new Vector2(-122, 33), new Vector2(246, 74), "Chơi với bot", accent, () => ChoosePlay(k, false), 25);
+                var solo = BtnSmall(body.transform, Bottom, new Vector2(-122, 33), new Vector2(246, 74), "Chơi với bot", Gold, () => ChoosePlay(k, false), 25);
                 var label = solo.GetComponentInChildren<Text>();
                 label.color = Ink; label.GetComponent<Shadow>().enabled = false;
                 var host = BtnSmall(body.transform, Bottom, new Vector2(132, 33), new Vector2(226, 74), "Tạo phòng", Slate, () => ChoosePlay(k, true), 25);
                 solo.name = "PlayBot"; host.name = "CreateRoom";
             }
 
-            var join = Rect("JoinRoom", modeScreen, Bottom, new Vector2(0, 74), new Vector2(684, 70));
-            Txt(join, Mid, new Vector2(-227, 0), new Vector2(230, 56), "Đã có mã phòng?", 24, Color.white, TextAnchor.MiddleRight);
-            codeInput = Field(join, Mid, new Vector2(22, 0), new Vector2(202, 64), "Mã 4 số", 26, 4, true);
-            codeInput.GetComponent<Image>().color = new Color(.04f,.055f,.12f,.94f);
+            var join = Rect("JoinRoom", modeScreen, Vector2.one, new Vector2(-94,-112), new Vector2(430,60));
+            codeInput = Field(join, Mid, new Vector2(-110,0), new Vector2(200,56), "Mã phòng", 24, 4, true);
+            codeInput.GetComponent<Image>().color = FlightUI.Surface;
             codeInput.onSubmit.AddListener(_ => JoinRoom());
-            BtnSmall(join, Mid, new Vector2(244, 0), new Vector2(206, 64), "Vào phòng", Slate, JoinRoom, 23);
+            BtnSmall(join, Mid, new Vector2(110, 0), new Vector2(206, 56), "Vào phòng", FlightUI.Cyan, JoinRoom, 23);
         }
 
         void BuildHeader()
         {
-            var bar = Rect("Header", layout, Top, new Vector2(0, -36), new Vector2(1732, 64));
+            var bar = Rect("Header", layout, Top, Vector2.zero, new Vector2(1920,92));
             headerBar = bar.gameObject;
+            Flat(Img(bar,Mid,Vector2.zero,bar.sizeDelta,Ink));
+            Flat(Img(bar,Bottom,Vector2.zero,new Vector2(1920,3),FlightUI.Line));
             var left = new Vector2(0, .5f); var right = new Vector2(1, .5f);
-            brand = Rect("Logo", bar, left, Vector2.zero, new Vector2(260, 60)).gameObject;
-            for (int i = 0; i < 3; i++)
-            {
-                var stripe = Img(brand.transform, left, new Vector2(8 + i * 16, 0), new Vector2(11, 26 + 7 * i), i == 2 ? Color.white : ModeAccent[0]);
-                Flat(stripe); stripe.gameObject.AddComponent<Slant>().skew = .32f;
-            }
-            Txt(brand.transform, left, new Vector2(72, 0), new Vector2(190, 60), "<i>BAY BAY</i>", 36, Color.white, TextAnchor.MiddleLeft, true);
-            BtnSmall(bar, left, new Vector2(266,0), new Vector2(145,52), "Cài đặt", Glass, () => mixPanel.gameObject.SetActive(true), 21);
-            var acc = BtnSmall(bar, left, new Vector2(421, 0), new Vector2(146, 52), AuthClient.LoggedIn ? "Đăng xuất" : "Đăng nhập", Glass, OnAccountButton, 19);
+            brand = Rect("Logo",bar,left,new Vector2(44,0),new Vector2(180,58)).gameObject;
+            Txt(brand.transform,Mid,Vector2.zero,new Vector2(180,58),"<i>BAY BAY</i>",32,Gold,TextAnchor.MiddleLeft,true);
+            BtnSmall(bar,right,new Vector2(-24,0),new Vector2(146,54),"Cài đặt",Slate,()=>{mixPanel.SetAsLastSibling();mixPanel.gameObject.SetActive(true);},21);
+            var acc = BtnSmall(bar, right, new Vector2(-862, 0), new Vector2(146, 52), AuthClient.LoggedIn ? "Đăng xuất" : "Đăng nhập", Glass, OnAccountButton, 19);
             accountBtn = acc.gameObject; accountBtnTxt = acc.GetComponentInChildren<Text>();
-            var back = BtnSmall(bar, left, Vector2.zero, new Vector2(206, 56), "Quay lại", Glass, Back, 22);
+            var back = BtnSmall(bar, left, new Vector2(28,0), new Vector2(178, 56), "Quay lại", Slate, Back, 22);
             backButton = back.gameObject; backLabel = back.GetComponentInChildren<Text>();
 
-            pilotInput = Field(bar, right, new Vector2(-362,0), new Vector2(232,52), "Tên phi công", 21, 14, false);
+            pilotInput = Field(bar, right, new Vector2(-532,0), new Vector2(210,52), "Tên phi công", 21, 14, false);
             pilotInput.text = NetGame.PlayerName;
             pilotInput.onEndEdit.AddListener(s => { NetGame.I.Rename(s); pilotInput.text = NetGame.PlayerName; });
-            Txt(bar, right, new Vector2(-604,0), new Vector2(110,52), "Tên của bạn", 17, Dim, TextAnchor.MiddleRight);
-            BtnSmall(bar, right, new Vector2(-166,0), new Vector2(180,52), "Điều khiển", Glass, () => helpOverlay.gameObject.SetActive(true), 21);
+            Txt(bar,right,new Vector2(-752,0),new Vector2(94,52),"Phi công",18,Dim,TextAnchor.MiddleRight);
+            BtnSmall(bar,right,new Vector2(-348,0),new Vector2(168,54),"Điều khiển",Slate,()=>{helpOverlay.SetAsLastSibling();helpOverlay.gameObject.SetActive(true);},21);
             muted = AudioListener.volume == 0;
-            var sound = BtnSmall(bar, right, Vector2.zero, new Vector2(150,52), muted ? "Bật âm" : "Tắt âm", Glass, ToggleSound, 21);
+            var sound = BtnSmall(bar, right, new Vector2(-184,0), new Vector2(150,54), muted ? "Bật âm" : "Tắt âm", Glass, ToggleSound, 21);
             muteBtnTxt = sound.GetComponentInChildren<Text>();
 
-            heading = Txt(layout, Top, new Vector2(0,-112), new Vector2(1000,76), "", 52, Color.white, TextAnchor.MiddleCenter, true);
-            context = Txt(layout, Top, new Vector2(-80,-36), new Vector2(420,64), "", 21, Color.white, TextAnchor.MiddleCenter, true);
+            heading=Txt(bar,left,new Vector2(234,0),new Vector2(361,72),"",FlightUI.Heading,Color.white,TextAnchor.MiddleLeft,true);
+            heading.fontStyle=FontStyle.Italic;
+            context=Txt(bar,left,new Vector2(606,0),new Vector2(447,74),"",21,FlightUI.Cyan,TextAnchor.MiddleLeft,true);
+            FitLabel(context,16,21);
             statusBox = Img(layout, Bottom, new Vector2(0, 8), new Vector2(1240, 54), Ink).gameObject;
             netStatus = Txt(statusBox.transform, Mid, Vector2.zero, new Vector2(1210, 50), "", 20, Gold);
             netStatus.supportRichText = false;
@@ -190,9 +198,9 @@ namespace BayBay
             helpOverlay = Cover("Help");
             helpOverlay.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .7f);
             helpOverlay.gameObject.AddComponent<Button>().onClick.AddListener(() => helpOverlay.gameObject.SetActive(false));
-            var box = Img(helpOverlay, Mid, Vector2.zero, new Vector2(650, 600), Ink);
+            var box = Sheet(helpOverlay, Mid, Vector2.zero, new Vector2(740, 640), true);
             box.raycastTarget = true;
-            helpText = Txt(box.transform, Top, new Vector2(0, -40), new Vector2(556, 464), "", 23, Color.white, TextAnchor.UpperLeft);
+            helpText = Txt(box.transform, Top, new Vector2(0, -40), new Vector2(665, 500), "", 23, Color.white, TextAnchor.UpperLeft);
             BtnSmall(box.transform, Bottom, new Vector2(0, 30), new Vector2(184, 54), "Đóng", Slate, () => helpOverlay.gameObject.SetActive(false), 22);
             helpOverlay.gameObject.SetActive(false);
         }
@@ -297,6 +305,14 @@ namespace BayBay
         {
             if (mixPanel.gameObject.activeSelf) { PlayerPrefs.Save(); mixPanel.gameObject.SetActive(false); return; }
             if (helpOverlay.gameObject.activeSelf) { helpOverlay.gameObject.SetActive(false); return; }
+            if(step==MenuStep.LobbyHub && lobbyModal.gameObject.activeSelf){lobbyModal.gameObject.SetActive(false);return;}
+            if(step==MenuStep.Factory)
+            {
+                if(factoryInfoModal.gameObject.activeSelf)factoryInfoModal.gameObject.SetActive(false);
+                else if(factoryResultOverlay.gameObject.activeSelf)factoryResultOverlay.gameObject.SetActive(false);
+                else if(!factoryPullBusy && pendingRewards==null)SetStep(MenuStep.LobbyHub);
+                return;
+            }
             if (NetGame.I.Searching) { NetGame.I.Leave(); return; }
             if (step == MenuStep.Arena)
             {
@@ -305,6 +321,7 @@ namespace BayBay
                 SetStep(AuthClient.LoggedIn ? MenuStep.LobbyHub : MenuStep.Modes);
                 return;
             }
+            if(step==MenuStep.Modes && AuthClient.LoggedIn && !NetGame.I.Busy){SetStep(MenuStep.LobbyHub);return;}
             if (step == MenuStep.TrialMaps) { SetStep(MenuStep.Modes); return; }
             if (step == MenuStep.Aircraft && trialChoice != TrialMap.None) { OpenTrialMaps(); return; }
             if(step==MenuStep.Workshop){ LeaveWorkshop(); return; }
@@ -366,12 +383,12 @@ namespace BayBay
             hangarScreen.gameObject.SetActive(choosing);
             lobbyScreen.gameObject.SetActive(step == MenuStep.Room);
             mm.SetShowroomVisible(!modes && !hub && !factory && !inShop && !bosses);
-            brand.SetActive(!choosing && !auth && !hub && !factory && !inShop);
+            brand.SetActive(step==MenuStep.Room || (modes && !AuthClient.LoggedIn));
             if (accountBtn) accountBtn.SetActive(!choosing && !auth && !hub && !factory && !inShop && !NetGame.I.Joined);
-            backButton.SetActive(choosing);
-            heading.gameObject.SetActive(modes);
-            heading.text = "Chế độ luyện tập";
-            context.gameObject.SetActive(!modes && !auth && !hub && !factory && !inShop && !bosses);
+            backButton.SetActive(choosing || (modes && AuthClient.LoggedIn));
+            heading.gameObject.SetActive(choosing || modes || step==MenuStep.Room);
+            heading.text = modes?"LUYỆN TẬP":choosing?"CHỌN PHI CƠ":"PHÒNG CHỜ";
+            context.gameObject.SetActive(choosing);
             helpOverlay.gameObject.SetActive(false);
             mixPanel.gameObject.SetActive(false);
             statusBox.SetActive(false);
@@ -390,8 +407,8 @@ namespace BayBay
             for (int i = 0; i < modeCards.Length; i++)
             {
                 bool selected = i == m;
-                modeFrames[i].color = selected ? ModeAccent[i] : Slate;
-                modeCards[i].anchoredPosition = new Vector2((i - 1) * 588, selected ? 8 : 0);
+                modeFrames[i].color = selected ? FlightUI.Cyan : Slate;
+                modeCards[i].anchoredPosition = new Vector2((i - 1) * 588, selected ? -36 : -44);
             }
             helpText.text = m == 0 ? BattleKeys : HelpFor(MatchManager.Mode);
             lobbyModeText.text = ModeNames[m] + "  •  " + ModeRules[m];

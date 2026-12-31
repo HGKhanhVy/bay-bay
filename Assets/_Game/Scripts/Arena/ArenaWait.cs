@@ -26,10 +26,11 @@ namespace BayBay
         void BuildWait()
         {
             arenaWait=Full("ArenaWait",canvas);
-            arenaWait.gameObject.AddComponent<Image>().color=new Color(.012f,.024f,.08f,.83f);
+            arenaWait.gameObject.AddComponent<Image>().color=FlightUI.Scrim;
             var box=Rect("Progress",arenaWait,Mid,Vector2.zero,new Vector2(970,500));
-            PanelAt(box,"Rim",0,0,970,500,new Color(.19f,.71f,1),34);
-            var bg=PanelAt(box,"Body",3,3,964,494,new Color(.062f,.145f,.298f),32);
+            box.gameObject.AddComponent<FlightReveal>();
+            PanelAt(box,"Rim",0,0,970,500,FlightUI.Cyan,34);
+            var bg=PanelAt(box,"Body",3,3,964,494,FlightUI.Surface,32);
             bg.bottom=new Color(.43f,.44f,.58f);
             PanelAt(box,"Accent",323,-2,324,8,ArenaGold,4);
             Text Line(int y,int h,string caption,int size,Color color) =>

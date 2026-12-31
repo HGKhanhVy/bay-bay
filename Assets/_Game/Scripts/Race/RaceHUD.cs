@@ -27,6 +27,7 @@ namespace BayBay
         }
 
         // ---------------- HUD lúc đua ----------------
+        RectTransform raceTip;
         RectTransform race; Text rankText, lapText, clockText, speedText, bigText, toastText, tipText, closeText;
         Image gaugeFill, inkPane, nitroGlow; readonly Image[] slots = new Image[2], slotIcons = new Image[2]; Text slotName;
         readonly Text[] orderRows = new Text[6]; readonly Image[] orderBack = new Image[6];
@@ -73,10 +74,13 @@ namespace BayBay
                     slotIcons[i] = Img(slots[i].transform, Mid, Vector2.zero, Vector2.one * 56, Color.white); slotIcons[i].type = Image.Type.Simple; slotIcons[i].sprite = RaceManager.Icon(RaceItem.N2O);
                 }
             }
+            foreach(var row in orderRows){row.supportRichText=false; FitLabel(row,15,22);}
             BuildKit(rm.Me.plane,true);
             bigText = Txt(game, Mid, new Vector2(0, 190), new Vector2(1200, 220), "", 170, Gold, TextAnchor.MiddleCenter, true);
             toastText = Txt(game, Mid, new Vector2(0, 290), new Vector2(1200, 60), "", 36, Color.white, TextAnchor.MiddleCenter, true);
-            tipText = Txt(game, Bottom, new Vector2(0, 210), new Vector2(1200, 90), "", 28, Color.white, TextAnchor.MiddleCenter, true);
+            raceTip=Img(game,Bottom,new Vector2(0,116),new Vector2(1310,102),Glass).rectTransform;
+            tipText=Txt(raceTip,Mid,Vector2.zero,new Vector2(1276,90),"",27,Color.white,TextAnchor.MiddleCenter,true);
+            FitLabel(tipText,20,27);
             closeText = Txt(game, Top, new Vector2(0, -30), new Vector2(900, 60), "", 38, Gold, TextAnchor.MiddleCenter, true);
 
             foreach (var r in rm.Racers)
@@ -114,8 +118,8 @@ namespace BayBay
             lapText.text = $"Vòng {me.Lap}/{RaceManager.Laps}"; clockText.text = Clock(me.Finished ? me.finish : rm.Clock);
             for (int i = 0; i < Mathf.Min(6, RaceManager.I.Racers.Count); i++)
             {
-                var r = rm.Order[i]; orderRows[i].text = $"{i + 1}   {r.plane.DisplayName}{(r.Finished ? "   về đích" : "")}"; orderRows[i].color = r == me ? Gold : GameConfig.TeamColor(r.plane.team);
-                orderBack[i].color = r == me ? new Color(.45f, .36f, .95f, .85f) : Panel;
+                var r = rm.Order[i]; orderRows[i].text = $"{i + 1}   {r.plane.DisplayName}{(r.Finished ? "   về đích" : "")}"; orderRows[i].color = r == me ? Gold : Color.white;
+                orderBack[i].color = r == me ? FlightUI.Selected : Panel;
             }
             speedText.text = $"{Mathf.RoundToInt(me.speed * 4)}<size=28> km/h</size>";
             if (RaceManager.Items)
@@ -134,8 +138,10 @@ namespace BayBay
             bigText.text = me.Finished ? $"HẠNG {me.rank}" : c < 0 ? (n <= 3 ? n.ToString() : "") : c < .9f ? "BAY!" : me.WrongWay ? "SAI CHIỀU" : "";
             bigText.fontSize = me.Finished || me.WrongWay ? 110 : 170;
             toastText.text = Time.time < toastUntil ? toastText.text : "";
-            tipText.text = !playing || me.Finished ? "" : c < 0 ? "W ga    A D bẻ lái    S phanh    Shift / K / chuột phải drift    Space " + (RaceManager.Items ? "đạo cụ" : "N2O") + "    Q E kỹ năng" + "\nNhấn W hoặc Space đúng lúc \"BAY!\" để xuất phát nhanh"
+            tipText.text = !playing || me.Finished ? "" : c < 0 ? "W  Ga    A D  Bẻ lái    S  Phanh    Shift / K / Chuột phải  Drift    Space  " + (RaceManager.Items ? "đạo cụ" : "N2O") + "    Q E  Kỹ năng" + "\nNhấn W hoặc Space đúng lúc \"BAY!\" để xuất phát nhanh"
                 : me.Spinning ? "TRÚNG ĐÒN!" : me.MiniReady ? "<color=#FFC740>Nhấn W hoặc Space!</color>" : me.Ufo ? "BỊ UFO KÉO" : me.Cloaked ? "ĐANG TÀNG HÌNH" : !RaceManager.Items && me.nitros > 0 && !me.Nitro && c < 60 ? "Nhấn Space để xả N2O" : "";
+            raceTip.gameObject.SetActive(tipText.text.Length>0);
+            raceTip.sizeDelta=c<0?new Vector2(1310,102):new Vector2(560,56);
             lockHint.SetActive(MouseLock.Supported && playing && !mm.MenuOpen && !MouseLock.Locked);
             closeText.text = NetGame.I.Rejoining ? "Mất kết nối, đang nối lại..." : rm.CloseAt > 0 && playing ? $"Kết thúc sau {Mathf.CeilToInt(Mathf.Max(0, rm.CloseAt - c))}" : "";
             inkA = Mathf.MoveTowards(inkA, me.Inked ? 1 : 0, Time.deltaTime * (me.Inked ? 6 : 1)); if (inkPane.gameObject.activeSelf != inkA > 0) inkPane.gameObject.SetActive(inkA > 0);
@@ -151,17 +157,23 @@ namespace BayBay
         {
             TrackSupply(false);
             var rm = RaceManager.I; game.gameObject.SetActive(false); world.gameObject.SetActive(false); pause.gameObject.SetActive(false);
-            end = Full("End", canvas); end.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .55f);
+            end = Full("End", canvas); end.gameObject.AddComponent<Image>().color = FlightUI.Scrim;
             string head = rm.Me.Finished ? (win ? "VỀ NHẤT!" : $"HẠNG {rm.Me.rank}") : "CHƯA VỀ ĐÍCH";
             Txt(end, Mid, new Vector2(0, 360), new Vector2(1200, 120), head, 96, win ? Gold : Color.white, TextAnchor.MiddleCenter, true);
             Txt(end, Mid, new Vector2(0, 280), new Vector2(1200, 40), ModeNames[(int)MatchManager.Mode], 28, Color.white);
-            var t = Img(end, Mid, new Vector2(0, 40), new Vector2(940, 400), Panel).transform; string[] heads = { "Hạng", "Phi công", "Máy bay", "Thời gian" }; float[] xs = { 40, 150, 430, 690 };
-            void Cell(int c, float y, string s, Color col) => Txt(t, new Vector2(0, 1), new Vector2(xs[c], y), new Vector2(270, 40), s, 26, col, TextAnchor.MiddleLeft, col == Dim);
+            var t = Sheet(end, Mid, new Vector2(0, 40), new Vector2(940, 400), true).transform; string[] heads = { "Hạng", "Phi công", "Phi cơ", "Thời gian" }; float[] xs = { 40, 150, 430, 690 };
+            void Cell(int c,float y,string s,Color col)
+            {
+                var cell=Txt(t,Vector2.up,new Vector2(xs[c],y),new Vector2(c==0?94:c==1?269:c==2?250:215,40),s,25,col,c==3?TextAnchor.MiddleRight:TextAnchor.MiddleLeft,col==Dim);
+                cell.supportRichText=false;
+                FitLabel(cell,16,25);
+            }
             for (int c = 0; c < 4; c++) Cell(c, -14, heads[c], Dim);
             for (int i = 0; i < rm.Order.Length; i++)
             {
-                var r = rm.Order[i]; float y = -66 - i * 52; var col = r == rm.Me ? Gold : GameConfig.TeamColor(r.plane.team);
-                Cell(0, y, (i + 1).ToString(), col); Cell(1, y, r.plane.DisplayName, col); Cell(2, y, r.plane.data.title, col); Cell(3, y, r.Finished ? Clock(r.finish) : "Chưa về", col);
+                var r = rm.Order[i]; float y = -66 - i * 52; var col = r == rm.Me ? Gold : Color.white;
+                Img(t,Top,new Vector2(0,y),new Vector2(904,45),r==rm.Me?FlightUI.Selected:i%2==0?Glass:Slate);
+                Cell(0, y, (i + 1).ToString(), col); Cell(1, y, r.plane.DisplayName+(r==rm.Me?" • Bạn":""), col); Cell(2, y, r.plane.data.title, col); Cell(3, y, r.Finished ? Clock(r.finish) : "Chưa về", col);
             }
             EndButtons();
         }

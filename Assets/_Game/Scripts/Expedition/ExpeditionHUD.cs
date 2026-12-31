@@ -19,17 +19,17 @@ namespace BayBay
             exp = run; mm = MatchManager.I; if (menu) Destroy(menu.gameObject); var tl = new Vector2(0, 1); var s = ExpeditionRun.Stage; var p = mm.Player;
             world = Full("World", canvas); game = Full("Game", canvas);
             hurt = Full("Hurt", game).gameObject.AddComponent<Image>(); hurt.raycastTarget = false; hurt.color = Color.clear;
-            hpFill = SlantBar(game, tl, new Vector2(150, -44), new Vector2(430, 46), new Color(1, .42f, .55f), new Color(1, .82f, .28f));
+            hpFill = SlantBar(game, tl, new Vector2(150, -44), new Vector2(430, 46), new Color(.05f,.6f,.39f), FlightUI.Success);
             hpText = Txt(hpFill.transform.parent.parent, Mid, Vector2.zero, new Vector2(400, 40), "", 22, Color.white, TextAnchor.MiddleCenter, true);
-            boostFill = SlantBar(game, tl, new Vector2(142, -94), new Vector2(300, 26), new Color(.25f, .85f, .85f), new Color(.45f, 1, .9f));
-            var face = Plate(game, tl, new Vector2(34, -26), new Vector2(124, 116), new Color(.24f, .19f, .5f, 1), .12f);
+            boostFill = SlantBar(game, tl, new Vector2(142, -94), new Vector2(300, 26), new Color(.12f,.47f,.89f), FlightUI.Cyan);
+            var face = Plate(game, tl, new Vector2(34, -26), new Vector2(124, 116), FlightUI.Selected, .12f);
             var ic = Img(face.transform, Mid, Vector2.zero, new Vector2(130, 98), Color.white); ic.sprite = p.data.icon; ic.type = Image.Type.Simple; ic.preserveAspect = true;
             expLives = Txt(game, tl, new Vector2(40, -150), new Vector2(420, 34), "", 22, Color.white, TextAnchor.MiddleLeft, true);
             BuildKit(p, false);
 
             expTime = Txt(Plate(game, Top, new Vector2(0, -14), new Vector2(136, 52), Panel, 0).transform, Mid, Vector2.zero, new Vector2(130, 46), "", 32, Color.white, TextAnchor.MiddleCenter, true);
             expGoal = Txt(game, Top, new Vector2(0, -72), new Vector2(1000, 40), "", 27, Gold, TextAnchor.MiddleCenter, true);
-            var tag = Plate(game, Vector2.one, new Vector2(-34, -26), new Vector2(300, 84), new Color(.24f, .19f, .5f, 1), .12f).transform; int t = (int)s.type;
+            var tag = Plate(game, Vector2.one, new Vector2(-34, -26), new Vector2(300, 84), FlightUI.Selected, .12f).transform; int t = (int)s.type;
             Txt(tag, Mid, new Vector2(0, 16), new Vector2(280, 34), $"{ExpCatalog.TypeNames[t]}  {s.Code}", 23, Color.white, TextAnchor.MiddleCenter, true); ExpStars(tag, new Vector2(0, -18), ExpeditionRun.Stars, 24);
             expAlertBox = Img(game, Mid, new Vector2(0, 250), new Vector2(1000, 64), Panel);
             expAlert = Txt(game, Mid, new Vector2(0, 250), new Vector2(1400, 60), "", 38, new Color(1, .78f, .45f), TextAnchor.MiddleCenter, true);
@@ -197,18 +197,18 @@ namespace BayBay
         public void OnExpeditionEnd()
         {
             var s = ExpeditionRun.Stage; var (win, before, after) = MatchManager.ExpResult; game.gameObject.SetActive(false); world.gameObject.SetActive(false); if (pause) pause.gameObject.SetActive(false);
-            end = Full("End", canvas); end.gameObject.AddComponent<Image>().color = new Color(.01f, .02f, .06f, .72f);
+            end = Full("End", canvas); end.gameObject.AddComponent<Image>().color = FlightUI.Scrim;
             Txt(end, Mid, new Vector2(0, 372), new Vector2(1400, 40), $"{ExpCatalog.TypeNames[(int)s.type]}  {s.Code}   •   {s.name}   •   {ExpCatalog.StarNames[ExpeditionRun.Stars - 1]}", 26, Color.white, TextAnchor.MiddleCenter, true);
-            Txt(end, Mid, new Vector2(0, 290), new Vector2(1200, 120), win ? "VƯỢT ẢI THÀNH CÔNG" : "THẤT BẠI", 84, win ? Gold : new Color(1, .4f, .35f), TextAnchor.MiddleCenter, true);
+            Txt(end, Mid, new Vector2(0, 290), new Vector2(1200, 120), win ? "VƯỢT ẢI THÀNH CÔNG" : "THẤT BẠI", 84, win ? Gold : FlightUI.Danger, TextAnchor.MiddleCenter, true);
             Txt(end, Mid, new Vector2(0, 218), new Vector2(1200, 40), mm.EndReason, 28, Color.white);
             ExpStars(end, new Vector2(0, 122), after, 96);
             Txt(end, Mid, new Vector2(0, 38), new Vector2(1200, 40), after > before ? $"Nhận thêm {after - before} sao   •   Chương {s.chapter}: {ExpProgress.ChapterStars(s.type, s.chapter)}/21 sao" : win ? $"Sao cao nhất vẫn là {after}" : "Thua không làm mất sao đã có", 25, after > before ? new Color(.5f, 1, .6f) : Dim, TextAnchor.MiddleCenter, true);
             var p = mm.Player; var stats = s.IsRace ? $"Thời gian   {Clock(RaceManager.I.Clock)}" : $"Thời gian   {Clock(ExpeditionRun.I.Clock)}      Hạ địch   {p.Kills}      Sát thương   {p.DamageDealt:N0}      Bị hạ   {p.Deaths}";
-            Txt(Img(end, Mid, new Vector2(0, -42), new Vector2(1000, 74), Panel).transform, Mid, Vector2.zero, new Vector2(980, 60), stats, 26, Color.white, TextAnchor.MiddleCenter, true);
+            Txt(Sheet(end, Mid, new Vector2(0, -42), new Vector2(1000, 74), true).transform, Mid, Vector2.zero, new Vector2(980, 60), stats, 26, Color.white, TextAnchor.MiddleCenter, true);
             var next = ExpCatalog.Next(s); bool go = after > 0 && next != null && ExpProgress.Lock(next) == ""; float x = go ? -390 : -200;
-            Btn(end, Mid, new Vector2(x, -170), new Vector2(360, 80), "Chơi lại", win ? new Color(.3f, .35f, .45f) : new Color(.95f, .5f, .08f), () => mm.Restart(true));
-            Btn(end, Mid, new Vector2(x + (go ? 390 : 400), -170), new Vector2(360, 80), "Về bản đồ", new Color(.12f, .42f, .85f), () => mm.Restart(false));
-            if (go) Btn(end, Mid, new Vector2(390, -170), new Vector2(360, 80), "Ải tiếp theo", new Color(.95f, .5f, .08f), () => { SetExpStage(next, ExpeditionRun.Stars); mm.Restart(true); });
+            Btn(end, Mid, new Vector2(x, -170), new Vector2(360, 80), "Chơi lại", go ? Slate : Gold, () => mm.Restart(true));
+            Btn(end, Mid, new Vector2(x + (go ? 390 : 400), -170), new Vector2(360, 80), "Về bản đồ", FlightUI.Selected, () => mm.Restart(false));
+            if (go) Btn(end, Mid, new Vector2(390, -170), new Vector2(360, 80), "Ải tiếp theo", Gold, () => { SetExpStage(next, ExpeditionRun.Stars); mm.Restart(true); });
         }
 
         static void SetExpStage(ExpStage s, int stars)

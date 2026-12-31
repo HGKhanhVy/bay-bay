@@ -13,6 +13,36 @@ namespace BayBay
         Text filterHint;
         readonly List<int> filterIds = new();
 
+        const int FleetSize=7;
+        const float FleetStep=240;
+        int[] fleetMatches=System.Array.Empty<int>();
+        int fleetPage;
+        Button fleetPrev,fleetNext;
+        Text fleetCount;
+
+        void RevealAircraft(int plane)
+        {
+            int at=System.Array.IndexOf(fleetMatches,plane);
+            if(at>=0)LayoutFleet(at/FleetSize);
+        }
+
+        void LayoutFleet(int page)
+        {
+            int last=Mathf.Max(0,(fleetMatches.Length-1)/FleetSize);
+            fleetPage=Mathf.Clamp(page,0,last);
+            fleetPrev.interactable=fleetPage>0;
+            fleetNext.interactable=fleetPage<last;
+            fleetCount.text=$"{fleetPage+1} / {last+1}";
+            int start=fleetPage*FleetSize, visible=Mathf.Min(FleetSize,fleetMatches.Length-start);
+            foreach(var card in cardRects)card.gameObject.SetActive(false);
+            for(int n=0;n<visible;n++)
+            {
+                var card=cardRects[fleetMatches[start+n]];
+                card.anchoredPosition=new Vector2((n-(visible-1)*.5f)*FleetStep,21);
+                card.gameObject.SetActive(true);
+            }
+        }
+
         void BuildRoleFilters()
         {
             foreach (var row in filterBgs)
@@ -40,7 +70,7 @@ namespace BayBay
             var bg = Img(hangarScreen,Vector2.up,new Vector2(64,-228-67*filterBgs.Count),new Vector2(284,56),Glass);
             bg.name = "Role_" + (info?.code ?? "All");
             bg.raycastTarget = true;
-            var button = bg.gameObject.AddComponent<Button>();
+            var button = FlightUI.Connect(bg);
             button.targetGraphic = bg;
             button.onClick.AddListener(() => { Sfx.PlayUI(Sfx.Click); ApplyFilter(id); });
             var left = new Vector2(0,.5f);
@@ -49,6 +79,8 @@ namespace BayBay
             Txt(bg.transform,left,new Vector2(63,0),new Vector2(161,46),info?.name ?? "Tất cả",22,Color.white,TextAnchor.MiddleLeft,true);
             Txt(bg.transform,new Vector2(1,.5f),new Vector2(-18,0),new Vector2(42,38),count.ToString(),20,
                 Color.Lerp(tint,Color.white,.42f),TextAnchor.MiddleRight,true);
+            var edge=Img(bg.transform,new Vector2(0,.5f),Vector2.zero,new Vector2(5,48),FlightUI.Cyan);
+            edge.name="Selected";
             filterBgs.Add(bg);
             filterIds.Add(id);
         }
@@ -103,18 +135,11 @@ namespace BayBay
             filterHint.text=info?.description ?? "";
             for(int i=0;i<filterBgs.Count;i++)
             {
-                var tint = info?.Accent ?? new Color(.6f,.46f,1);
-                filterBgs[i].color=filterIds[i]==id ? Color.Lerp(Glass,tint,.46f) : Glass;
+                filterBgs[i].color=filterIds[i]==id ? FlightUI.Selected : Glass;
+                filterBgs[i].transform.Find("Selected").gameObject.SetActive(filterIds[i]==id);
             }
-            float spacing=id==0 ? Mathf.Min(172,1832f/planes.Length) : 172;
-            for(int i=0;i<cardRects.Count;i++)
-            {
-                int col=System.Array.IndexOf(matches,i);
-                cardRects[i].gameObject.SetActive(col>=0);
-                if(col<0)continue;
-                cardRects[i].localScale=Vector3.one*(id==0?1:1.12f);
-                cardRects[i].anchoredPosition=new Vector2((col-(matches.Length-1)*.5f)*spacing,24);
-            }
+            fleetMatches=matches;
+            LayoutFleet(0);
             int current=MatchManager.Selected;
             int first=System.Array.FindIndex(matches,i=>mm.CanFly(i));
             int next=matches.Contains(current) && mm.CanFly(current) ? current : matches[Mathf.Max(0,first)];

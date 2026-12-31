@@ -7,13 +7,10 @@ namespace BayBay
 {
     public partial class HUD
     {
-        static readonly Color WInk = new(.022f,.068f,.145f,.995f);
-        static readonly Color WBlue = new(.065f,.142f,.245f,.97f);
-        static readonly Color WLine = new(.20f,.37f,.54f);
-        static readonly Color WIce = new(.13f,1,.99f);
-        static readonly Color WMuted = new(.70f,.81f,.92f);
+        static readonly Color WInk=FlightUI.Night, WBlue=FlightUI.Surface, WLine=FlightUI.Line, WIce=FlightUI.Cyan, WMuted=FlightUI.Muted;
         static readonly string[] PartNames = {"Động cơ","Giáp","Vũ khí"};
         RectTransform workshop;
+        FlightReveal workshopEntry;
         FactoryViewportInput preview;
         PlaneData[] workList;
         int workIndex, workPart;
@@ -45,19 +42,16 @@ namespace BayBay
         {
             var t=Txt(parent,Mid,new Vector2(x,y),new Vector2(width,size*1.5f),label,size,color,
                 left?TextAnchor.MiddleLeft:TextAnchor.MiddleCenter,true);
-            t.fontStyle=FontStyle.Italic;
-            t.resizeTextForBestFit=true;
-            t.resizeTextMinSize=size;
-            t.resizeTextMaxSize=size*2;
+            if(size>=32)t.fontStyle=FontStyle.Italic;
+            FitLabel(t,Mathf.Max(13,size*2/3),size);
             return t;
         }
 
         static Button Wire(Image panel, string label, Action action)
         {
             panel.name=label;
-            panel.raycastTarget=true;
-            var button=panel.gameObject.AddComponent<Button>();
-            button.targetGraphic=panel;
+            if(panel.type==Image.Type.Sliced && panel.color.a>.1f)panel.sprite=FlightUI.Trim;
+            var button=FlightUI.Connect(panel);
             button.navigation=new Navigation{mode=Navigation.Mode.None};
             button.onClick.AddListener(()=>{Sfx.PlayUI(Sfx.Click);action();});
             return button;
@@ -111,6 +105,7 @@ namespace BayBay
         {
             EnsureParts();
             workshop=Full("Workshop",layout);
+            workshopEntry=workshop.gameObject.AddComponent<FlightReveal>();
             var backing=Full("Backdrop",workshop);
             backing.offsetMin=Vector2.one*-4000;
             backing.offsetMax=Vector2.one*4000;
@@ -180,9 +175,9 @@ namespace BayBay
 
         void BuildWorkshopHeader()
         {
-            var bar=WBox(workshop,0,500,1920,80,WInk);
+            var bar=WBox(workshop,0,494,1920,92,WInk);
             Flat(bar);
-            WBox(bar.transform,0,-39,1920,2,WLine);
+            WBox(bar.transform,0,-45,1920,2,WLine);
             var back=WBox(bar.transform,-890,0,86,49,WBlue);
             Wire(back,"Back",LeaveWorkshop);
             WArrow(back.transform,0,0,-1,Color.white,21);
@@ -206,7 +201,7 @@ namespace BayBay
                 if(i==0)WArt(tab.transform,-132,1,43,43,LoadUIIcon("Icon_Hangar"));
                 else WArt(tab.transform,-132,0,48,48,partArt[i==1?3:0]);
                 tabTitles[i]=WText(tab.transform,23,1,266,i==0?"Phi cơ của tôi":i==1?"Ghép phi cơ":"Ghép nguyên liệu",27,Color.white);
-                workTabs[i]=WBox(tab.transform,0,-36,295,7,WIce);
+                workTabs[i]=WBox(tab.transform,0,-42,295,7,WIce);
                 var glow=WArt(workTabs[i].transform,0,9,386,54,factoryGlowSprite);
                 glow.color=new Color(0,.9f,1,.35f);
                 glow.preserveAspect=false;
@@ -285,7 +280,7 @@ namespace BayBay
             workAction.rectTransform.anchoredPosition=new Vector2(split?22:32,1);
             // Txt renders supersampled at half scale.
             workAction.rectTransform.sizeDelta=new Vector2(split?144:325,58)*2f;
-            workAction.resizeTextMaxSize=split?46:78;
+            FitLabel(workAction,split?16:22,split?23:39);
         }
 
         void BuildWorkCards()
@@ -325,19 +320,17 @@ namespace BayBay
         {
             workDialog=Full("Work details",workshop);
             var dim=workDialog.gameObject.AddComponent<Image>();
-            dim.color=new Color(.005f,.017f,.05f,.76f);
+            dim.color=FlightUI.Scrim;
             Wire(dim,"Details",CloseWork);
             var box=WBox(workDialog,0,0,864,730,WIce);
             box.raycastTarget=true;
-            var inset=WBox(box.transform,0,0,858,724,WInk);
+            var inset=Sheet(box.transform,Mid,Vector2.zero,new Vector2(858,724),true);
             dialogIcon=WArt(inset.transform,0,288,133,120,null);
             dialogTitle=WText(inset.transform,0,192,800,"",32,Color.white);
             dialogBody=Txt(inset.transform,Mid,new Vector2(0,-51),new Vector2(794,408),"",24,WMuted,TextAnchor.MiddleCenter);
-            dialogBody.resizeTextForBestFit=true;
-            dialogBody.resizeTextMinSize=26;
-            dialogBody.resizeTextMaxSize=46;
+            FitLabel(dialogBody,13,23);
             BtnSmall(inset.transform,Mid,new Vector2(-160,-296),new Vector2(245,63),"Đóng",WLine,CloseWork,24);
-            var confirm=WBox(inset.transform,145,-296,300,63,WIce);
+            var confirm=WBox(inset.transform,145,-296,300,63,Gold);
             workConfirm=Wire(confirm,"Confirm",CommitWork);
             workConfirmLabel=WText(confirm.transform,0,0,292,"XÁC NHẬN",25,WInk);
             NoShadow(workConfirmLabel);
@@ -361,6 +354,7 @@ namespace BayBay
             if(workBusy)return;
             if(!workshop) BuildWorkshop();
             workshop.gameObject.SetActive(true);
+            workshopEntry.Replay();
             workDialog.gameObject.SetActive(false);
             workSound.text=muted?"Bật âm":"Tắt âm";
             assembly=shards;
