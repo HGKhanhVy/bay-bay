@@ -6,21 +6,21 @@
 <title>Bay Bay</title>
 <meta name="claude:search" content="Bay Bay, game máy bay 3D trong hẻm núi: không chiến 3 đấu 3, đua tốc độ và đua đạo cụ. Chọn một trong 14 máy bay, chơi với bot hoặc tạo phòng mã 4 số. Camera bám sau đuôi, chơi bằng bàn phím và chuột trên máy tính.">
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #2a1f52; color: #fff; font-family: system-ui, "Segoe UI", Arial, sans-serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #080f1c; color: #fff; font-family: system-ui, "Segoe UI", Arial, sans-serif; }
   #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
-  #load { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #2a1f52; text-align: center; padding: 20px; box-sizing: border-box; }
-  h1 { margin: 0; font-size: clamp(44px, 9vw, 92px); letter-spacing: 2px; }
+  #load { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; background: radial-gradient(ellipse at 50% 40%, #183855, #080f1c 70%); text-align: center; padding: 20px; box-sizing: border-box; }
+  h1 { margin: 0; font-size: clamp(44px, 9vw, 92px); letter-spacing: 2px; font-style: italic; font-weight: 900; }
   p { margin: 0; max-width: 520px; line-height: 1.5; }
-  #track { width: min(420px, 80vw); height: 14px; border-radius: 7px; background: #0006; overflow: hidden; }
-  #bar { height: 100%; width: 0; background: #f28019; transition: width .2s; }
+  #track { width: min(420px, 80vw); height: 10px; background: #263c50; transform: skew(-26deg); overflow: hidden; }
+  #bar { height: 100%; width: 0; background: #32d5ff; transition: width .2s; }
 </style>
 </head>
 <body>
 <canvas id="game" tabindex="-1"></canvas>
 <div id="load">
-  <h1>BAY BAY</h1>
+  <h1><span style="color:#facc15" aria-hidden="true">///</span> BAY BAY</h1>
   <div id="track"><div id="bar"></div></div>
-  <p id="msg">Đang tải game...</p>
+  <p id="msg" role="status">Đang tải game...</p>
 </div>
 <script>
   const canvas = document.getElementById("game"), msg = document.getElementById("msg"), bar = document.getElementById("bar");
@@ -90,12 +90,12 @@
   try { const w = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 33)"], { type: "text/javascript" }))); w.onmessage = () => { if (queue.size && (document.hidden || performance.now() - last > 500)) flush(performance.now()); }; } catch (e) { }
   const fail = e => { msg.textContent = "Không tải được game: " + (e && e.message || e) + ". Hãy thử Chrome hoặc Edge bản mới."; };
   const s = document.createElement("script");
-  s.src = "Build/9ce8629cd88012ecf03cfa010c6ba6e0.loader.js";
+  s.src = "Build/9bf112928b690714b699eaccf5538f4c.loader.js";
   s.onerror = () => fail("thiếu tệp");
   s.onload = () => createUnityInstance(canvas, {
-    dataUrl: "Build/6ef4fa4b4747d24d1ff5ab36579ccf56.data.unityweb",
-    frameworkUrl: "Build/3e58b4b830d4abfb90b89bd94c757817.framework.js.unityweb",
-    codeUrl: "Build/da083bf08d2d30d052c734f07884641e.wasm.unityweb",
+    dataUrl: "Build/5a98daab9c4a7b81a6c2e3488ab62d68.data.unityweb",
+    frameworkUrl: "Build/8cc6d99adc210846a1b70a729005cccd.framework.js.unityweb",
+    codeUrl: "Build/99da5cd8d15d98f2477871e44ea6db84.wasm.unityweb",
     streamingAssetsUrl: "StreamingAssets",
     companyName: "BayBay", productName: "Bay Bay", productVersion: "1.0",
     devicePixelRatio: Math.min(devicePixelRatio || 1, 1.5)
