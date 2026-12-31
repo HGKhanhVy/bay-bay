@@ -1,3 +1,4 @@
+using Text = TMPro.TextMeshProUGUI;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -26,15 +27,15 @@ namespace BayBay
             get
             {
                 if (trim) return trim;
-                var t=new Texture2D(32,32,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
-                for(int y=0;y<32;y++)
-                for(int x=0;x<32;x++)
+                var t=new Texture2D(96,96,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
+                for(int y=0;y<96;y++)
+                for(int x=0;x<96;x++)
                 {
-                    float edge=Mathf.Min(x,31-x)+Mathf.Min(y,31-y);
-                    t.SetPixel(x,y,new Color(1,1,1,Mathf.Clamp01(edge-9.5f)));
+                    float edge=Mathf.Min(x,95-x)+Mathf.Min(y,95-y);
+                    t.SetPixel(x,y,new Color(1,1,1,Mathf.Clamp01(edge-29.5f)));
                 }
-                t.Apply(false,true);
-                trim=Sprite.Create(t,new Rect(0,0,32,32),Vector2.one*.5f,100,0,SpriteMeshType.FullRect,Vector4.one*12);
+                t.Apply(true,true);
+                trim=Sprite.Create(t,new Rect(0,0,96,96),Vector2.one*.5f,300,0,SpriteMeshType.FullRect,Vector4.one*36);
                 return trim;
             }
         }
@@ -96,11 +97,10 @@ namespace BayBay
     {
         static void FitLabel(Text t,int min,int max)
         {
-            int scale=Mathf.RoundToInt(1f/t.rectTransform.localScale.x);
-            t.resizeTextMinSize=min*scale;
-            t.resizeTextMaxSize=max*scale;
-            t.resizeTextForBestFit=true;
-            t.verticalOverflow=VerticalWrapMode.Truncate;
+            t.fontSizeMin=min;
+            t.fontSizeMax=Mathf.Max(min,max*FlightGraphics.Scale);
+            t.enableAutoSizing=true;
+            t.overflowMode=TMPro.TextOverflowModes.Ellipsis;
         }
 
         Image Sheet(Transform parent,Vector2 anchor,Vector2 pos,Vector2 size,bool animate=false)

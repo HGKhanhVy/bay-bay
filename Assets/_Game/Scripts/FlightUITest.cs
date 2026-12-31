@@ -39,6 +39,21 @@ namespace BayBay
             mixPanel.SetAsLastSibling();
             mixPanel.gameObject.SetActive(true);
             yield return Capture("settings");
+            if(mode=="graphics")
+            {
+                int[] saved=new int[5];
+                for(int i=0;i<5;i++)saved[i]=FlightGraphics.Get(i);
+                for(int test=0;test<4;test++)
+                {
+                    for(int i=0;i<5;i++)VideoChange(i,i==4?test:Mathf.Min(test,2),false);
+                    yield return Capture("scale"+test);
+                    float start=Time.realtimeSinceStartup;
+                    for(int frame=0;frame<30;frame++)yield return null;
+                    Debug.Log($"UI frame sample preset={test} ms={(Time.realtimeSinceStartup-start)*1000/30:F2} {videoInfo.text}");
+                }
+                for(int i=0;i<5;i++)VideoChange(i,saved[i],false);
+            }
+            mixPanel.gameObject.SetActive(false);
             OpenTrialMaps();
             yield return Capture("maps");
             OpenArena();

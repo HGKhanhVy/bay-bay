@@ -1,3 +1,5 @@
+using InputField = TMPro.TMP_InputField;
+using Text = TMPro.TextMeshProUGUI;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -42,7 +44,7 @@ namespace BayBay
             return face;
         }
 
-        // The approved art sheet supplies decorative badges and lettering only.
+        // The approved art sheet supplies decorative badges only.
         ArenaPlate Badge(string id,int x,int y,int w,int h,int dx=-1,int dy=-1)
         {
             var a=PanelAt(arenaScreen,id,dx<0?x:dx,dy<0?y:dy,w,h,Color.white);
@@ -87,12 +89,21 @@ namespace BayBay
             PanelAt(arenaScreen,"Navigation",0,0,1672,80,ArenaInk);
             PanelAt(arenaScreen,"Line",0,78,1672,2,new Color(.17f,.37f,.68f));
             ArenaClick(Badge("ArenaBack",30,8,99,64),Back);
-            Badge("Trophy",140,2,607,73);
+            Badge("Trophy",140,2,166,73);
+            void Caption(Transform target,string value,int fs,float width)
+            {
+                var text=Txt(target,Mid,Vector2.zero,new Vector2(width,fs*1.42f),value,fs,Color.white,TextAnchor.MiddleCenter,true);
+                text.fontStyle=TMPro.FontStyles.Italic;
+            }
+            Caption(PanelAt(arenaScreen,"Title",308,4,363,70,Color.clear).transform,"ĐẤU TRƯỜNG",48,360);
+            Badge("Stripes",676,15,56,48);
             PanelAt(arenaScreen,"Code trim",1114,15,274,53,new Color(.33f,.56f,.86f),8);
             arenaCode=Field(arenaScreen,Vector2.up,new Vector2(1116,-17),new Vector2(270,49),"Mã phòng",26,4,true);
             arenaCode.name="ArenaCode";
             arenaCode.onSubmit.AddListener(_=>JoinArena());
-            ArenaClick(Badge("ArenaJoin",1396,6,256,66),JoinArena);
+            var join=PanelAt(arenaScreen,"ArenaJoin",1402,11,242,57,FlightUI.Cyan,10);
+            Caption(PanelAt(join.transform,"Join",3,3,236,51,FlightUI.Selected,8).transform,"VÀO PHÒNG",28,223);
+            ArenaClick(join,JoinArena);
 
             for (int i=0;i<3;i++)
             {
@@ -108,19 +119,27 @@ namespace BayBay
                 var fade=PanelAt(frame.transform,"Blend",6,274,476,109,Color.white);
                 fade.color=new Color(.05f,.07f,.172f);
                 fade.top=new Color(1,1,1,0);
-                Badge("Mode emblem",x+13,481,462,122);
+                Badge("Mode emblem",x+23,482,91,65);
+                var name=PanelAt(frame.transform,"Mode name",120,365,350,68,Color.clear);
+                Txt(name.transform,Mid,Vector2.zero,new Vector2(350,68),i==0?"ĐẤU ĐỘI":i==1?"ĐẤU ĐƠN":"ĐUA PHI CƠ",44,Color.white,TextAnchor.MiddleLeft,true).fontStyle=TMPro.FontStyles.Italic;
+                PanelAt(frame.transform,"Rule line",20,436,448,2,FlightUI.Line);
+                Badge("Shuffle",x+30,559,58,40);
+                var rule=PanelAt(frame.transform,"Map",99,440,370,45,Color.clear);
+                Txt(rule.transform,Mid,Vector2.zero,new Vector2(370,45),i==2?"Luật đua ngẫu nhiên":"Bản đồ ngẫu nhiên",26,Color.white,TextAnchor.MiddleLeft,true);
                 var tick=Badge("Selected",504,127,49,43,x+412,127);
                 tick.cut=6;
                 arenaTicks[i]=tick.gameObject;
             }
             var overrideRule=PanelAt(arenaScreen,"Fixed race",1196,556,373,42,new Color(.047f,.09f,.208f));
             raceOverride=overrideRule.gameObject;
-            Txt(overrideRule.transform,Mid,Vector2.zero,new Vector2(365,40),"Luật đua tự chọn",26,Color.white,TextAnchor.MiddleLeft,true).fontStyle=FontStyle.BoldAndItalic;
+            Txt(overrideRule.transform,Mid,Vector2.zero,new Vector2(365,40),"Luật đua tự chọn",26,Color.white,TextAnchor.MiddleLeft,true).fontStyle=TMPro.FontStyles.Italic;
             Option(0,104,623,230,"3 vs 3",()=>{arenaTab=0;teamSize=3;});
             Option(1,343,623,210,"5 vs 5",()=>{arenaTab=0;teamSize=5;});
             Option(2,104,697,230,"Sinh tử",()=>{arenaTab=0;teamDeath=true;});
             Option(3,343,697,210,"Phá nhà",()=>{arenaTab=0;teamDeath=false;});
-            ArenaClick(Badge("Duel",612,618,451,67),()=>{arenaTab=1;DrawArena();});
+            var duel=PanelAt(arenaScreen,"Duel",615,623,445,58,FlightUI.Selected,12);
+            Caption(duel.transform,"1 vs 1",34,401);
+            ArenaClick(duel,()=>{arenaTab=1;DrawArena();});
             Option(4,615,697,213,"Sinh tử",()=>{arenaTab=1;duelDeath=true;});
             Option(5,842,697,216,"Phá nhà",()=>{arenaTab=1;duelDeath=false;});
             Option(6,1122,623,444,"Luật ngẫu nhiên",()=>{arenaTab=2;raceChoice=RaceChoice.Random;});
@@ -144,7 +163,7 @@ namespace BayBay
             var edge=PanelAt(arenaScreen,"Option"+index,x,y,w,58,new Color(.45f,.59f,.89f),13);
             var fill=arenaButtons[index]=PanelAt(edge.transform,"Fill",2,2,w-4,54,ArenaInk,11);
             arenaLabels[index]=Txt(fill.transform,Mid,Vector2.zero,new Vector2(w-7,52),label,index==8?24:28,Color.white,TextAnchor.MiddleCenter,true);
-            arenaLabels[index].fontStyle=FontStyle.BoldAndItalic;
+            arenaLabels[index].fontStyle=TMPro.FontStyles.Italic;
             ArenaClick(edge,()=>{act();DrawArena();});
         }
 
@@ -167,11 +186,10 @@ namespace BayBay
                 arenaButtons[i].bottom=selected?new Color(.59f,.93f,1):new Color(.4f,.37f,.55f);
                 arenaButtons[i].SetVerticesDirty();
                 arenaLabels[i].color=selected?Color.black:Color.white;
-                arenaLabels[i].GetComponent<Shadow>().enabled=!selected;
             }
             raceOverride.SetActive(raceChoice!=RaceChoice.Random);
 
-            arenaSummary.fontStyle=FontStyle.BoldAndItalic;
+            arenaSummary.fontStyle=TMPro.FontStyles.Italic;
             arenaSummary.text=Choice.Summary.Replace("   /   ","      /      ");
             ArenaStatus("");
         }

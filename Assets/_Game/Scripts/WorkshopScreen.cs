@@ -1,3 +1,4 @@
+using Text = TMPro.TextMeshProUGUI;
 using System;
 using System.Linq;
 using UnityEngine;
@@ -42,7 +43,7 @@ namespace BayBay
         {
             var t=Txt(parent,Mid,new Vector2(x,y),new Vector2(width,size*1.5f),label,size,color,
                 left?TextAnchor.MiddleLeft:TextAnchor.MiddleCenter,true);
-            if(size>=32)t.fontStyle=FontStyle.Italic;
+            if(size>=32)t.fontStyle=TMPro.FontStyles.Italic;
             FitLabel(t,Mathf.Max(13,size*2/3),size);
             return t;
         }
@@ -278,8 +279,7 @@ namespace BayBay
             actionArt.rectTransform.anchoredPosition=new Vector2(split?-73:-167,0);
             actionArt.rectTransform.sizeDelta=Vector2.one*(split?46:69);
             workAction.rectTransform.anchoredPosition=new Vector2(split?22:32,1);
-            // Txt renders supersampled at half scale.
-            workAction.rectTransform.sizeDelta=new Vector2(split?144:325,58)*2f;
+            workAction.rectTransform.sizeDelta=new Vector2(split?144:325,58);
             FitLabel(workAction,split?16:22,split?23:39);
         }
 

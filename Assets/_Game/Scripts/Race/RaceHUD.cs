@@ -1,3 +1,4 @@
+using Text = TMPro.TextMeshProUGUI;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -74,7 +75,7 @@ namespace BayBay
                     slotIcons[i] = Img(slots[i].transform, Mid, Vector2.zero, Vector2.one * 56, Color.white); slotIcons[i].type = Image.Type.Simple; slotIcons[i].sprite = RaceManager.Icon(RaceItem.N2O);
                 }
             }
-            foreach(var row in orderRows){row.supportRichText=false; FitLabel(row,15,22);}
+            foreach(var row in orderRows){row.richText=false; FitLabel(row,15,22);}
             BuildKit(rm.Me.plane,true);
             bigText = Txt(game, Mid, new Vector2(0, 190), new Vector2(1200, 220), "", 170, Gold, TextAnchor.MiddleCenter, true);
             toastText = Txt(game, Mid, new Vector2(0, 290), new Vector2(1200, 60), "", 36, Color.white, TextAnchor.MiddleCenter, true);
@@ -114,14 +115,14 @@ namespace BayBay
         void RaceFrame()
         {
             var rm = RaceManager.I; var me = rm.Me; bool playing = mm.State == MatchState.Playing;
-            rankText.text = $"{me.rank}<size=40>/{rm.Racers.Count}</size>"; rankText.color = me.rank == 1 ? Gold : Color.white;
+            rankText.text = $"{me.rank}<size=20>/{rm.Racers.Count}</size>"; rankText.color = me.rank == 1 ? Gold : Color.white;
             lapText.text = $"Vòng {me.Lap}/{RaceManager.Laps}"; clockText.text = Clock(me.Finished ? me.finish : rm.Clock);
             for (int i = 0; i < Mathf.Min(6, RaceManager.I.Racers.Count); i++)
             {
                 var r = rm.Order[i]; orderRows[i].text = $"{i + 1}   {r.plane.DisplayName}{(r.Finished ? "   về đích" : "")}"; orderRows[i].color = r == me ? Gold : Color.white;
                 orderBack[i].color = r == me ? FlightUI.Selected : Panel;
             }
-            speedText.text = $"{Mathf.RoundToInt(me.speed * 4)}<size=28> km/h</size>";
+            speedText.text = $"{Mathf.RoundToInt(me.speed * 4)}<size=14> km/h</size>";
             if (RaceManager.Items)
             {
                 for (int i = 0; i < 2; i++) { slotIcons[i].enabled = me.items[i] != RaceItem.None; slotIcons[i].sprite = RaceManager.Icon(me.items[i]); }
@@ -136,7 +137,7 @@ namespace BayBay
             KitFrame(me.plane,me);
             float c = rm.Clock; int n = Mathf.CeilToInt(-c);
             bigText.text = me.Finished ? $"HẠNG {me.rank}" : c < 0 ? (n <= 3 ? n.ToString() : "") : c < .9f ? "BAY!" : me.WrongWay ? "SAI CHIỀU" : "";
-            bigText.fontSize = me.Finished || me.WrongWay ? 110 : 170;
+            bigText.enableAutoSizing=false; bigText.fontSize = me.Finished || me.WrongWay ? 110 : 170;
             toastText.text = Time.time < toastUntil ? toastText.text : "";
             tipText.text = !playing || me.Finished ? "" : c < 0 ? "W  Ga    A D  Bẻ lái    S  Phanh    Shift / K / Chuột phải  Drift    Space  " + (RaceManager.Items ? "đạo cụ" : "N2O") + "    Q E  Kỹ năng" + "\nNhấn W hoặc Space đúng lúc \"BAY!\" để xuất phát nhanh"
                 : me.Spinning ? "TRÚNG ĐÒN!" : me.MiniReady ? "<color=#FFC740>Nhấn W hoặc Space!</color>" : me.Ufo ? "BỊ UFO KÉO" : me.Cloaked ? "ĐANG TÀNG HÌNH" : !RaceManager.Items && me.nitros > 0 && !me.Nitro && c < 60 ? "Nhấn Space để xả N2O" : "";
@@ -165,7 +166,7 @@ namespace BayBay
             void Cell(int c,float y,string s,Color col)
             {
                 var cell=Txt(t,Vector2.up,new Vector2(xs[c],y),new Vector2(c==0?94:c==1?269:c==2?250:215,40),s,25,col,c==3?TextAnchor.MiddleRight:TextAnchor.MiddleLeft,col==Dim);
-                cell.supportRichText=false;
+                cell.richText=false;
                 FitLabel(cell,16,25);
             }
             for (int c = 0; c < 4; c++) Cell(c, -14, heads[c], Dim);

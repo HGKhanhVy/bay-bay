@@ -1,3 +1,4 @@
+using Text = TMPro.TextMeshProUGUI;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -250,8 +251,7 @@ namespace BayBay
             {
                 float scale = .72f + .28f * Mathf.SmoothStep(0,1,u*5);
                 summonIcon.rectTransform.localScale = Vector3.one * scale;
-                // HUD.Txt renders at 2x with a half-scale transform.
-                summonName.rectTransform.localScale = Vector3.one * (.5f*scale);
+                summonName.rectTransform.localScale = Vector3.one * scale;
             }
             if (u < 1) return;
             if (++revealIndex < highlights.Count) StartHighlight();

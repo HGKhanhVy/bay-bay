@@ -1,3 +1,5 @@
+using InputField = TMPro.TMP_InputField;
+using Text = TMPro.TextMeshProUGUI;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -145,13 +147,12 @@ namespace BayBay
                 var grad = fade.gameObject.AddComponent<Slant>();
                 grad.skew = 0; grad.left = Ink; grad.right = new Color(Ink.r, Ink.g, Ink.b, 0);
 
-                var rule = Txt(body.transform, tl, new Vector2(32, -337), new Vector2(478, 34), ModeRules[i], 21, accent, TextAnchor.MiddleLeft, true);
-                rule.GetComponent<Shadow>().enabled = false;
+                Txt(body.transform, tl, new Vector2(32, -337), new Vector2(478, 34), ModeRules[i], 21, accent, TextAnchor.MiddleLeft, true);
                 Txt(body.transform, tl, new Vector2(30, -372), new Vector2(490, 60), ModeNames[i], 42, Color.white, TextAnchor.MiddleLeft, true);
                 Txt(body.transform, tl, new Vector2(32, -440), new Vector2(488, 54), ModeGoals[i], 21, new Color(.79f,.83f,.93f), TextAnchor.UpperLeft);
                 var solo = BtnSmall(body.transform, Bottom, new Vector2(-122, 33), new Vector2(246, 74), "Chơi với bot", Gold, () => ChoosePlay(k, false), 25);
                 var label = solo.GetComponentInChildren<Text>();
-                label.color = Ink; label.GetComponent<Shadow>().enabled = false;
+                label.color = Ink; NoShadow(label);
                 var host = BtnSmall(body.transform, Bottom, new Vector2(132, 33), new Vector2(226, 74), "Tạo phòng", Slate, () => ChoosePlay(k, true), 25);
                 solo.name = "PlayBot"; host.name = "CreateRoom";
             }
@@ -171,7 +172,7 @@ namespace BayBay
             Flat(Img(bar,Bottom,Vector2.zero,new Vector2(1920,3),FlightUI.Line));
             var left = new Vector2(0, .5f); var right = new Vector2(1, .5f);
             brand = Rect("Logo",bar,left,new Vector2(44,0),new Vector2(180,58)).gameObject;
-            Txt(brand.transform,Mid,Vector2.zero,new Vector2(180,58),"<i>BAY BAY</i>",32,Gold,TextAnchor.MiddleLeft,true);
+            Txt(brand.transform,Mid,Vector2.zero,new Vector2(161,58),"<i>BAY BAY</i>",32,Gold,TextAnchor.MiddleLeft,true);
             BtnSmall(bar,right,new Vector2(-24,0),new Vector2(146,54),"Cài đặt",Slate,()=>{mixPanel.SetAsLastSibling();mixPanel.gameObject.SetActive(true);},21);
             var acc = BtnSmall(bar, right, new Vector2(-862, 0), new Vector2(146, 52), AuthClient.LoggedIn ? "Đăng xuất" : "Đăng nhập", Glass, OnAccountButton, 19);
             accountBtn = acc.gameObject; accountBtnTxt = acc.GetComponentInChildren<Text>();
@@ -188,12 +189,12 @@ namespace BayBay
             muteBtnTxt = sound.GetComponentInChildren<Text>();
 
             heading=Txt(bar,left,new Vector2(234,0),new Vector2(361,72),"",FlightUI.Heading,Color.white,TextAnchor.MiddleLeft,true);
-            heading.fontStyle=FontStyle.Italic;
+            heading.fontStyle=TMPro.FontStyles.Italic;
             context=Txt(bar,left,new Vector2(606,0),new Vector2(447,74),"",21,FlightUI.Cyan,TextAnchor.MiddleLeft,true);
             FitLabel(context,16,21);
             statusBox = Img(layout, Bottom, new Vector2(0, 8), new Vector2(1240, 54), Ink).gameObject;
             netStatus = Txt(statusBox.transform, Mid, Vector2.zero, new Vector2(1210, 50), "", 20, Gold);
-            netStatus.supportRichText = false;
+            netStatus.richText = false;
             statusBox.SetActive(false);
             helpOverlay = Cover("Help");
             helpOverlay.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .7f);

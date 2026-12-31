@@ -1,3 +1,5 @@
+using InputField = TMPro.TMP_InputField;
+using Text = TMPro.TextMeshProUGUI;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -398,7 +400,6 @@ namespace BayBay
             var pBorder = Img(sign, Mid, new Vector2(0, -4), pillSize + Vector2.one * 5, new Color(1, 1, 1, .82f));
             var pBg = Img(pBorder.transform, Mid, Vector2.zero, pillSize, baseCol);
             var pt = Txt(pBg.transform, Mid, Vector2.zero, pillSize - new Vector2(12, 0), titleTxt, fontSize, Color.white, TextAnchor.MiddleCenter, true);
-            pt.GetComponent<Shadow>().effectColor = new Color(0, 0, 0, .55f);
 
             var tip = Img(sign, Bottom, new Vector2(0, 4), new Vector2(12, 12), Color.white);
             Flat(tip); tip.rectTransform.localRotation = Quaternion.Euler(0, 0, 45);

@@ -1,3 +1,4 @@
+using Text = TMPro.TextMeshProUGUI;
 using System;
 using System.Linq;
 using UnityEngine;

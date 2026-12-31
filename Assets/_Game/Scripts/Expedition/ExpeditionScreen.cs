@@ -1,3 +1,4 @@
+using Text = TMPro.TextMeshProUGUI;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -134,7 +135,7 @@ namespace BayBay
                 foreach (var m in ExpCatalog.Mods) if ((s.mods & m.Key) != 0) lines.Add($"<color=#FF9A55>{m.Value.name}</color>: {m.Value.note}");
                 if (!s.IsRace) lines.Add($"Thời gian {(int)s.limit / 60}:{s.limit % 60:00}   •   Hồi sinh {ExpCatalog.Revives(s)} lượt"); else if (lines.Count == 0) lines.Add("Dùng điều khiển, drift và N2O như chế độ đua."); info.text = string.Join("\n", lines);
                 if (s.IsRace) { power.text = $"Sao cao nhất: {ExpProgress.Best(s)}/3"; return; }
-                int need = ExpCatalog.Recommended(s, expStars), have = ExpCatalog.Power(mm.config.planes[MatchManager.Selected]); string hex = have >= need ? "#66FF88" : have >= need * .8f ? "#FFC740" : "#FF6A5A", word = have >= need ? "đủ" : have >= need * .8f ? "hơi thiếu" : "thiếu nhiều"; power.supportRichText = true;
+                int need = ExpCatalog.Recommended(s, expStars), have = ExpCatalog.Power(mm.config.planes[MatchManager.Selected]); string hex = have >= need ? "#66FF88" : have >= need * .8f ? "#FFC740" : "#FF6A5A", word = have >= need ? "đủ" : have >= need * .8f ? "hơi thiếu" : "thiếu nhiều"; power.richText = true;
                 power.text = $"Lực chiến đề xuất {need:N0}   •   hiện tại <color={hex}>{have:N0} ({word})</color>";
             }
         }

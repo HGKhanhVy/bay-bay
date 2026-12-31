@@ -1,3 +1,5 @@
+using InputField = TMPro.TMP_InputField;
+using Text = TMPro.TextMeshProUGUI;
 using System;
 using UnityEngine;
 using UnityEngine.UI;
@@ -50,25 +52,13 @@ namespace BayBay
             return authBackdropSprite = Sprite.Create(t, new Rect(0, 0, w, h), Mid);
         }
 
-        static void NoShadow(Text t) { var sh = t.GetComponent<Shadow>(); if (sh) sh.enabled = false; }
+        static void NoShadow(Text t) { t.fontSharedMaterial=t.font.material; }
 
         InputField AuthField(Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, string hint, int fs, int limit, bool password = false, float rightPad = 18)
         {
             var bg = Img(parent, anchor, pos, size, new Color(.025f, .036f, .084f, .96f));
             bg.raycastTarget = true;
-            var f = bg.gameObject.AddComponent<InputField>();
-            var t = Txt(bg.transform, Mid, Vector2.zero, Vector2.zero, "", fs, Color.white, TextAnchor.MiddleLeft, false, false);
-            t.supportRichText = false; NoShadow(t);
-            t.rectTransform.anchorMin = Vector2.zero; t.rectTransform.anchorMax = Vector2.one;
-            t.rectTransform.offsetMin = new Vector2(18, 4); t.rectTransform.offsetMax = new Vector2(-rightPad, -4);
-            var h = Txt(bg.transform, Mid, Vector2.zero, Vector2.zero, hint, fs - 1, new Color(.64f, .71f, .86f, .44f), TextAnchor.MiddleLeft, false, false);
-            NoShadow(h);
-            h.rectTransform.anchorMin = Vector2.zero; h.rectTransform.anchorMax = Vector2.one;
-            h.rectTransform.offsetMin = new Vector2(18, 4); h.rectTransform.offsetMax = new Vector2(-rightPad, -4);
-            f.textComponent = t; f.placeholder = h; f.characterLimit = limit;
-            f.caretWidth = 2; f.customCaretColor = true; f.caretColor = new Color(.35f, .82f, 1);
-            if (password) f.contentType = InputField.ContentType.Password;
-            return f;
+            return Entry(bg,hint,fs,limit,password?InputField.ContentType.Password:InputField.ContentType.Standard,18,rightPad);
         }
 
         void BuildAuth()

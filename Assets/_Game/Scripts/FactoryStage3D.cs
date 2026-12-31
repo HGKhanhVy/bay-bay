@@ -72,7 +72,7 @@ namespace BayBay
                 antiAliasing = 4,
                 filterMode = FilterMode.Bilinear
             };
-            OutputTexture.Create();
+
 
             stageRoot = new GameObject("FactoryStage3D_World").transform;
             stageRoot.position = StageOrigin;
@@ -781,9 +781,11 @@ namespace BayBay
             foreach (var tr in trails) if (tr) { tr.emitting = false; tr.Clear(); }
         }
 
+        Vector3Int previewState;
         void Update()
         {
             if (!active) return;
+            FlightGraphics.Preview(stageCam,OutputTexture,TexW,TexH,ref previewState);
             float dt = Time.unscaledDeltaTime;
             if (inWorkshop)
             {

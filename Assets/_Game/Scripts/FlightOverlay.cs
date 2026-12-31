@@ -61,28 +61,48 @@ namespace BayBay
         {
             mixPanel=Cover("Mixer");
             mixPanel.gameObject.AddComponent<Image>().color=FlightUI.Scrim;
-            var panel=Sheet(mixPanel,Mid,Vector2.zero,new Vector2(704,636),true);
-            Txt(panel.transform,Top,new Vector2(0,-42),new Vector2(600,54),"ÂM THANH & HIỆU ỨNG",FlightUI.Heading,Color.white,TextAnchor.MiddleCenter,true);
-            string[] names={"Nhạc nền","Động cơ & gió","Hiệu ứng","Giao diện & cảnh báo","Chất lượng VFX"};
+            var panel=Sheet(mixPanel,Mid,Vector2.zero,new Vector2(1512,796),true);
+            Txt(panel.transform,Top,new Vector2(0,-36),new Vector2(600,60),"CÀI ĐẶT",40,Color.white,TextAnchor.MiddleCenter,true);
+            Flat(Img(panel.transform,Mid,new Vector2(0,22),new Vector2(2,514),FlightUI.Line));
+            string[] audio={"Nhạc nền","Động cơ & gió","Hiệu ứng","Giao diện & cảnh báo","Chất lượng VFX"};
+            string[] video={"Độ nét giao diện","Độ phân giải 3D","Khử răng cưa","Mô hình 3D","Tỉ lệ giao diện"};
             string[] tiers={"Thấp","Vừa","Cao"};
-            for(int i=0;i<names.Length;i++)
+            for(int column=0;column<2;column++)
             {
-                int j=i;
-                float y=154-i*80;
-                Img(panel.transform,Mid,new Vector2(0,y),new Vector2(644,70),Glass);
-                Txt(panel.transform,Mid,new Vector2(-141,y),new Vector2(326,64),names[i],24,Color.white,TextAnchor.MiddleLeft);
-                var value=Txt(panel.transform,Mid,new Vector2(163,y),new Vector2(126,60),"",24,FlightUI.Cyan,TextAnchor.MiddleCenter,true);
-                void Change(int delta){
-                    if(j==4){Sfx.SetQuality(Sfx.Quality+delta);value.text=tiers[Sfx.Quality];}
-                    else {Sfx.SetLevel(j,Sfx.Level(j)+delta*10);value.text=Sfx.Level(j)+"%";}
+                bool graphics=column==1;
+                float x=graphics?366:-366;
+                Txt(panel.transform,Mid,new Vector2(x,253),new Vector2(682,54),graphics?"ĐỒ HỌA":"ÂM THANH & HIỆU ỨNG",30,FlightUI.Cyan,TextAnchor.MiddleLeft,true);
+                for(int i=0;i<5;i++)
+                {
+                    int j=i;
+                    float y=175-i*83;
+                    var row=Img(panel.transform,Mid,new Vector2(x,y),new Vector2(686,74),Glass).transform;
+                    Txt(row,Mid,new Vector2(-166,0),new Vector2(312,62),graphics?video[i]:audio[i],24,Color.white,TextAnchor.MiddleLeft);
+                    var value=Txt(row,Mid,new Vector2(167,0),new Vector2(178,58),"",23,FlightUI.Cyan,TextAnchor.MiddleCenter,true);
+                    void Change(int delta)
+                    {
+                        if(graphics){VideoChange(j,FlightGraphics.Get(j)+delta);return;}
+                        if(j==4){
+                            if(delta!=0)Sfx.SetQuality(Sfx.Quality+delta);
+                            value.text=tiers[Sfx.Quality];
+                        } else {
+                            if(delta!=0)Sfx.SetLevel(j,Sfx.Level(j)+delta*10);
+                            value.text=Sfx.Level(j)+"%";
+                        }
+                    }
+                    if(graphics)videoValues[i]=value;else Change(0);
+                    BtnSmall(row,Mid,new Vector2(40,0),new Vector2(66,56),"−",Slate,()=>Change(-1),30);
+                    BtnSmall(row,Mid,new Vector2(298,0),new Vector2(66,56),"+",Slate,()=>Change(1),30);
                 }
-                Change(0);
-                BtnSmall(panel.transform,Mid,new Vector2(52,y),new Vector2(72,56),"−",Slate,()=>Change(-1),30);
-                BtnSmall(panel.transform,Mid,new Vector2(274,y),new Vector2(72,56),"+",Slate,()=>Change(1),30);
             }
-            BtnSmall(panel.transform,Bottom,new Vector2(0,34),new Vector2(260,60),"HOÀN TẤT",Gold,()=>{
+            videoInfo=Txt(panel.transform,Mid,new Vector2(366,-232),new Vector2(690,46),"",21,Color.white,TextAnchor.MiddleCenter,true);
+            Txt(panel.transform,Mid,new Vector2(-366,-232),new Vector2(690,46),"Giảm độ phân giải 3D để tăng FPS và giữ chữ rõ.",21,FlightUI.Muted);
+            RefreshDisplay();
+            var done=BtnSmall(panel.transform,Bottom,new Vector2(0,38),new Vector2(302,70),"HOÀN TẤT",Gold,()=>{
                 PlayerPrefs.Save();mixPanel.gameObject.SetActive(false);
-            },24);
+            },26);
+            var label=done.GetComponentInChildren<TMPro.TextMeshProUGUI>();
+            label.color=Ink;NoShadow(label);
             mixPanel.gameObject.SetActive(false);
         }
     }

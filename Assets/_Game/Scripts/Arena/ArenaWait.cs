@@ -1,3 +1,4 @@
+using Text = TMPro.TextMeshProUGUI;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -18,8 +19,7 @@ namespace BayBay
             var face=PanelAt(border.transform,"Face",4,4,344,82,gold?new Color(1,.94f,.37f):new Color(.13f,.58f,.92f),20);
             face.bottom=gold?new Color(1,.66f,.02f):new Color(.36f,.44f,.8f);
             var caption=Txt(face.transform,Mid,Vector2.zero,new Vector2(333,70),label,35,gold?ArenaInk:Color.white,TextAnchor.MiddleCenter,true);
-            caption.fontStyle=FontStyle.BoldAndItalic;
-            caption.GetComponent<Shadow>().enabled=!gold;
+            caption.fontStyle=TMPro.FontStyles.Italic;
             ArenaClick(border,click);
         }
 
@@ -36,7 +36,7 @@ namespace BayBay
             Text Line(int y,int h,string caption,int size,Color color) =>
                 Txt(box,Mid,new Vector2(0,y),new Vector2(910,h),caption,size,color,TextAnchor.MiddleCenter,true);
             waitTitle=Line(155,80,"",49,Color.white);
-            waitTitle.fontStyle=FontStyle.BoldAndItalic;
+            waitTitle.fontStyle=TMPro.FontStyles.Italic;
             waitRule=Line(83,48,"",28,new Color(.44f,.85f,1));
             waitCount=Line(9,62,"",39,ArenaGold);
             waitSeats=new Image[10];

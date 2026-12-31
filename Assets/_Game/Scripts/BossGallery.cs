@@ -1,3 +1,4 @@
+using Text = TMPro.TextMeshProUGUI;
 using System.Collections;
 using System.Linq;
 using UnityEngine;
@@ -100,8 +101,10 @@ namespace BayBay
             Aim();
         }
 
+        Vector3Int previewState;
         void Update()
         {
+            if(cam.enabled)FlightGraphics.Preview(cam,Output,1480,830,ref previewState);
             if (!model) return;
             if (!held && Time.unscaledTime - heldAt > 3) yaw += Time.unscaledDeltaTime * 9;
             zoom = Mathf.Lerp(zoom, zoomTo, 1 - Mathf.Exp(-10 * Time.unscaledDeltaTime));
@@ -183,7 +186,7 @@ namespace BayBay
                 Wire(rim, "Boss " + BossCatalog.All[i].id, () => PickBoss(k));
                 var face = WBox(rim.transform, 0, 0, 123, 128, WBlue).transform;
                 BossThumb(face, thumbs, i, new Vector2(0, 20), new Vector2(121, 81));
-                WText(face, 0, -44, 116, BossCatalog.All[i].title, 16, Color.white).resizeTextMaxSize = 32;
+                WText(face, 0, -44, 116, BossCatalog.All[i].title, 16, Color.white);
             }
             bossScreen.gameObject.SetActive(false);
 

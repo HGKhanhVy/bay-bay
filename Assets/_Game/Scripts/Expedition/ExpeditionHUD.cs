@@ -1,3 +1,4 @@
+using Text = TMPro.TextMeshProUGUI;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -99,7 +100,7 @@ namespace BayBay
             UpdateAim(p, playing); BossFrame(); PinFrame(p, playing); RadarFrame(p);
             lockHint.SetActive(MouseLock.Supported && playing && !mm.MenuOpen && !MouseLock.Locked);
             status.text = !p.Alive || !playing ? "" : PlayerInput.FreeLooking ? "NHÌN TỰ DO (giữ Alt)" : p.Jammed ? "NHIỄU RADAR" : p.Slowed ? "BỊ LÀM CHẬM" : p.Cloaked ? "ĐANG TÀNG HÌNH" : p.Shielded ? "KHIÊN" : "";
-            respawn.text = p.Alive || !playing ? "" : $"Bị bắn hạ\n<size=64>Hồi sinh sau {Mathf.CeilToInt(Mathf.Clamp(p.RespawnAt - Time.time, 0, 99))}</size>";
+            respawn.text = p.Alive || !playing ? "" : $"Bị bắn hạ\n<size=32>Hồi sinh sau {Mathf.CeilToInt(Mathf.Clamp(p.RespawnAt - Time.time, 0, 99))}</size>";
             if (p.Hp < lastHp - 1) hurtA = Mathf.Min(.28f, hurtA + .1f);
             lastHp = p.Hp; hurtA = Mathf.MoveTowards(hurtA, 0, Time.deltaTime * .5f); hurt.color = new Color(1, .1f, .05f, hurtA);
             pause.gameObject.SetActive(mm.State == MatchState.Paused || mm.MenuOpen);

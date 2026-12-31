@@ -1,3 +1,4 @@
+using InputField = TMPro.TMP_InputField;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
 using System;
 using System.Collections;

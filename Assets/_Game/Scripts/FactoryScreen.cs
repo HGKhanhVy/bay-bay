@@ -1,3 +1,4 @@
+using Text = TMPro.TextMeshProUGUI;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -458,7 +459,6 @@ namespace BayBay
             var backTxt = Txt(backFill.transform, Mid, Vector2.zero, new Vector2(146, 40), "Quay lại", 18, Color.white, TextAnchor.MiddleCenter, true); NoShadow(backTxt);
 
             var tMain = Txt(factoryScreen, tl, new Vector2(214, -26), new Vector2(520, 38), "NHÀ MÁY", 36, Color.white, TextAnchor.MiddleLeft, true);
-            tMain.GetComponent<Shadow>().effectColor = new Color(0, 0, 0, .55f);
             factorySubTitleTxt = Txt(factoryScreen, tl, new Vector2(216, -64), new Vector2(520, 22), "QUAY PHI CƠ", 16, FacCyan, TextAnchor.MiddleLeft, true); NoShadow(factorySubTitleTxt);
 
             factoryGoldTxt = MakeFactoryCurrency(tr, new Vector2(-590, -34), new Vector2(182, 48), new Color(1, 1, 1, .22f), "Icon_Alloy", playerGold.ToString("N0"), true);
@@ -496,7 +496,6 @@ namespace BayBay
             identity.sprite=FlightUI.Trim;
             factoryHeroTitleTxt = Txt(hero, Top, new Vector2(0, -48), new Vector2(800, 78), "XÍCH ƯNG", 64, Color.white, TextAnchor.MiddleCenter, true);
             FitLabel(factoryHeroTitleTxt,38,60);
-            factoryHeroTitleTxt.GetComponent<Shadow>().effectColor = new Color(0, 0, 0, .65f);
             factoryHeroSubTxt = Txt(hero, Top, new Vector2(0, -128), new Vector2(780, 32), "", 19, new Color(.94f, .96f, 1), TextAnchor.MiddleCenter); NoShadow(factoryHeroSubTxt);
 
             // 3 chip kỹ năng gọn
@@ -972,7 +971,7 @@ namespace BayBay
             factoryPityCardBorder.color = lim ? new Color(FacGold.r, FacGold.g, FacGold.b, .48f) : new Color(FacCyan.r, FacCyan.g, FacCyan.b, .42f);
             factoryPityLabelTxt.text = lim ? "BẢO HIỂM SIÊU HẠN" : "BẢO HIỂM BẬC S";
             factoryPityLabelTxt.color = lim ? FacGold : FacCyan;
-            factoryPityCountTxt.text = $"{pity} <size=40><color=#94A3B8>/ {maxPity}</color></size>";
+            factoryPityCountTxt.text = $"{pity} <size=20><color=#94A3B8>/ {maxPity}</color></size>";
             factoryPityPctTxt.text = $"{ratio * 100f:0.0}%";
             factoryPityPctTxt.color = lim ? new Color(1f, .9f, .54f) : new Color(.62f, .96f, .9f);
             factoryPityBarFill.rectTransform.anchorMax = new Vector2(ratio, 1);
